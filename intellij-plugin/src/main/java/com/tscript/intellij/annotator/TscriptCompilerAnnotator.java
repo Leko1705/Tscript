@@ -40,7 +40,7 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
 
     @Override
     public @Nullable Input collectInformation(@NotNull PsiFile file) {
-        if (!(file instanceof TscriptFile) || TscriptBuiltins.isBuiltinsFile(file)) return null;
+        if (!(file instanceof TscriptFile) || TscriptBuiltins.isBuiltinsFile(file) || com.tscript.intellij.debugger.TscriptDebuggerEditorsProvider.isDebuggerFragment(file)) return null;
         // syntax errors are already reported by the IDE parser
         if (PsiTreeUtil.hasErrorElements(file)) return null;
         return new Input(file.getText());

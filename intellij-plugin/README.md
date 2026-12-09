@@ -40,6 +40,17 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   `.tsrt` file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
 
+**Debugging**
+- *Debug* a Tscript run configuration: the program is started with `--debug-port` and the IDE
+  connects to it
+- Line breakpoints (with conditions written in Tscript), *Run to Cursor*
+- Step over, step into, step out, pause, stop; the program stops on uncaught errors before its
+  frames are unwound
+- Threads and frames (native frames included), variables (`this`, closures, locals, module globals),
+  arrays, dictionaries and object fields expanded on demand
+- *Evaluate Expression*, watches and quick evaluate in the scope of the selected frame; *Set Value*
+  for variables, fields and array elements
+
 ## Building
 
 The plugin is a separate Gradle build that includes the repository root (the Tscript compiler and

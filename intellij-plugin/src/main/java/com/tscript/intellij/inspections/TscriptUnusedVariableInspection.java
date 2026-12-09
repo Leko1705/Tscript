@@ -17,7 +17,7 @@ public class TscriptUnusedVariableInspection extends LocalInspectionTool {
 
     @Override
     public @NotNull PsiElementVisitor buildVisitor(@NotNull ProblemsHolder holder, boolean isOnTheFly) {
-        if (TscriptBuiltins.isBuiltinsFile(holder.getFile())) return PsiElementVisitor.EMPTY_VISITOR;
+        if (TscriptBuiltins.isBuiltinsFile(holder.getFile()) || com.tscript.intellij.debugger.TscriptDebuggerEditorsProvider.isDebuggerFragment(holder.getFile())) return PsiElementVisitor.EMPTY_VISITOR;
         return new PsiElementVisitor() {
             @Override
             public void visitElement(@NotNull PsiElement element) {

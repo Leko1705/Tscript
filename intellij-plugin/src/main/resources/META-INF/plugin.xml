@@ -14,11 +14,13 @@
       <li>Code formatter with configurable code style, commenter, brace matching, live templates</li>
       <li>Inspections: unresolved references, unused variables, missing module declarations</li>
       <li>Support for project files (<code>.tsrt</code>) and a run configuration with a bundled Tscript runtime</li>
+      <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
     </ul>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lang</depends>
+    <depends>com.intellij.modules.xdebugger</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <!-- Tscript language -->
@@ -85,6 +87,11 @@
         <runConfigurationProducer implementation="com.tscript.intellij.run.TscriptRunConfigurationProducer"/>
         <runLineMarkerContributor language="Tscript" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
         <runLineMarkerContributor language="TscriptProject" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
+
+        <!-- debugging -->
+        <programRunner implementation="com.tscript.intellij.debugger.TscriptDebugRunner"/>
+        <xdebugger.breakpointType implementation="com.tscript.intellij.debugger.TscriptLineBreakpointType"/>
+        <highlightErrorFilter implementation="com.tscript.intellij.debugger.TscriptHighlightErrorFilter"/>
     </extensions>
 
     <actions>

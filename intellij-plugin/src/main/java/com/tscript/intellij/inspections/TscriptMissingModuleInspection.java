@@ -21,7 +21,7 @@ public class TscriptMissingModuleInspection extends LocalInspectionTool {
 
     @Override
     public ProblemDescriptor @Nullable [] checkFile(@NotNull PsiFile file, @NotNull InspectionManager manager, boolean isOnTheFly) {
-        if (!(file instanceof TscriptFile tscriptFile) || TscriptBuiltins.isBuiltinsFile(file)) return null;
+        if (!(file instanceof TscriptFile tscriptFile) || TscriptBuiltins.isBuiltinsFile(file) || com.tscript.intellij.debugger.TscriptDebuggerEditorsProvider.isDebuggerFragment(file)) return null;
         if (tscriptFile.getModuleDeclaration() != null || file.getTextLength() == 0) return null;
         PsiElement first = file.getFirstChild();
         if (first == null) return null;

@@ -28,6 +28,8 @@ public class TscriptCommandLineState extends CommandLineState {
     public static final String MAIN_CLASS = "com.tscript.cli.tscript";
 
     private final TscriptRunConfiguration configuration;
+    /** the port the program's debugger listens on, {@code null} when not debugging */
+    private Integer debugPort;
 
     protected TscriptCommandLineState(@NotNull TscriptRunConfiguration configuration, @NotNull ExecutionEnvironment environment) {
         super(environment);
@@ -35,15 +37,29 @@ public class TscriptCommandLineState extends CommandLineState {
         addConsoleFilters(new TscriptConsoleFilter(configuration.getProject()));
     }
 
+    /** Starts the program in debug mode, controlled by a debugger connecting to the given port. */
+    public void setDebugPort(int port) {
+        this.debugPort = port;
+    }
+
     @Override
     protected @NotNull ProcessHandler startProcess() throws ExecutionException {
-        GeneralCommandLine commandLine = createCommandLine(configuration);
+        GeneralCommandLine commandLine = createCommandLine(configuration, debugPort);
         KillableColoredProcessHandler handler = new KillableColoredProcessHandler(commandLine);
         ProcessTerminatedListener.attach(handler);
         return handler;
     }
 
     public static @NotNull GeneralCommandLine createCommandLine(@NotNull TscriptRunConfiguration configuration) throws ExecutionException {
+        return createCommandLine(configuration, null);
+    }
+
+    /**
+     * @param debugPort if not {@code null}, the program runs in debug mode and waits for a
+     *                  debugger to connect to this port (see {@code TscriptDebugRunner})
+     */
+    public static @NotNull GeneralCommandLine createCommandLine(@NotNull TscriptRunConfiguration configuration,
+                                                                @Nullable Integer debugPort) throws ExecutionException {
         File projectFile = configuration.getProjectFileAsFile();
         if (projectFile == null || !projectFile.isFile()) {
             throw new ExecutionException("Tscript project file not found: " + configuration.getProjectFile());
@@ -73,7 +89,13 @@ public class TscriptCommandLineState extends CommandLineState {
         parameters.add(MAIN_CLASS);
         parameters.add("-p");
         parameters.add(projectFile.getAbsolutePath());
-        if (configuration.isCommandLineDebugger()) parameters.add("-d");
+        if (debugPort != null) {
+            parameters.add("--debug-port");
+            parameters.add(String.valueOf(debugPort));
+        }
+        else if (configuration.isCommandLineDebugger()) {
+            parameters.add("-d");
+        }
         return commandLine;
     }
 
