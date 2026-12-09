@@ -21,6 +21,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   inherited members, `super.` and `this.` members, and the builtin functions and types
 - Find usages, highlight usages, rename (also updates imports and the `run` entry of project files)
 - *Go to Symbol* and *Go to Class*
+- Gutter icons: classes with sub classes, methods that override or implement a method of a super
+  class, methods that are overridden in sub classes (click to navigate), and recursive calls
 
 **Error checking**
 - Syntax errors from an error tolerant parser
@@ -31,6 +33,9 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   abstract classes, wrong argument counts, invalid escape sequences, `overridden` without super method
 - Inspections: unresolved references, unknown members, unused local variables, missing `module`
   declaration (with a quick fix)
+- Quick fixes for unused variables: *Safe delete variable* (optionally keeping the initializer when
+  it has side effects, e.g. a call), and *Remove unused loop variable*
+  (`for var i in 0:10 do` → `for 0:10 do`)
 
 **Project files and running**
 - Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the

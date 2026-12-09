@@ -574,6 +574,14 @@ public class TscriptParser implements PsiParser {
                 expect(IN, "'in'");
                 parseRequiredExpression();
             }
+            else if (at(IDENTIFIER) && b.lookAhead(1) == IN) {
+                // 'for i in ...' declares the loop variable 'i' just like 'for var i in ...'
+                PsiBuilder.Marker def = b.mark();
+                b.advanceLexer();
+                def.done(VAR_DEF);
+                b.advanceLexer();
+                parseRequiredExpression();
+            }
             else {
                 parseRequiredExpression();
                 if (consume(IN)) parseRequiredExpression();
