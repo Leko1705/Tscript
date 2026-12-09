@@ -47,6 +47,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
             new AttributesDescriptor("Identifiers//Module", TscriptColors.MODULE),
             new AttributesDescriptor("Identifiers//Enum constant", TscriptColors.ENUM_CONSTANT),
             new AttributesDescriptor("Identifiers//Parameter", TscriptColors.PARAMETER),
+            new AttributesDescriptor("Identifiers//Named argument", TscriptColors.NAMED_ARGUMENT),
             new AttributesDescriptor("Identifiers//Local variable", TscriptColors.LOCAL_VARIABLE),
             new AttributesDescriptor("Identifiers//Global variable", TscriptColors.GLOBAL_VARIABLE),
             new AttributesDescriptor("Identifiers//Constant", TscriptColors.CONSTANT),
@@ -69,6 +70,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
             entry("mod", TscriptColors.MODULE),
             entry("ec", TscriptColors.ENUM_CONSTANT),
             entry("p", TscriptColors.PARAMETER),
+            entry("na", TscriptColors.NAMED_ARGUMENT),
             entry("lv", TscriptColors.LOCAL_VARIABLE),
             entry("gv", TscriptColors.GLOBAL_VARIABLE),
             entry("c", TscriptColors.CONSTANT),
@@ -134,7 +136,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
                 }
 
                 function <fd>main</fd>() {
-                    var <lv>shapes</lv> = [<cn>Circle</cn>(2), <cn>Circle</cn>()];
+                    var <lv>shapes</lv> = [<cn>Circle</cn>(<na>radius</na> = 2), <cn>Circle</cn>()];
                     for var <lv>s</lv> in <lv>shapes</lv> do {
                         if <lv>s</lv> typeof <cn>Circle</cn> and not (<lv>s</lv>.<mc>area</mc>() > <c>LIMIT</c>) then
                             <bf>print</bf>(<bt>String</bt>(<lv>s</lv>.<mc>area</mc>()));

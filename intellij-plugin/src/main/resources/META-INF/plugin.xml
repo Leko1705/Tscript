@@ -28,6 +28,8 @@
         <lang.syntaxHighlighterFactory language="Tscript"
                                        implementationClass="com.tscript.intellij.highlighting.TscriptSyntaxHighlighterFactory"/>
         <colorSettingsPage implementation="com.tscript.intellij.highlighting.TscriptColorSettingsPage"/>
+        <additionalTextAttributes scheme="Default" file="colorSchemes/TscriptDefault.xml"/>
+        <additionalTextAttributes scheme="Darcula" file="colorSchemes/TscriptDarcula.xml"/>
         <annotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptAnnotator"/>
         <externalAnnotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptCompilerAnnotator"/>
         <lang.braceMatcher language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptBraceMatcher"/>

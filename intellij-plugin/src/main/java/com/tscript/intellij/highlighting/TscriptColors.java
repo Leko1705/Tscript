@@ -40,6 +40,8 @@ public final class TscriptColors {
     public static final TextAttributesKey NAMESPACE = createTextAttributesKey("TSCRIPT_NAMESPACE", DefaultLanguageHighlighterColors.CLASS_NAME);
     public static final TextAttributesKey MODULE = createTextAttributesKey("TSCRIPT_MODULE", DefaultLanguageHighlighterColors.IDENTIFIER);
     public static final TextAttributesKey PARAMETER = createTextAttributesKey("TSCRIPT_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER);
+    /** The name of an explicitly named argument, {@code x} in {@code f(x = 1)}. Cyan by default, as in Kotlin. */
+    public static final TextAttributesKey NAMED_ARGUMENT = createTextAttributesKey("TSCRIPT_NAMED_ARGUMENT", PARAMETER);
     public static final TextAttributesKey LOCAL_VARIABLE = createTextAttributesKey("TSCRIPT_LOCAL_VARIABLE", DefaultLanguageHighlighterColors.LOCAL_VARIABLE);
     public static final TextAttributesKey GLOBAL_VARIABLE = createTextAttributesKey("TSCRIPT_GLOBAL_VARIABLE", DefaultLanguageHighlighterColors.GLOBAL_VARIABLE);
     public static final TextAttributesKey CONSTANT = createTextAttributesKey("TSCRIPT_CONSTANT", DefaultLanguageHighlighterColors.CONSTANT);

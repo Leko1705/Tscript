@@ -168,6 +168,28 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         assertEquals(com.tscript.intellij.highlighting.TscriptColors.STATIC_METHOD, keyAt(infos, usage));
     }
 
+    public void testNamedArgumentsHaveTheirOwnCyanColor() {
+        myFixture.configureByText("named.tscript", """
+                module named;
+                function f(x, y = 2) { return x + y; }
+                print(f(1, y = 3));
+                """);
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        String text = myFixture.getEditor().getDocument().getText();
+        var key = com.tscript.intellij.highlighting.TscriptColors.NAMED_ARGUMENT;
+        assertEquals(key, keyAt(infos, text.lastIndexOf("y")));
+        assertEquals(com.tscript.intellij.highlighting.TscriptColors.PARAMETER, keyAt(infos, text.indexOf("x,")));
+
+        var schemes = com.intellij.openapi.editor.colors.EditorColorsManager.getInstance();
+        for (String name : List.of("Default", "Darcula")) {
+            var attributes = schemes.getScheme(name).getAttributes(key);
+            assertNotNull(name, attributes);
+            java.awt.Color color = attributes.getForegroundColor();
+            assertNotNull(name, color);
+            assertTrue(name + " should be cyan: " + color, color.getGreen() > color.getRed() && color.getBlue() > color.getRed());
+        }
+    }
+
     private static com.intellij.openapi.editor.colors.TextAttributesKey keyAt(List<HighlightInfo> infos, int offset) {
         return infos.stream().filter(i -> i.startOffset == offset && i.forcedTextAttributesKey != null)
                 .map(i -> i.forcedTextAttributesKey).findFirst().orElse(null);

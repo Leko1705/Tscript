@@ -69,7 +69,7 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
         if (element instanceof TscriptNamedArgument argument) {
-            highlight(holder, argument.getNameElement(), TscriptColors.PARAMETER);
+            highlight(holder, argument.getNameElement(), TscriptColors.NAMED_ARGUMENT);
             return;
         }
         if (element instanceof TscriptCallExpression call) {
