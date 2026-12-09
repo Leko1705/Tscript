@@ -3,7 +3,9 @@ package com.tscript.runtime.core;
 import com.tscript.projectfile.ProjectFile;
 import com.tscript.runtime.VirtualMachine;
 import com.tscript.runtime.debugger.BreakPoint;
+import com.tscript.runtime.debugger.DebugController;
 import com.tscript.runtime.debugger.DebugInterpreter;
+import com.tscript.runtime.debugger.DebugSession;
 import com.tscript.runtime.debugger.Debugger;
 import com.tscript.runtime.jit.JITCompiler;
 import com.tscript.runtime.jit.tracing.Profiler;
@@ -41,7 +43,8 @@ public class TscriptVM implements VirtualMachine {
     private final Set<TerminationListener> terminationListeners = new HashSet<>();
     public ProjectFile projectFile = null;
     private Function<TThread, Interpreter> interpreterSupplier = t -> new Profiler(new BaseInterpreter(t));
-    private Set<BreakPoint> breakPoints = new HashSet<>();
+    private DebugController debugController;
+    private volatile TThread mainThread;
     private JITCompiler jitCompiler;
 
     private TscriptVM(File[] rootPath, PrintStream out, PrintStream err){
@@ -71,9 +74,10 @@ public class TscriptVM implements VirtualMachine {
 
         // run the main thread
         Callable entryPoint = module.getEntryPoint();
-        if (entryPoint instanceof VirtualFunction vfunc) vfunc.setOwner(vfunc);
         TThread thread = spawnThread(entryPoint, List.of());
+        mainThread = thread;
 
+        if (debugController != null) debugController.onStart();
         jitCompiler.boot();
         thread.begin();
 
@@ -95,6 +99,7 @@ public class TscriptVM implements VirtualMachine {
         }
 
         jitCompiler.shutdown();
+        if (debugController != null) debugController.onExit(exitCode);
         return exitCode;
     }
 
@@ -112,19 +117,41 @@ public class TscriptVM implements VirtualMachine {
         this.projectFile = projectFile;
     }
 
+    /**
+     * Runs the program in debug mode: the debugger is told when it stops, and controls
+     * it through the {@link DebugSession} it gets. Compiled code would not stop at
+     * breakpoints, so the JIT compiler is disabled.
+     */
     public void setDebugger(Debugger debugger) {
         Objects.requireNonNull(debugger);
         checkNotRunning();
-        interpreterSupplier =
-                t -> new DebugInterpreter(new BaseInterpreter(t), debugger);
+        DebugController controller = new DebugController(this, debugger);
+        debugController = controller;
+        jitCompiler = JITCompiler.disabled();
+        interpreterSupplier = t -> new DebugInterpreter(new BaseInterpreter(t), controller);
     }
 
+    /** The debug session if a debugger is set, otherwise {@code null}. */
+    public DebugSession getDebugSession() {
+        return debugController;
+    }
+
+    /** Adds breakpoints to the debug session (see {@link #setDebugger(Debugger)}). */
     public void setBreakPoints(Set<BreakPoint> breakPoints) {
         Objects.requireNonNull(breakPoints);
-        this.breakPoints = breakPoints;
+        if (debugController == null)
+            throw new IllegalStateException("set a debugger first");
+        breakPoints.forEach(debugController::addBreakPoint);
+    }
+
+    /** The thread running the boot module, {@code null} before the program started. */
+    public TThread getMainThread() {
+        return mainThread;
     }
 
     public void setJitEnabled(boolean jitEnabled) {
+        // in debug mode, the JIT compiler stays disabled
+        if (debugController != null) return;
         if (jitEnabled) {
             jitCompiler = getInitialJIT();
             interpreterSupplier = t -> new Profiler(new BaseInterpreter(t));
@@ -136,7 +163,7 @@ public class TscriptVM implements VirtualMachine {
     }
 
     public Set<BreakPoint> getBreakPoints() {
-        return breakPoints;
+        return debugController == null ? Set.of() : debugController.getBreakPoints();
     }
 
     public void addTerminationListener(TerminationListener listener){
@@ -145,6 +172,11 @@ public class TscriptVM implements VirtualMachine {
 
     public void removeTerminationListener(TerminationListener listener){
         terminationListeners.remove(listener);
+    }
+
+    /** Called when a thread ends with an uncaught error: the program then exits with status 1. */
+    public synchronized void reportUncaughtError() {
+        if (exitCode == 0) exitCode = 1;
     }
 
     public synchronized void exit(int status){

@@ -4,6 +4,7 @@ import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 import com.tscript.runtime.tni.TNIUtils;
 
 import java.util.*;
@@ -13,13 +14,21 @@ import java.util.regex.Pattern;
 public class TString extends PrimitiveObject<String>
         implements ContainerAccessibleObject, IterableObject{
 
+    private static final Prelude.Ref SIZE_DECL = Prelude.ref("String.size");
+    private static final Prelude.Ref FIND_DECL = Prelude.ref("String.find");
+    private static final Prelude.Ref SPLIT_DECL = Prelude.ref("String.split");
+    private static final Prelude.Ref TO_UPPER_CASE_DECL = Prelude.ref("String.toUpperCase");
+    private static final Prelude.Ref TO_LOWER_CASE_DECL = Prelude.ref("String.toLowerCase");
+    private static final Prelude.Ref REPLACE_DECL = Prelude.ref("String.replace");
+    private static final Prelude.Ref FROM_UNICODE_DECL = Prelude.ref("String.fromUnicode");
+    private static final Prelude.Ref JOIN_DECL = Prelude.ref("String.join");
+
     public static final TString EMPTY = new TString("");
 
     public static final Type TYPE =
             Type.newBuilder("String")
                     .addMember(Member.of(Visibility.PUBLIC, false, "fromUnicode", new FromUnicodeStaticMethod()))
                     .addMember(Member.of(Visibility.PUBLIC, false, "join", new JoinStaticMethod()))
-                    .setParameters(Parameters.newInstance().add("value", EMPTY))
                     .setConstructor((env, args) -> {
                         String repr = TNIUtils.toString(env, args.get(0));
                         if (repr == null) return null;
@@ -122,14 +131,13 @@ public class TString extends PrimitiveObject<String>
 
     private class SizeMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "size";
+        SizeMethod() {
+            super(SIZE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "size";
         }
 
         @Override
@@ -140,19 +148,13 @@ public class TString extends PrimitiveObject<String>
 
     private class FindMethod extends NativeFunction {
 
-        private static final TInteger ZERO = new TInteger(0);
+        FindMethod() {
+            super(FIND_DECL);
+        }
 
         @Override
         public String getName() {
             return "find";
-        }
-
-        @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("searchterm", null)
-                    .add("start", ZERO)
-                    .add("backward", TBoolean.FALSE);
         }
 
         @Override
@@ -187,15 +189,13 @@ public class TString extends PrimitiveObject<String>
 
     private class SplitMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "split";
+        SplitMethod() {
+            super(SPLIT_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("separator", null);
+        public String getName() {
+            return "split";
         }
 
         @Override
@@ -217,14 +217,13 @@ public class TString extends PrimitiveObject<String>
 
     private class ToUpperCaseMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "toUpperCase";
+        ToUpperCaseMethod() {
+            super(TO_UPPER_CASE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "toUpperCase";
         }
 
         @Override
@@ -236,14 +235,13 @@ public class TString extends PrimitiveObject<String>
 
     private class ToLowerCaseMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "toLowerCase";
+        ToLowerCaseMethod() {
+            super(TO_LOWER_CASE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "toLowerCase";
         }
 
         @Override
@@ -255,16 +253,13 @@ public class TString extends PrimitiveObject<String>
 
     private class ReplaceMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "replace";
+        ReplaceMethod() {
+            super(REPLACE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("pattern", null)
-                    .add("replacement", null);
+        public String getName() {
+            return "replace";
         }
 
         @Override
@@ -288,15 +283,13 @@ public class TString extends PrimitiveObject<String>
 
     private static class FromUnicodeStaticMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "fromUnicode";
+        FromUnicodeStaticMethod() {
+            super(FROM_UNICODE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("characters", null);
+        public String getName() {
+            return "fromUnicode";
         }
 
         @Override
@@ -324,18 +317,15 @@ public class TString extends PrimitiveObject<String>
 
     private static class JoinStaticMethod extends NativeFunction {
 
+        JoinStaticMethod() {
+            super(JOIN_DECL);
+        }
+
         private static final TString EMPTY = new TString("");
 
         @Override
         public String getName() {
             return "join";
-        }
-
-        @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("array", null)
-                    .add("separator", EMPTY);
         }
 
         @Override

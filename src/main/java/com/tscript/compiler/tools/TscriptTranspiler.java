@@ -345,7 +345,8 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
             }
         }
         stringBuilder.append(")");
-        scan(node.getBody(), stringBuilder);
+        if (node.getBody() == null) stringBuilder.append(";"); // native or abstract declaration
+        else scan(node.getBody(), stringBuilder);
         return null;
     }
 

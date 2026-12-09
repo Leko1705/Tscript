@@ -13,7 +13,7 @@ public class FullBytecodeInspectionTest {
 
         String code = """
                 function foo() {
-                    native function bar;
+                    native function bar();
                     bar();
                     return 1;
                 }

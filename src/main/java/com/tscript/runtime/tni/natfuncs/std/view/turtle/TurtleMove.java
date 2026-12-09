@@ -4,7 +4,6 @@ import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.tni.natfuncs.std.view.canvas.CanvasUtils;
 import com.tscript.runtime.typing.Null;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TInteger;
 import com.tscript.runtime.typing.TObject;
 
@@ -15,12 +14,6 @@ public final class TurtleMove extends NativeFunction {
     @Override
     public String getName() {
         return "move";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance()
-                .add("distance", null);
     }
 
     @Override

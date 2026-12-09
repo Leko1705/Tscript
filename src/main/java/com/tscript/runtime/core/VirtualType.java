@@ -206,15 +206,10 @@ public class VirtualType implements Type {
             }
 
             @Override
-            public Parameters doGetParameters(Environment env) {
-                return Parameters.EMPTY;
-            }
-
-            @Override
             public TObject evaluate(Environment env, List<TObject> arguments) {
                 return getOwner();
             }
-        };
+        }.bind(Parameters.EMPTY); // a class without constructor behaves like 'constructor() {}'
     }
 
 }

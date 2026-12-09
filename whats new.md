@@ -130,7 +130,7 @@ and executed by the underlying execution engine (here: Java). <p>
 
 example.tscript:
 ```javascript
-native function greet;
+native function greet(name = "world");
 
 greet("Tscript"); # prints: hello Tscript!
 ```
@@ -143,10 +143,6 @@ public class NativeGreet extends NativeFunction {
         return "greet";
     }
 
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance().add("name", new TString("world"));
-    }
-
     public TObject evaluate(Environment env, List<TObject> arguments) {
         String name = TNIUtils.toString(env, arguments.get(0));
         if (name == null) return null; // error occurred
@@ -156,14 +152,17 @@ public class NativeGreet extends NativeFunction {
 }
 ```
 
-The parameters are defined on the native side, so they are not declared in Tscript.
+The parameters are declared in Tscript, like for every other function; the Java
+implementation receives the arguments in the declared order. The same holds for the
+builtins (`print`, `String.find`, ...), which are declared in the
+[prelude](src/main/resources/tscript/prelude.tscript).
 The implementation is registered in the project file with `native com.example.NativeGreet`.
 See [How to write Native Functions](hotwo/writing_native_functions.md) for the details.
 
 Native Functions can also be defined in classes.
 ```javascript
 class A {
-    public: native function greet;
+    public: native function greet(name = "world");
 }
 ```
 
@@ -280,3 +279,11 @@ jit off
 ```
 
 See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and benchmarks.
+
+
+### Files without module declaration
+
+A file does not need a `module <name>;` line any more. Without one, the module is named after
+the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
+(`import main;`) like any other module. This only works for file names that are valid module
+names (letters and `_`, no keyword); a declared module name always takes precedence.

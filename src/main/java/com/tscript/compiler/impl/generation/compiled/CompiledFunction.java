@@ -18,6 +18,16 @@ public interface CompiledFunction extends CompiledUnit {
 
     List<Instruction> getInstructions();
 
+    /** Debug info: the names of the local variables and where they are visible. */
+    List<LocalVariable> getLocalVariables();
+
+    /**
+     * A local variable (or parameter) stored in slot {@code slot}, visible while the
+     * instruction pointer is in {@code [start, end)}. Slots of variables of sibling
+     * blocks are reused, so a slot can have several entries with distinct ranges.
+     */
+    record LocalVariable(String name, int slot, int start, int end) {}
+
 
 
     class Parameter {

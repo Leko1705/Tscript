@@ -11,6 +11,7 @@ public class CompFunc implements CompiledFunction {
     public final String name;
     public final List<Parameter> parameters = new ArrayList<>();
     private final List<Instruction> instructions = new ArrayList<>();
+    public final List<LocalVariable> localVariables = new ArrayList<>();
 
     private final int index;
     public int stackSize;
@@ -49,6 +50,11 @@ public class CompFunc implements CompiledFunction {
     @Override
     public List<Instruction> getInstructions() {
         return instructions;
+    }
+
+    @Override
+    public List<LocalVariable> getLocalVariables() {
+        return localVariables;
     }
 
 }

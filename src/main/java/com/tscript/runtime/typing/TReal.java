@@ -1,9 +1,9 @@
 package com.tscript.runtime.typing;
 
-
 import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 
 import java.util.HashMap;
 import java.util.List;
@@ -11,11 +11,16 @@ import java.util.Map;
 
 public class TReal extends PrimitiveObject<Double> {
 
+    private static final Prelude.Ref IS_FINITE_DECL = Prelude.ref("Real.isFinite");
+    private static final Prelude.Ref IS_INFINITE_DECL = Prelude.ref("Real.isInfinite");
+    private static final Prelude.Ref IS_NAN_DECL = Prelude.ref("Real.isNan");
+    private static final Prelude.Ref NAN_DECL = Prelude.ref("Real.nan");
+    private static final Prelude.Ref INF_DECL = Prelude.ref("Real.inf");
+
     public static final Type TYPE =
             Type.newBuilder("Real")
                     .addMember(Member.of(Visibility.PUBLIC, false, "nan", new GetNanStaticMethod()))
                     .addMember(Member.of(Visibility.PUBLIC, false, "inf", new GetInfiniteStaticMethod()))
-                    .setParameters(Parameters.newInstance().add("value", null))
                     .setConstructor((env, params) -> {
                         TObject value = params.get(0);
 
@@ -69,14 +74,14 @@ public class TReal extends PrimitiveObject<Double> {
     }
 
     private class IsFiniteMethod extends NativeFunction {
-        @Override
-        public String getName() {
-            return "isFinite";
+
+        IsFiniteMethod() {
+            super(IS_FINITE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "isFinite";
         }
 
         @Override
@@ -87,14 +92,14 @@ public class TReal extends PrimitiveObject<Double> {
 
 
     private class IsInfiniteMethod extends NativeFunction {
-        @Override
-        public String getName() {
-            return "isInfinite";
+
+        IsInfiniteMethod() {
+            super(IS_INFINITE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "isInfinite";
         }
 
         @Override
@@ -105,14 +110,14 @@ public class TReal extends PrimitiveObject<Double> {
 
 
     private class IsNanMethod extends NativeFunction {
-        @Override
-        public String getName() {
-            return "isNan";
+
+        IsNanMethod() {
+            super(IS_NAN_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "isNan";
         }
 
         @Override
@@ -124,16 +129,15 @@ public class TReal extends PrimitiveObject<Double> {
 
     private static class GetNanStaticMethod extends NativeFunction {
 
+        GetNanStaticMethod() {
+            super(NAN_DECL);
+        }
+
         private static final TReal NAN = new TReal(Double.NaN);
 
         @Override
         public String getName() {
             return "nan";
-        }
-
-        @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
 
         @Override
@@ -144,16 +148,15 @@ public class TReal extends PrimitiveObject<Double> {
 
     private static class GetInfiniteStaticMethod extends NativeFunction {
 
+        GetInfiniteStaticMethod() {
+            super(INF_DECL);
+        }
+
         private static final TReal INF = new TReal(Double.POSITIVE_INFINITY);
 
         @Override
         public String getName() {
             return "inf";
-        }
-
-        @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
 
         @Override

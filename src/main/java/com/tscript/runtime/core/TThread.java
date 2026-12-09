@@ -2,6 +2,7 @@ package com.tscript.runtime.core;
 
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
@@ -14,6 +15,11 @@ import java.util.Map;
 import java.util.function.Function;
 
 public class TThread extends Thread implements Environment, TObject {
+
+    private static final Prelude.Ref NAME_DECL = Prelude.ref("internal.Thread.name");
+    private static final Prelude.Ref ID_DECL = Prelude.ref("internal.Thread.id");
+    private static final Prelude.Ref START_DECL = Prelude.ref("internal.Thread.start");
+    private static final Prelude.Ref STOP_DECL = Prelude.ref("internal.Thread.stop");
 
     public static final Type TYPE = Type.newBuilder("Thread")
             .setAbstract(true)
@@ -218,7 +224,8 @@ public class TThread extends Thread implements Environment, TObject {
 
     private synchronized void performHalt(){
         try {
-            wait();
+            // release() may come before this thread waits: check the flag, not the notification
+            while (halt) wait();
         }catch (InterruptedException e){
             throw new RuntimeException(e);
         }
@@ -318,51 +325,66 @@ public class TThread extends Thread implements Environment, TObject {
         return frameStack.element();
     }
 
+    /**
+     * Reports a Tscript error: unwinds the frame stack up to the innermost frame inside a
+     * {@code try} block, which continues with its {@code catch} block. If no frame catches
+     * the error, it is printed with a stack trace and the thread ends.
+     * <p>
+     * Natives report errors while their own frame is still on top of the stack: it is
+     * discarded like any other frame.
+     */
     public void reportRuntimeError(TObject object) {
-        VirtualFrame vframe = topVirtualFrame();
-        if (vframe.inUnsafeSpot()){
-            discardShadowFrames(frameStack.size());
-            vframe.escapeError();
-            vframe.push(object);
-            return;
+        boolean caught = false;
+        for (Frame frame : frameStack) {
+            if (catches(frame)) {
+                caught = true;
+                break;
+            }
         }
 
-        String msg = TNIUtils.toString(this, object);
-        if (msg == null) return;
+        StringBuilder errorLog = null;
+        if (!caught) {
+            interpreter.onUncaughtError(object);
+            String msg = TNIUtils.toString(this, object);
+            if (msg == null) return;
+            errorLog = new StringBuilder("error in ").append(getDisplayName()).append(": ").append(msg).append('\n');
+        }
 
-        String threadName = Thread.currentThread().getName();
-        if (threadName.equals("main"))
-            threadName = "Main-Thread";
-        StringBuilder errorLog = new StringBuilder("error in ").append(threadName).append(": ");
-        errorLog.append(msg).append('\n');
-        do {
+        while (!frameStack.isEmpty() && !catches(getFrame())) {
+            if (errorLog == null) {
+                discardShadowFrames(frameStack.size());
+                frameStack.remove();
+                continue;
+            }
             appendShadowFrames(errorLog, frameStack.size());
             Frame frame = frameStack.remove();
             errorLog.append("in ").append(frame.getMetadata().name());
-
-            if (frame.getMetadata().isVirtual()) {
-                vframe = (VirtualFrame) frame;
-                errorLog.append(" (");
-                errorLog.append("line: ").append(vframe.line()).append("; ");
+            if (frame instanceof VirtualFrame vframe) {
+                errorLog.append(" (line: ").append(vframe.line()).append("; ");
                 errorLog.append("module: ").append(vframe.getModule().getCanonicalPath()).append(")");
             }
             else {
                 errorLog.append(" (native)");
             }
             errorLog.append('\n');
-        }while (!frameStack.isEmpty() && !topVirtualFrame().inUnsafeSpot());
+        }
 
-        appendShadowFrames(errorLog, frameStack.size());
-
-        if (frameStack.isEmpty()){
-            System.err.println(errorLog);
+        if (frameStack.isEmpty()) {
+            if (errorLog != null) appendShadowFrames(errorLog, 0);
+            vm.getErr().println(errorLog);
+            vm.reportUncaughtError();
             running = false;
             return;
         }
 
-        vframe = topVirtualFrame();
+        discardShadowFrames(frameStack.size());
+        VirtualFrame vframe = topVirtualFrame();
         vframe.escapeError();
         vframe.push(object);
+    }
+
+    private static boolean catches(Frame frame) {
+        return frame instanceof VirtualFrame vframe && vframe.inUnsafeSpot();
     }
 
     @Override
@@ -407,17 +429,24 @@ public class TThread extends Thread implements Environment, TObject {
         return (VirtualFrame) getFrame();
     }
 
+    /** The innermost Tscript frame (natives may be above it), or {@code null}. */
+    public VirtualFrame topVirtualFrameOrNull() {
+        for (Frame frame : frameStack) {
+            if (frame instanceof VirtualFrame vframe) return vframe;
+        }
+        return null;
+    }
+
 
     private class NameMethod extends NativeFunction {
+
+        NameMethod() {
+            super(NAME_DECL);
+        }
 
         @Override
         public String getName() {
             return "name";
-        }
-
-        @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
 
         @Override
@@ -428,14 +457,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class IdMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "id";
+        IdMethod() {
+            super(ID_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "id";
         }
 
         @Override
@@ -446,14 +474,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class StartMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "start";
+        StartMethod() {
+            super(START_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "start";
         }
 
         @Override
@@ -466,14 +493,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class StopMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "stop";
+        StopMethod() {
+            super(STOP_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "stop";
         }
 
         @Override

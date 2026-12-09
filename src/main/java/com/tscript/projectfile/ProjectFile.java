@@ -19,6 +19,7 @@ public class ProjectFile {
         int lineNum = 0;
         try {
             ProjectFile projectFile = new ProjectFile();
+            projectFile.loaded = loaded;
 
             List<String> lines = Files.readAllLines(Path.of(fileName));
 
@@ -42,27 +43,7 @@ public class ProjectFile {
                     }
                     case "package" -> {
                         if (split.length != 2) throw new Exception("missing dependency path");
-                        String dirName = split[1];
-                        Files.walk(Path.of(dirName)).forEach(path -> {
-                            File file = path.toFile();
-                            if (file.getAbsolutePath().endsWith(".tsrt")) {
-                                if (loaded.contains(file)) return;
-                                loaded.add(file);
-                                ProjectFile bf = ProjectFile.parse(file.getAbsolutePath(), loaded);
-                                try {
-                                    bind(bf, projectFile);
-                                } catch (Exception e) {
-                                    throw new RuntimeException(e);
-                                }
-                            }
-                            else if (file.getAbsolutePath().endsWith(".tscript")) {
-                                projectFile.sourcePaths.add(file.toPath().getParent().toAbsolutePath().toString());
-                            }
-
-                            else if (file.getAbsolutePath().endsWith(".tscriptc")) {
-                                projectFile.roots.add(file.toPath().getParent().toAbsolutePath().toFile());
-                            }
-                        });
+                        addPackage(projectFile, split[1], loaded);
                     }
                     case "src" -> {
                         if (split.length != 2) throw new Exception();
@@ -124,6 +105,55 @@ public class ProjectFile {
         }
     }
 
+    /**
+     * Adds a package (a directory like the Tscript Development Kit): its project files (natives),
+     * the directories of its sources and of its compiled modules.
+     */
+    private static void addPackage(ProjectFile projectFile, String dirName, Set<File> loaded) throws Exception {
+        if (!Files.isDirectory(Path.of(dirName))) throw new Exception("package directory " + dirName + " does not exist");
+        try (var paths = Files.walk(Path.of(dirName))) {
+            paths.forEach(path -> {
+                File file = path.toFile();
+                if (file.getAbsolutePath().endsWith(".tsrt")) {
+                    if (loaded.contains(file)) return;
+                    loaded.add(file);
+                    ProjectFile bf = ProjectFile.parse(file.getAbsolutePath(), loaded);
+                    try {
+                        bind(bf, projectFile);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                }
+                else if (file.getAbsolutePath().endsWith(".tscript")) {
+                    projectFile.sourcePaths.add(file.toPath().getParent().toAbsolutePath().toString());
+                }
+                else if (file.getAbsolutePath().endsWith(".tscriptc")) {
+                    projectFile.roots.add(file.toPath().getParent().toAbsolutePath().toFile());
+                }
+            });
+        }
+        catch (RuntimeException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
+        }
+    }
+
+    /**
+     * Adds a package as a {@code package} line of the project file does (e.g. the Tscript
+     * Development Kit that an IDE provides).
+     * @throws InvalidProjectFileException if the package can not be added
+     */
+    public void addPackage(String directory) {
+        try {
+            addPackage(this, directory, loaded);
+        }
+        catch (InvalidProjectFileException e) {
+            throw e;
+        }
+        catch (Exception e) {
+            throw new InvalidProjectFileException("package " + directory + ": " + e.getMessage(), e);
+        }
+    }
+
     private static void bind(ProjectFile merged, ProjectFile actual) throws Exception {
         for (Map.Entry<String, NativeFunction> entry : merged.natives.entrySet()) {
             if (actual.natives.containsKey(entry.getKey())){
@@ -148,6 +178,9 @@ public class ProjectFile {
     private String bootModule;
 
     private boolean jitEnabled = true;
+
+    /** the project files of packages that were loaded already */
+    private Set<File> loaded = new HashSet<>();
 
     private ProjectFile() {}
 

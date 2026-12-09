@@ -1,0 +1,113 @@
+package com.tscript.intellij.annotator;
+
+import com.intellij.lang.annotation.AnnotationHolder;
+import com.intellij.lang.annotation.ExternalAnnotator;
+import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.editor.Document;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.util.TextRange;
+import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.tscript.compiler.source.utils.CompileException;
+import com.tscript.compiler.source.utils.Location;
+import com.tscript.compiler.tools.TscriptCompiler;
+import com.tscript.intellij.psi.TscriptFile;
+import com.tscript.intellij.resolve.TscriptBuiltins;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * Runs the real Tscript compiler on the file and reports the compile error (the compiler stops
+ * at the first error). This reports everything the compiler checks, e.g. unknown symbols,
+ * visibility violations and invalid inheritance.
+ */
+public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerAnnotator.Input, TscriptCompilerAnnotator.Result> {
+
+    private static final Logger LOG = Logger.getInstance(TscriptCompilerAnnotator.class);
+    private static final Object COMPILER_LOCK = new Object();
+
+    public record Input(String text) {
+    }
+
+    public record Result(String message, int startOffset, int endOffset, int line) {
+    }
+
+    @Override
+    public @Nullable Input collectInformation(@NotNull PsiFile file) {
+        if (!(file instanceof TscriptFile) || TscriptBuiltins.isBuiltinsFile(file) || com.tscript.intellij.debugger.TscriptDebuggerEditorsProvider.isDebuggerFragment(file)) return null;
+        // syntax errors are already reported by the IDE parser
+        if (PsiTreeUtil.hasErrorElements(file)) return null;
+        return new Input(file.getText());
+    }
+
+    @Override
+    public @Nullable Result doAnnotate(Input input) {
+        if (input == null) return null;
+        String text = input.text();
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        try {
+            synchronized (COMPILER_LOCK) {
+                new TscriptCompiler().run(new ByteArrayInputStream(bytes), OutputStream.nullOutputStream(), new String[0]);
+            }
+            return null;
+        }
+        catch (CompileException e) {
+            Location location = e.location;
+            if (location == null) return new Result(e.message, 0, 0, -1);
+            int start = byteToCharOffset(text, location.startPos());
+            int end = byteToCharOffset(text, location.endPos());
+            return new Result(e.message, Math.min(start, end), Math.max(start, end), location.line());
+        }
+        catch (ProcessCanceledException e) {
+            throw e;
+        }
+        catch (Throwable t) {
+            // internal compiler problems must not disturb editing
+            LOG.debug("Tscript compiler failed", t);
+            return null;
+        }
+    }
+
+    /** The compiler counts bytes of the UTF-8 encoded source, the editor counts chars. */
+    static int byteToCharOffset(String text, int byteOffset) {
+        int bytes = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (bytes >= byteOffset) return i;
+            char c = text.charAt(i);
+            if (c < 0x80) bytes += 1;
+            else if (c < 0x800) bytes += 2;
+            else if (Character.isHighSurrogate(c)) {
+                bytes += 4;
+                i++;
+            }
+            else bytes += 3;
+        }
+        return text.length();
+    }
+
+    @Override
+    public void apply(@NotNull PsiFile file, Result result, @NotNull AnnotationHolder holder) {
+        if (result == null) return;
+        int length = file.getTextLength();
+        int start = Math.max(0, Math.min(result.startOffset(), length));
+        int end = Math.max(start, Math.min(result.endOffset(), length));
+        TextRange range = new TextRange(start, end);
+        if (range.isEmpty()) {
+            Document document = PsiDocumentManager.getInstance(file.getProject()).getDocument(file);
+            int line = result.line() - 1;
+            if (document != null && line >= 0 && line < document.getLineCount()) {
+                range = new TextRange(document.getLineStartOffset(line), document.getLineEndOffset(line));
+            }
+        }
+        if (range.isEmpty() && length > 0) {
+            range = start < length ? TextRange.from(start, 1) : TextRange.from(length - 1, 1);
+        }
+        holder.newAnnotation(HighlightSeverity.ERROR, "Tscript compiler: " + result.message()).range(range).create();
+    }
+}

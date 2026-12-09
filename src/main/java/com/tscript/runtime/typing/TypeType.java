@@ -3,13 +3,18 @@ package com.tscript.runtime.typing;
 import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
-
+import com.tscript.runtime.tni.Prelude;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 class TypeType implements Type {
+
+    private static final Prelude.Ref CONSTRUCTOR_DECL = Prelude.ref("Type" + Prelude.CONSTRUCTOR);
+    private static final Prelude.Ref SUPERCLASS_DECL = Prelude.ref("Type.superclass");
+    private static final Prelude.Ref IS_OF_TYPE_DECL = Prelude.ref("Type.isOfType");
+    private static final Prelude.Ref IS_DERIVED_FROM_DECL = Prelude.ref("Type.isDerivedFrom");
 
     private final Map<String, Member> members = new HashMap<>(Map.of(
             "superclass", Member.of(Visibility.PUBLIC, false, "superclass", new SuperClassStaticMethod()),
@@ -39,8 +44,7 @@ class TypeType implements Type {
 
     @Override
     public Parameters getParameters(TThread thread) {
-        return Parameters.newInstance()
-                .add("value", null);
+        return CONSTRUCTOR_DECL.parameters();
     }
 
     @Override
@@ -71,15 +75,13 @@ class TypeType implements Type {
 
     private static class SuperClassStaticMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "superclass";
+        SuperClassStaticMethod() {
+            super(SUPERCLASS_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("type", null);
+        public String getName() {
+            return "superclass";
         }
 
         @Override
@@ -99,16 +101,13 @@ class TypeType implements Type {
 
     private class IsOfTypeStaticMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "isOfType";
+        IsOfTypeStaticMethod() {
+            super(IS_OF_TYPE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("value", null)
-                    .add("type", null);
+        public String getName() {
+            return "isOfType";
         }
 
         @Override
@@ -129,16 +128,13 @@ class TypeType implements Type {
 
     private static class IsDerivedFromStaticMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "isDerivedFrom";
+        IsDerivedFromStaticMethod() {
+            super(IS_DERIVED_FROM_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("subclass", null)
-                    .add("superclass", null);
+        public String getName() {
+            return "isDerivedFrom";
         }
 
         @Override

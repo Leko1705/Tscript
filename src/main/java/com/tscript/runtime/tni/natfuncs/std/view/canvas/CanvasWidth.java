@@ -3,7 +3,6 @@ package com.tscript.runtime.tni.natfuncs.std.view.canvas;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.tni.natfuncs.std.view.ViewManager;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TInteger;
 import com.tscript.runtime.typing.TObject;
 
@@ -14,11 +13,6 @@ public final class CanvasWidth extends NativeFunction {
     @Override
     public String getName() {
         return "width";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance();
     }
 
     @Override

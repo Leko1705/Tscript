@@ -7,6 +7,7 @@ import com.tscript.runtime.utils.Conversion;
 import com.tscript.compiler.impl.generation.compiled.CompiledClass;
 import com.tscript.compiler.impl.generation.compiled.CompiledFile;
 import com.tscript.compiler.impl.generation.compiled.CompiledFunction;
+import com.tscript.compiler.impl.generation.compiled.CompiledNative;
 import com.tscript.compiler.impl.generation.compiled.GlobalVariable;
 import com.tscript.compiler.impl.generation.compiled.instruction.*;
 import com.tscript.compiler.impl.generation.compiled.pool.*;
@@ -92,6 +93,30 @@ public class TscriptBytecode
         write(Conversion.to2Bytes(classes.size()));
         for (CompiledClass clazz : classes) {
             writeClass(clazz);
+        }
+
+        List<CompiledNative> natives = file.getNatives();
+        write(Conversion.to2Bytes(natives.size()));
+        for (CompiledNative nativeDecl : natives) {
+            write(nativeDecl.name());
+            writeParameters(nativeDecl.parameters());
+        }
+
+        // debug info
+        write(file.getSourceFile());
+    }
+
+    private void writeParameters(List<CompiledFunction.Parameter> parameters) {
+        write(Conversion.to2Bytes(parameters.size()));
+        for (CompiledFunction.Parameter parameter : parameters) {
+            write(parameter.name);
+            if (parameter.defaultValueRef < 0){
+                write(0);
+            }
+            else {
+                write(1);
+                write(Conversion.to2Bytes(parameter.defaultValueRef));
+            }
         }
     }
 
@@ -184,18 +209,7 @@ public class TscriptBytecode
         write(Conversion.to2Bytes(function.getIndex()));
         write(function.getName());
 
-        List<CompiledFunction.Parameter> parameters = function.getParameters();
-        write(Conversion.to2Bytes(parameters.size()));
-        for (CompiledFunction.Parameter parameter : parameters) {
-            write(parameter.name);
-            if (parameter.defaultValueRef < 0){
-                write(0);
-            }
-            else {
-                write(1);
-                write(Conversion.to2Bytes(parameter.defaultValueRef));
-            }
-        }
+        writeParameters(function.getParameters());
 
         write(Conversion.to2Bytes(function.getStackSize()));
         write(Conversion.to2Bytes(function.getRegisterAmount()));
@@ -204,6 +218,16 @@ public class TscriptBytecode
         write(Conversion.getBytes(instructions.size()));
         for (Instruction instruction : instructions) {
             instruction.write(this);
+        }
+
+        // debug info: local variable table
+        List<CompiledFunction.LocalVariable> locals = function.getLocalVariables();
+        write(Conversion.to2Bytes(locals.size()));
+        for (CompiledFunction.LocalVariable local : locals) {
+            write(local.name());
+            write(Conversion.to2Bytes(local.slot()));
+            write(Conversion.getBytes(local.start()));
+            write(Conversion.getBytes(local.end()));
         }
     }
 

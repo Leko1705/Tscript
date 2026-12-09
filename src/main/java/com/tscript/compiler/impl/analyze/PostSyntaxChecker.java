@@ -39,6 +39,20 @@ public class PostSyntaxChecker {
 
 
         @Override
+        public Void visitClass(ClassTree node, Void unused) {
+            if (node.getModifiers().getFlags().contains(Modifier.NATIVE))
+                throw Errors.nativeClassOutsideOfPrelude(node.getLocation());
+            return super.visitClass(node, unused);
+        }
+
+        @Override
+        public Void visitConstructor(ConstructorTree node, Void unused) {
+            if (node.getModifiers().getFlags().contains(Modifier.NATIVE))
+                throw Errors.nativeConstructorOutsideOfPrelude(node.getLocation());
+            return super.visitConstructor(node, unused);
+        }
+
+        @Override
         public Void visitVarDefs(VarDefsTree node, Void unused) {
             boolean isConstant = this.isConstant;
             this.isConstant = node.getModifiers().getFlags().contains(Modifier.CONSTANT);

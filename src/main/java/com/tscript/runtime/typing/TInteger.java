@@ -7,7 +7,6 @@ public class TInteger extends PrimitiveObject<Integer> {
 
     public static final Type TYPE =
             Type.newBuilder("Integer")
-                    .setParameters(Parameters.newInstance().add("value", null))
                     .setConstructor(((env, params) -> {
                         TObject value = params.get(0);
 

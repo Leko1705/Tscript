@@ -3,6 +3,7 @@ package com.tscript.compiler.impl.generation.gen;
 import com.tscript.compiler.impl.generation.compiled.CompiledClass;
 import com.tscript.compiler.impl.generation.compiled.CompiledFile;
 import com.tscript.compiler.impl.generation.compiled.CompiledFunction;
+import com.tscript.compiler.impl.generation.compiled.CompiledNative;
 import com.tscript.compiler.impl.generation.compiled.GlobalVariable;
 import com.tscript.compiler.impl.generation.compiled.pool.ConstantPool;
 import com.tscript.compiler.source.utils.Version;
@@ -20,6 +21,8 @@ public class CompFile implements CompiledFile {
     public final Pool pool = new Pool();
     public final Set<CompFunc> functions = new HashSet<>();
     public final Set<CompClass> classes = new HashSet<>();
+    public final List<CompiledNative> natives = new ArrayList<>();
+    private String sourceFile = "";
 
     @Override
     public String getModuleName() {
@@ -27,8 +30,25 @@ public class CompFile implements CompiledFile {
     }
 
     @Override
+    public void setModuleName(String name) {
+        this.moduleName = java.util.Objects.requireNonNull(name);
+    }
+
+    @Override
     public Version getVersion() {
-        return new Version(1, 2);
+        // major version 3: modules contain a native table, LOAD_NATIVE indexes into it
+        // major version 4: debug info (local variable tables, source file)
+        return new Version(0, 4);
+    }
+
+    @Override
+    public String getSourceFile() {
+        return sourceFile;
+    }
+
+    @Override
+    public void setSourceFile(String path) {
+        this.sourceFile = java.util.Objects.requireNonNull(path);
     }
 
     @Override
@@ -54,5 +74,10 @@ public class CompFile implements CompiledFile {
     @Override
     public List<CompiledClass> getClasses() {
         return new ArrayList<>(classes);
+    }
+
+    @Override
+    public List<CompiledNative> getNatives() {
+        return natives;
     }
 }

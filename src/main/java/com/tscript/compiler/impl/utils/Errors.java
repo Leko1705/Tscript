@@ -20,6 +20,14 @@ public class Errors {
         return new CompileException("'" + name + "' already defined", location, Phase.CHECKING);
     }
 
+    public static CompileException nativeClassOutsideOfPrelude(Location location){
+        return new CompileException("native classes can only be declared in the Tscript prelude", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeConstructorOutsideOfPrelude(Location location){
+        return new CompileException("native constructors can only be declared in the Tscript prelude", location, Phase.CHECKING);
+    }
+
     public static CompileException constantMustBeInitialized(Location location){
         return new CompileException("constant must be initialized", location, Phase.CHECKING);
     }

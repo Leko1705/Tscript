@@ -1,8 +1,9 @@
 package com.tscript.runtime.tni.natfuncs.api4j;
 
+import com.tscript.runtime.core.ExecutionException;
+import com.tscript.runtime.core.NativeFrame;
 import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.tni.Environment;
-import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.typing.*;
 
 import java.lang.reflect.InvocationTargetException;
@@ -10,7 +11,12 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.StringJoiner;
 
-class JavaMethod extends NativeFunction implements Member {
+/**
+ * A method of a Java object. It is not a native function: its parameters can not be
+ * declared in Tscript, because the overload to call is chosen by Java reflection from
+ * the arguments. It therefore only accepts positional arguments.
+ */
+class JavaMethod extends Function implements Member, Cloneable, Callable.Metadata {
 
     private final String name;
     private final JavaInstanceObject instance;
@@ -34,6 +40,50 @@ class JavaMethod extends NativeFunction implements Member {
     }
 
     @Override
+    public String name() {
+        return name;
+    }
+
+    @Override
+    public boolean isVirtual() {
+        return false;
+    }
+
+    @Override
+    public Metadata getMetadata() {
+        return this;
+    }
+
+    @Override
+    public Parameters getParameters(TThread thread) {
+        // the parameters depend on the chosen overload
+        return Parameters.EMPTY;
+    }
+
+    @Override
+    public Iterable<Member> getMembers() {
+        return List.of();
+    }
+
+    @Override
+    public Function dup() {
+        try {
+            return (Function) super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new ExecutionException("clone error in " + getClass().getName());
+        }
+    }
+
+    @Override
+    public TObject eval0(TThread thread, List<TObject> params) {
+        thread.frameStack.push(new NativeFrame(this));
+        TObject result = evaluate(thread, params);
+        if (result == null) return null;
+        thread.frameStack.pop();
+        return result;
+    }
+
+    @Override
     public Visibility getVisibility() {
         return Visibility.PUBLIC;
     }
@@ -54,11 +104,6 @@ class JavaMethod extends NativeFunction implements Member {
     }
 
     @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance();
-    }
-
-    @Override
     public TObject call(TThread thread, List<TObject> arguments) {
         return evaluate(thread, arguments);
     }
@@ -69,7 +114,6 @@ class JavaMethod extends NativeFunction implements Member {
         return null;
     }
 
-    @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
 
         Invokable invokable = methodTree.getMethod(arguments.iterator());

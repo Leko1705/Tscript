@@ -26,6 +26,7 @@ public class TscriptCompiler implements Compiler {
             check(tree);
 
             CompiledFile lower = Generator.generate(tree);
+            applySourceFile(lower, args);
             Target target = new TscriptBytecode(out);
             target.write(lower);
         }
@@ -38,6 +39,53 @@ public class TscriptCompiler implements Compiler {
             throw new InternalToolException(e);
         }
 
+    }
+
+    /**
+     * The source file named by {@code --source <path>}: it is stored in the module as
+     * debug info, so that debuggers can find the source of running code.
+     */
+    static String sourceFile(String[] args) {
+        if (args == null) return null;
+        for (int i = 0; i + 1 < args.length; i++) {
+            if (args[i].equals("--source")) return args[i + 1];
+        }
+        return null;
+    }
+
+    /**
+     * Stores the source file ({@code --source}) and, if the file has no {@code module}
+     * declaration, names the module after the file.
+     */
+    static void applySourceFile(CompiledFile file, String[] args) {
+        String source = sourceFile(args);
+        if (source == null) return;
+        file.setSourceFile(source);
+        if (file.getModuleName() == null || file.getModuleName().isEmpty()) {
+            String name = defaultModuleName(source);
+            if (name != null) file.setModuleName(name);
+        }
+    }
+
+    /**
+     * The name of the module of a source file without a {@code module} declaration: the file
+     * name without its extension ({@code src/main.tscript} is module {@code main}), or
+     * {@code null} if that is no valid identifier (letters and '_', no keyword).
+     */
+    public static String defaultModuleName(String sourcePath) {
+        if (sourcePath == null) return null;
+        String name = java.nio.file.Path.of(sourcePath).getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) name = name.substring(0, dot);
+        if (name.isEmpty()) return null;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (!Character.isLetter(c) && c != '_') return null;
+        }
+        if (com.tscript.compiler.impl.parse.TscriptTokenType.fromLexeme(name) != com.tscript.compiler.impl.parse.TscriptTokenType.IDENTIFIER) {
+            return null;
+        }
+        return name;
     }
 
     private static void check(TCTree tree){

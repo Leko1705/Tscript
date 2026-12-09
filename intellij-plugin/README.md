@@ -1,0 +1,110 @@
+# Tscript IntelliJ Plugin
+
+Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025.2 and newer).
+
+## Features
+
+**Editing**
+- Syntax highlighting and semantic highlighting (functions, methods, classes, parameters, locals,
+  globals, fields, constants, builtins, ...), configurable in *Settings | Editor | Color Scheme | Tscript*
+- Code completion: keywords, everything in scope, class/namespace/enum/module members, members of
+  builtin types (`"abc".size()`, `[1].push(2)`), modules in imports, named arguments
+- Parameter info (`Ctrl+P`) and quick documentation (`Ctrl+Q`), taken from the comments above a declaration.
+  Block comments (`#* ... *#`) are documentation: they have the doc comment color, their text is
+  markdown, and *Render Documentation* (reader mode, or the gutter icon) shows them rendered in place, like KDoc
+- Code formatter with configurable spacing and indentation (*Settings | Editor | Code Style | Tscript*)
+- Commenting (`#` and `#* *#`), brace matching, quote handling, folding, breadcrumbs, structure view
+- Live templates: `fn`, `lambda`, `cls`, `clse`, `enum`, `ns`, `if`, `ife`, `while`, `dow`, `for`,
+  `fori`, `try`, `sw`, `pr`, `main`
+- *File | New | Tscript File* for source files and project files
+
+**Navigation and refactoring**
+- Go to declaration across files (imports are resolved through the `module` declarations, or the file
+  name of files without one), including
+  inherited members, `super.` and `this.` members, and the builtin functions and types
+- Find usages, highlight usages, rename (also updates imports and the `run` entry of project files)
+- *Go to Symbol* and *Go to Class*
+- Gutter icons: classes with sub classes, methods that override or implement a method of a super
+  class, methods that are overridden in sub classes (click to navigate), and recursive calls
+
+**Error checking**
+- Syntax errors from an error tolerant parser
+- The real Tscript compiler (from this repository) runs on every file while you type and reports its
+  error, e.g. unknown symbols or visibility violations
+- Additional checks: `break`/`continue`/`return` outside of loops/functions, assignments to
+  constants, duplicate declarations, abstract methods in non-abstract classes, instantiation of
+  abstract classes, wrong argument counts, invalid escape sequences, `overridden` without super method
+- Inspections: unresolved references, unknown members, unused local variables, missing `module`
+  declaration in files whose name is no module name (with a quick fix)
+- Quick fixes for unused variables: *Safe delete variable* (optionally keeping the initializer when
+  it has side effects, e.g. a call), and *Remove unused loop variable*
+  (`for var i in 0:10 do` → `for 0:10 do`)
+
+**Project files and running**
+- *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `project.tsrt`,
+  `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
+- The Tscript Development Kit (the `std` module and its natives, from `exampleProject/tdk`) is bundled
+  with the plugin. Projects whose project file has no tdk of its own (no `package` line with a
+  `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
+  (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
+- A file without `module` declaration is the module named after the file (`main.tscript` is module
+  `main`), the same as for the compiler. The name must be a valid module name (letters and `_`)
+- Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the
+  `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
+  names, attributes like `stack=`, builtins like `Function<print>` (colors under
+  *Settings | Editor | Color Scheme | Tscript Bytecode*)
+- Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the
+  `run` module are references (navigation, completion, rename)
+- A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
+  with the plugin. Run icons appear next to `module` declarations, on the first line of a
+  file without one that a project file runs, and next to `run` lines; right click a
+  `.tsrt` file or a Tscript file to run it.
+- Runtime stack traces in the console link to the source lines
+
+**Debugging**
+- *Debug* a Tscript run configuration: the program is started with `--debug-port` and the IDE
+  connects to it
+- Line breakpoints (with conditions written in Tscript), *Run to Cursor*
+- Step over, step into, step out, pause, stop; the program stops on uncaught errors before its
+  frames are unwound
+- Threads and frames (native frames included), variables (`this`, closures, locals, module globals),
+  arrays, dictionaries and object fields expanded on demand
+- *Evaluate Expression*, watches and quick evaluate in the scope of the selected frame; *Set Value*
+  for variables, fields and array elements
+
+## Building
+
+The plugin is a separate Gradle build that includes the repository root (the Tscript compiler and
+runtime) as a composite build. It requires a JDK 21.
+
+```shell
+cd intellij-plugin
+./gradlew buildPlugin      # plugin zip in build/distributions
+./gradlew test             # tests (lexer, parser, resolve, completion, highlighting, formatter, run, ...)
+./gradlew runIde           # starts a sandbox IDE with the plugin
+./gradlew verifyPlugin     # binary compatibility check against 2025.2 and 2026.3 (needs access to plugins.jetbrains.com)
+```
+
+Install the zip with *Settings | Plugins | ⚙ | Install Plugin from Disk...*.
+
+## Notes
+
+- Relative paths in project files are resolved against the working directory. The run configuration
+  uses the project directory as working directory unless another one is configured.
+- Native functions of your own (`native com.example.MyFunction` in a project file) must be on the
+  class path: add them under *Additional class path* in the run configuration.
+- The Java runtime of the IDE is used to run programs unless a *Java home* is configured.
+
+## Structure
+
+| Package       | Content                                                                 |
+|---------------|-------------------------------------------------------------------------|
+| `lexer`       | Token types and the hand written lexer (mirrors the compiler's scanner) |
+| `parser`      | Element types, the error tolerant `PsiBuilder` parser                   |
+| `psi`         | PSI elements                                                            |
+| `resolve`     | Scopes, references, imports, builtins (the runtime's `tscript/prelude.tscript`) |
+| `index`       | Module name and symbol indexes, Go to Symbol/Class                      |
+| `highlighting`, `annotator`, `inspections` | Colors and error checking                  |
+| `completion`, `docs`, `editor`, `structure`, `formatter` | Editor features                |
+| `project`     | `.tsrt` project file language                                           |
+| `run`         | Run configuration, producer, gutter icons, console links                |

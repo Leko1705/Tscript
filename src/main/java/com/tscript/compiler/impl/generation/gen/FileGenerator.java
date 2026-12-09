@@ -12,7 +12,6 @@ import com.tscript.compiler.source.tree.StatementTree;
 import com.tscript.compiler.source.tree.Tree;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 public class FileGenerator extends TCTreeScanner<Void, Void> {
@@ -85,8 +84,7 @@ public class FileGenerator extends TCTreeScanner<Void, Void> {
         }
 
         if (node.getModifiers().getFlags().contains(Modifier.NATIVE)){
-            int poolAddr = PoolPutter.putUtf8(context, node.getName());
-            preloadInstructions.add(new LoadNative(poolAddr));
+            preloadInstructions.add(new LoadNative(GenUtils.registerNative(context, node)));
         }
         else {
             FunctionGenerator generator = new FunctionGenerator(context, node);

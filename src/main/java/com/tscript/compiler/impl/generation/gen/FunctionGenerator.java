@@ -45,6 +45,28 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         this.handled = generated;
     }
 
+    /** A local variable whose scope is not yet closed: its end is not known yet. */
+    private record OpenLocal(String name, int slot, int start) {}
+
+    /** Debug info: the variables of each scope that is currently generated (innermost first). */
+    private final ArrayDeque<List<OpenLocal>> scopes = new ArrayDeque<>(List.of(new ArrayList<>()));
+
+    private void openScope() {
+        scopes.push(new ArrayList<>());
+    }
+
+    private void closeScope() {
+        int end = func.getInstructions().size();
+        for (OpenLocal local : scopes.pop()) {
+            func.localVariables.add(new CompiledFunction.LocalVariable(local.name(), local.slot(), local.start(), end));
+        }
+    }
+
+    /** Records that the local in the given slot is named {@code name} from the next instruction on. */
+    private void declareLocal(String name, int slot) {
+        scopes.element().add(new OpenLocal(name, slot, func.getInstructions().size()));
+    }
+
     private int asLocalAddress(int addr){
         maxLocals = Math.max(maxLocals, addr + 1);
         return addr;
@@ -93,12 +115,20 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     }
 
     public int complete(){
+        while (!scopes.isEmpty()) closeScope();
         if (currentStackSize > 0)
             throw new AssertionError("current stack is not empty (size=" + currentStackSize + "); for function '" + handled.name + "'");
         func.stackSize = maxStackSize;
         func.locals = maxLocals;
         context.getFile().functions.add(func);
         return func.getIndex();
+    }
+
+    @Override
+    public Void scan(TCTree tree, Void unused) {
+        // every statement starts a line, so that debuggers can stop at it
+        if (tree instanceof TCTree.TCStatementTree statement && statement.getLocation() != null) newLine(statement);
+        return super.scan(tree, unused);
     }
 
     @Override
@@ -109,7 +139,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitFunction(TCFunctionTree node, Void unused) {
         if (node.getModifiers().getFlags().contains(Modifier.NATIVE)){
-            func.getInstructions().add(new LoadNative(PoolPutter.putUtf8(context, node.getName())));
+            func.getInstructions().add(new LoadNative(GenUtils.registerNative(context, node)));
         }
         else {
             newLine(node);
@@ -121,6 +151,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
         int addr = node.sym.address;
         func.getInstructions().add(new StoreLocal(asLocalAddress(addr)));
+        declareLocal(node.name, addr);
         stackShrinks();
 
         return null;
@@ -130,6 +161,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     public Void visitParameter(TCParameterTree node, Void unused) {
         int addr = node.sym.address;
         func.getInstructions().add(new StoreLocal(asLocalAddress(addr)));
+        declareLocal(node.getName(), addr);
         int defaultAddr = -1;
         if (node.getDefaultValue() != null) defaultAddr = PoolPutter.put(context, node.getDefaultValue());
         func.parameters.add(CompiledFunction.Parameter.of(node.getName(), defaultAddr));
@@ -142,6 +174,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         int index = generator.generate();
         func.getInstructions().addAll(GenUtils.genTypeLoading(context, node, index));
         func.getInstructions().add(new StoreLocal(asLocalAddress(node.sym.address)));
+        declareLocal(node.sym.name, node.sym.address);
         stackGrows();
         stackShrinks();
         return null;
@@ -379,6 +412,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitBlock(TCBlockTree node, Void unused) {
+        openScope();
         for (TCStatementTree stmt : node.statements) {
             scan(stmt, null);
             if (stmt instanceof ReturnTree) break;
@@ -386,6 +420,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             if (stmt instanceof BreakTree) break;
             if (stmt instanceof ThrowTree) break;
         }
+        closeScope();
         return null;
     }
 
@@ -588,12 +623,15 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         AddressedInstruction branchItr = new BranchItr(0);
         func.getInstructions().add(branchItr);
 
+        openScope();
         if (node.getVariable() != null) {
 
             func.getInstructions().add(new ItrNext());
             stackGrows();
-            int addr = ((TCVarDefTree)node.getVariable()).sym.address;
+            TCVarDefTree variable = (TCVarDefTree) node.getVariable();
+            int addr = variable.sym.address;
             func.getInstructions().add(new StoreLocal(asLocalAddress(addr)));
+            if (variable.sym.owner.kind != Scope.Kind.GLOBAL) declareLocal(variable.sym.name, addr);
             stackShrinks();
         }
         else {
@@ -606,6 +644,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         cfgStack.push(new LinkedList<>());
         scan(node.statement, null);
         List<LoopFlowAction> loopCFActions = cfgStack.remove();
+        closeScope();
 
         func.getInstructions().add(new Goto(jumpBackAddr));
         branchItr.address = func.getInstructions().size();
@@ -643,7 +682,10 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         func.getInstructions().add(new StoreLocal(asLocalAddress(exVarAddr)));
         stackShrinks();
 
+        openScope();
+        declareLocal(node.exceptionVar.sym.name, exVarAddr);
         scan(node.catchStatement, null);
+        closeScope();
         goto_.address = func.getInstructions().size();
 
         return null;
@@ -667,6 +709,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         }
         else {
             func.getInstructions().add(new StoreLocal(asLocalAddress(addr)));
+            declareLocal(node.sym.name, addr);
         }
         stackShrinks();
         return null;

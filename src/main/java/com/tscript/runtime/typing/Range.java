@@ -4,6 +4,7 @@ import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 import com.tscript.runtime.utils.Tuple;
 
 import java.util.HashMap;
@@ -13,11 +14,12 @@ import java.util.Map;
 
 public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements ContainerAccessibleObject, IterableObject {
 
+    private static final Prelude.Ref BEGIN_DECL = Prelude.ref("Range.begin");
+    private static final Prelude.Ref END_DECL = Prelude.ref("Range.end");
+    private static final Prelude.Ref SIZE_DECL = Prelude.ref("Range.size");
+
     public static final Type TYPE =
             Type.newBuilder("Range")
-                    .setParameters(Parameters.newInstance()
-                            .add("begin", null)
-                            .add("end", null))
                     .setConstructor((env, params) -> {
                         TObject from = params.get(0);
                         TObject to = params.get(1);
@@ -124,14 +126,13 @@ public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements
 
     private class BeginMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "begin";
+        BeginMethod() {
+            super(BEGIN_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "begin";
         }
 
         @Override
@@ -142,14 +143,13 @@ public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements
 
     private class EndMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "end";
+        EndMethod() {
+            super(END_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "end";
         }
 
         @Override
@@ -160,14 +160,13 @@ public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements
 
     private class SizeMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "size";
+        SizeMethod() {
+            super(SIZE_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "size";
         }
 
         @Override

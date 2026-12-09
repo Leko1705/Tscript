@@ -29,6 +29,11 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
+    public void onUncaughtError(TObject error) {
+        interpreter.onUncaughtError(error);
+    }
+
+    @Override
     public TObject call(Callable called, List<TObject> arguments) {
         return interpreter.call(called, arguments);
     }

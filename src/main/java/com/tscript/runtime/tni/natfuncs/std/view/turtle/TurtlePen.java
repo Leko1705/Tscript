@@ -3,7 +3,6 @@ package com.tscript.runtime.tni.natfuncs.std.view.turtle;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.typing.Null;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TBoolean;
 import com.tscript.runtime.typing.TObject;
 
@@ -14,12 +13,6 @@ public final class TurtlePen extends NativeFunction {
     @Override
     public String getName() {
         return "pen";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance()
-                .add("down", null);
     }
 
     @Override

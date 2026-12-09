@@ -1,0 +1,6 @@
+src src
+out out
+
+run main
+
+jit on

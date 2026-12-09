@@ -2,6 +2,7 @@ package com.tscript.runtime.stroage.loading;
 
 import com.tscript.runtime.stroage.FunctionArea;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.typing.*;
@@ -32,6 +33,8 @@ public class LoadedModule implements Module {
 
     private final FunctionArea functionArea;
     private final TypeArea typeArea;
+    private final NativeDeclaration[] natives;
+    private final String sourceFile;
 
 
     public LoadedModule(String path,
@@ -42,7 +45,9 @@ public class LoadedModule implements Module {
                         Member[] members,
                         int entryPoint,
                         FunctionArea functionArea,
-                        TypeArea typeArea) {
+                        TypeArea typeArea,
+                        NativeDeclaration[] natives,
+                        String sourceFile) {
         this.path = path;
         this.canonicalPath = canonicalPath;
         this.major = major;
@@ -55,6 +60,8 @@ public class LoadedModule implements Module {
         this.entryPoint = entryPoint;
         this.functionArea = functionArea;
         this.typeArea = typeArea;
+        this.natives = natives;
+        this.sourceFile = sourceFile;
     }
 
     @Override
@@ -93,6 +100,11 @@ public class LoadedModule implements Module {
     }
 
     @Override
+    public String getSourceFile() {
+        return sourceFile;
+    }
+
+    @Override
     public int getMinorVersion() {
         return minor;
     }
@@ -111,6 +123,11 @@ public class LoadedModule implements Module {
         return usedNames.get(name);
     }
 
+    @Override
+    public Map<String, TObject> getUsedNames() {
+        return java.util.Collections.unmodifiableMap(usedNames);
+    }
+
     public Pool getPool() {
         return pool;
     }
@@ -125,9 +142,17 @@ public class LoadedModule implements Module {
         return typeArea;
     }
 
+    @Override
+    public NativeDeclaration getNativeDeclaration(int index) {
+        return natives[index];
+    }
+
 
     public Function getEntryPoint() {
-        return functionArea.loadFunction(entryPoint);
+        Function function = functionArea.loadFunction(entryPoint);
+        // the module code has no object it belongs to; frames need an owner nonetheless
+        function.setOwner(function);
+        return function;
     }
 
     public boolean isEvaluated() {

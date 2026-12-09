@@ -1,0 +1,17 @@
+<list>
+  <option name="TSCRIPT_NAMED_ARGUMENT">
+    <value>
+      <option name="FOREGROUND" value="0E7F8F"/>
+    </value>
+  </option>
+  <option name="TSCRIPT_BUILTIN_FUNCTION">
+    <value>
+      <option name="FOREGROUND" value="000080"/>
+    </value>
+  </option>
+  <option name="TSCRIPT_BUILTIN_TYPE">
+    <value>
+      <option name="FOREGROUND" value="000080"/>
+    </value>
+  </option>
+</list>

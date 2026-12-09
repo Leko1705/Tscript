@@ -4,7 +4,6 @@ import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.typing.Function;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TBoolean;
 import com.tscript.runtime.typing.TObject;
 
@@ -15,13 +14,6 @@ public final class ThreadSpawnNative extends NativeFunction {
     @Override
     public String getName() {
         return "Thread_spawn_native";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance()
-                .add("func", null)
-                .add("daemon", null);
     }
 
     @Override

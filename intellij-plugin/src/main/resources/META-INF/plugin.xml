@@ -1,0 +1,129 @@
+<idea-plugin>
+    <id>com.tscript.lang</id>
+    <name>Tscript</name>
+    <vendor>Tscript</vendor>
+
+    <description><![CDATA[
+    Language support for <b>Tscript</b> (Teaching Script), a dynamically typed language for teaching programming.
+    <ul>
+      <li>Syntax highlighting, semantic highlighting and configurable colors</li>
+      <li>Error-tolerant parser with syntax errors, plus the errors of the real Tscript compiler while typing</li>
+      <li>Code completion for keywords, declarations, members, modules, builtins and named arguments</li>
+      <li>Go to declaration, find usages, rename, highlight usages, Go to Symbol / Class</li>
+      <li>Gutter icons for sub classes, overriding and overridden methods and recursive calls</li>
+      <li>Structure view, breadcrumbs, folding, parameter info and quick documentation</li>
+      <li>Code formatter with configurable code style, commenter, brace matching, live templates</li>
+      <li>Inspections: unresolved references, unused variables, missing module declarations</li>
+      <li>Highlighting for the readable bytecode (<code>.tscripti</code>)</li>
+      <li>Support for project files (<code>.tsrt</code>) and a run configuration with a bundled Tscript runtime</li>
+      <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
+      <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
+      <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
+    </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+    <depends>com.intellij.modules.xdebugger</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Tscript language -->
+        <fileType name="Tscript" implementationClass="com.tscript.intellij.lang.TscriptFileType" fieldName="INSTANCE"
+                  language="Tscript" extensions="tscript"/>
+        <lang.parserDefinition language="Tscript" implementationClass="com.tscript.intellij.parser.TscriptParserDefinition"/>
+        <lang.ast.factory language="Tscript" implementationClass="com.tscript.intellij.parser.TscriptASTFactory"/>
+        <lang.syntaxHighlighterFactory language="Tscript"
+                                       implementationClass="com.tscript.intellij.highlighting.TscriptSyntaxHighlighterFactory"/>
+        <colorSettingsPage implementation="com.tscript.intellij.highlighting.TscriptColorSettingsPage"/>
+        <additionalTextAttributes scheme="Default" file="colorSchemes/TscriptDefault.xml"/>
+        <additionalTextAttributes scheme="Darcula" file="colorSchemes/TscriptDarcula.xml"/>
+        <annotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptAnnotator"/>
+        <externalAnnotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptCompilerAnnotator"/>
+        <lang.braceMatcher language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptBraceMatcher"/>
+        <lang.quoteHandler language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptQuoteHandler"/>
+        <lang.commenter language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptCommenter"/>
+        <lang.foldingBuilder language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFoldingBuilder"/>
+        <lang.findUsagesProvider language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFindUsagesProvider"/>
+        <lang.refactoringSupport language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptRefactoringSupportProvider"/>
+        <lang.namesValidator language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptNamesValidator"/>
+        <lang.psiStructureViewFactory language="Tscript" implementationClass="com.tscript.intellij.structure.TscriptStructureViewFactory"/>
+        <lang.documentationProvider language="Tscript" implementationClass="com.tscript.intellij.docs.TscriptDocumentationProvider"/>
+        <lang.formatter language="Tscript" implementationClass="com.tscript.intellij.formatter.TscriptFormattingModelBuilder"/>
+        <langCodeStyleSettingsProvider implementation="com.tscript.intellij.formatter.TscriptLanguageCodeStyleSettingsProvider"/>
+        <breadcrumbsInfoProvider implementation="com.tscript.intellij.editor.TscriptBreadcrumbsProvider"/>
+        <extendWordSelectionHandler implementation="com.tscript.intellij.editor.TscriptWordSelectioner"/>
+        <completion.contributor language="Tscript" implementationClass="com.tscript.intellij.completion.TscriptCompletionContributor"/>
+        <codeInsight.parameterInfo language="Tscript" implementationClass="com.tscript.intellij.completion.TscriptParameterInfoHandler"/>
+        <fileBasedIndex implementation="com.tscript.intellij.index.TscriptModuleIndex"/>
+        <fileBasedIndex implementation="com.tscript.intellij.index.TscriptSymbolIndex"/>
+        <gotoSymbolContributor implementation="com.tscript.intellij.index.TscriptGotoContributors$Symbols"/>
+        <gotoClassContributor implementation="com.tscript.intellij.index.TscriptGotoContributors$Classes"/>
+        <codeInsight.lineMarkerProvider language="Tscript"
+                                        implementationClass="com.tscript.intellij.markers.TscriptInheritanceLineMarkerProvider"/>
+        <codeInsight.lineMarkerProvider language="Tscript"
+                                        implementationClass="com.tscript.intellij.markers.TscriptRecursionLineMarkerProvider"/>
+
+        <localInspection language="Tscript" shortName="TscriptUnresolvedReference" displayName="Unresolved reference"
+                         groupName="Tscript" enabledByDefault="true" level="ERROR"
+                         implementationClass="com.tscript.intellij.inspections.TscriptUnresolvedReferenceInspection"/>
+        <localInspection language="Tscript" shortName="TscriptUnusedVariable" displayName="Unused local variable"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptUnusedVariableInspection"/>
+        <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="Missing module declaration"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>
+
+        <defaultLiveTemplates file="/liveTemplates/Tscript.xml"/>
+        <liveTemplateContext contextId="Tscript" implementation="com.tscript.intellij.actions.TscriptLiveTemplateContext"/>
+        <internalFileTemplate name="Tscript File"/>
+        <internalFileTemplate name="Tscript Project File"/>
+
+        <!-- Readable bytecode (.tscripti), written by the compiler for 'inspection' -->
+        <fileType name="Tscript Bytecode" implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeFileType" fieldName="INSTANCE"
+                  language="TscriptBytecode" extensions="tscripti"/>
+        <lang.parserDefinition language="TscriptBytecode" implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="TscriptBytecode"
+                                       implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeSyntaxHighlighter$Factory"/>
+        <colorSettingsPage implementation="com.tscript.intellij.bytecode.TscriptBytecodeColorSettingsPage"/>
+
+        <!-- Tscript project files (.tsrt) -->
+        <fileType name="Tscript Project" implementationClass="com.tscript.intellij.project.TsrtFileType" fieldName="INSTANCE"
+                  language="TscriptProject" extensions="tsrt"/>
+        <lang.parserDefinition language="TscriptProject" implementationClass="com.tscript.intellij.project.TsrtParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="TscriptProject"
+                                       implementationClass="com.tscript.intellij.project.TsrtSyntaxHighlighter$Factory"/>
+        <lang.commenter language="TscriptProject" implementationClass="com.tscript.intellij.project.TsrtCommenter"/>
+        <annotator language="TscriptProject" implementationClass="com.tscript.intellij.project.TsrtAnnotator"/>
+        <completion.contributor language="TscriptProject" implementationClass="com.tscript.intellij.project.TsrtCompletionContributor"/>
+        <lang.documentationProvider language="TscriptProject" implementationClass="com.tscript.intellij.project.TsrtDocumentationProvider"/>
+        <lang.elementManipulator forClass="com.tscript.intellij.project.TsrtEntry"
+                                 implementationClass="com.tscript.intellij.project.TsrtEntryManipulator"/>
+
+        <!-- running -->
+        <configurationType implementation="com.tscript.intellij.run.TscriptRunConfigurationType"/>
+        <runConfigurationProducer implementation="com.tscript.intellij.run.TscriptRunConfigurationProducer"/>
+        <runLineMarkerContributor language="Tscript" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
+        <runLineMarkerContributor language="TscriptProject" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
+
+        <!-- new projects and the bundled Tscript Development Kit -->
+        <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
+        <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
+        <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
+
+        <!-- debugging -->
+        <programRunner implementation="com.tscript.intellij.debugger.TscriptDebugRunner"/>
+        <xdebugger.breakpointType implementation="com.tscript.intellij.debugger.TscriptLineBreakpointType"/>
+        <highlightErrorFilter implementation="com.tscript.intellij.debugger.TscriptHighlightErrorFilter"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="com.tscript.intellij.tdk.TscriptProjectFileListener"
+                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    </projectListeners>
+
+    <actions>
+        <action id="Tscript.NewFile" class="com.tscript.intellij.actions.CreateTscriptFileAction">
+            <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFromTemplate"/>
+        </action>
+    </actions>
+</idea-plugin>

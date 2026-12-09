@@ -1,0 +1,222 @@
+package com.tscript.intellij;
+
+import com.intellij.codeInsight.daemon.GutterMark;
+import com.intellij.codeInsight.intention.IntentionAction;
+import com.intellij.psi.PsiElement;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.tscript.intellij.inspections.TscriptUnusedVariableInspection;
+import com.tscript.intellij.psi.TscriptVariable;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        myFixture.enableInspections(new TscriptUnusedVariableInspection());
+    }
+
+    private List<String> gutterTooltips() {
+        return myFixture.findAllGutters().stream()
+                .map(GutterMark::getTooltipText)
+                .filter(t -> t != null && !t.contains("Run"))
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
+    // ------------------------------------------------------------------ gutter icons
+
+    public void testInheritanceMarkers() {
+        myFixture.configureByText("shapes.tscript", """
+                module shapes;
+                abstract class Shape {
+                public:
+                    abstract function area();
+                    function describe() { return "shape"; }
+                    static function create() { return null; }
+                }
+                class Square : Shape {
+                public:
+                    overridden function area() { return 4; }
+                    overridden function describe() { return "square"; }
+                    static function create() { return Square(); }
+                }
+                class Cube : Square {
+                public:
+                    overridden function area() { return 24; }
+                }
+                """);
+        assertEquals(List.of(
+                "Implements method in 'Shape'",
+                "Is implemented in 'Square', 'Cube'",
+                "Is overridden in 'Cube'",
+                "Is overridden in 'Square'",
+                "Is subclassed by 'Cube'",
+                "Is subclassed by 'Square', 'Cube'",
+                "Overrides method in 'Shape'",
+                "Overrides method in 'Square'"), gutterTooltips());
+    }
+
+    public void testSubclassInOtherFile() {
+        myFixture.addFileToProject("sub.tscript", """
+                module sub;
+                import base;
+                class Child : base.Parent {
+                public:
+                    overridden function hello() {}
+                }
+                """);
+        myFixture.configureByText("base.tscript", """
+                module base;
+                class Parent {
+                public:
+                    function hello() {}
+                }
+                """);
+        assertEquals(List.of("Is overridden in 'Child'", "Is subclassed by 'Child'"), gutterTooltips());
+    }
+
+    public void testRecursionMarkers() {
+        myFixture.configureByText("rec.tscript", """
+                module rec;
+                function fact(n) {
+                    if n <= 1 then return 1;
+                    return n * fact(n - 1);
+                }
+                function notRecursive() {
+                    var f = function() { return notRecursive(); };
+                    return fact(3);
+                }
+                class Tree {
+                public:
+                    var children = [];
+                    function size() {
+                        var s = 1;
+                        for var c in children do s += c.size();
+                        return s + this.size();
+                    }
+                }
+                """);
+        assertEquals(List.of("Recursive call", "Recursive call"), gutterTooltips());
+    }
+
+    // ------------------------------------------------------------------ for loops without 'var'
+
+    public void testForWithoutVarDeclaresTheLoopVariable() {
+        myFixture.configureByText("loop.tscript", """
+                module loop;
+                function f() {
+                    for i in 0:10 do print(i);
+                }
+                """);
+        PsiElement element = myFixture.getFile().findElementAt(myFixture.getFile().getText().indexOf("i in"));
+        assertInstanceOf(element.getParent(), TscriptVariable.class);
+        assertTrue(((TscriptVariable) element.getParent()).isLoopVariable());
+        myFixture.checkHighlighting();
+    }
+
+    // ------------------------------------------------------------------ quick fixes
+
+    private void applyFix(String before, String fixName, String after) {
+        myFixture.configureByText("fix.tscript", before);
+        IntentionAction fix = myFixture.findSingleIntention(fixName);
+        myFixture.launchAction(fix);
+        myFixture.checkResult(after);
+    }
+
+    public void testRemoveLoopVariable() {
+        applyFix("""
+                function f() {
+                    for var <caret>i in 0:10 do print("x");
+                }
+                """, "Remove unused loop variable", """
+                function f() {
+                    for 0:10 do print("x");
+                }
+                """);
+    }
+
+    public void testRemoveLoopVariableWithoutVar() {
+        applyFix("""
+                function f() {
+                    for <caret>i in 0:10 do print("x");
+                }
+                """, "Remove unused loop variable", """
+                function f() {
+                    for 0:10 do print("x");
+                }
+                """);
+    }
+
+    public void testSafeDeleteVariable() {
+        applyFix("""
+                function f() {
+                    print(1);
+                    var <caret>x = 2 + 3;
+                    print(2);
+                }
+                """, "Safe delete variable", """
+                function f() {
+                    print(1);
+                    print(2);
+                }
+                """);
+    }
+
+    public void testSafeDeleteVariableKeepingSideEffects() {
+        myFixture.configureByText("fix.tscript", """
+                function g() { return 1; }
+                function f() {
+                    var <caret>x = g();
+                    print(2);
+                }
+                """);
+        List<String> fixes = myFixture.getAvailableIntentions().stream().map(IntentionAction::getText)
+                .filter(t -> t.startsWith("Safe delete")).sorted().toList();
+        assertEquals(List.of("Safe delete variable", "Safe delete variable, keeping the side effects of its initializer"), fixes);
+        myFixture.launchAction(myFixture.findSingleIntention("Safe delete variable, keeping the side effects of its initializer"));
+        myFixture.checkResult("""
+                function g() { return 1; }
+                function f() {
+                    g();
+                    print(2);
+                }
+                """);
+    }
+
+    public void testLambdaInitializerHasNoSideEffects() {
+        myFixture.configureByText("fix.tscript", """
+                function f() {
+                    var <caret>x = function() { print(1); };
+                }
+                """);
+        assertEmpty(myFixture.filterAvailableIntentions("Safe delete variable, keeping"));
+    }
+
+    public void testSafeDeleteOneOfSeveralVariables() {
+        applyFix("""
+                function f() {
+                    var a = 1, <caret>b = 2, c = 3;
+                    print(a + c);
+                }
+                """, "Safe delete variable", """
+                function f() {
+                    var a = 1, c = 3;
+                    print(a + c);
+                }
+                """);
+        applyFix("""
+                function f() {
+                    var a = 1, <caret>b = 2;
+                    print(a);
+                }
+                """, "Safe delete variable", """
+                function f() {
+                    var a = 1;
+                    print(a);
+                }
+                """);
+    }
+}

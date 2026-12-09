@@ -2,6 +2,8 @@ package com.tscript.runtime.stroage.loading;
 
 import com.tscript.runtime.core.*;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.LocalVariable;
+import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
@@ -80,6 +82,9 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
 
         int minor = reader.read();
         int major = reader.read();
+        if (major < LoadingConstants.MIN_MAJOR_VERSION)
+            throw new ModuleLoadingException("module '" + canonicalPath + "' was compiled for an older runtime"
+                    + " (bytecode version " + major + "." + minor + "); please recompile it");
 
         int entryPoint = Conversion.from2Bytes(reader.read(), reader.read());
 
@@ -96,6 +101,8 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         }
 
         LoadedTypeArea typeArea = loadTypes(reader, functionArea, canonicalPath);
+        NativeDeclaration[] natives = loadNatives(reader);
+        String sourceFile = reader.readString();
 
         moduleProxy.module = new LoadedModule(
                 file.getPath(),
@@ -106,7 +113,9 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
                 members,
                 entryPoint,
                 functionArea,
-                typeArea);
+                typeArea,
+                natives,
+                sourceFile.isEmpty() ? null : sourceFile);
 
         return moduleProxy;
     }
@@ -174,10 +183,34 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
             int stackSize = Conversion.from2Bytes(reader.read(), reader.read());
             int locals = Conversion.from2Bytes(reader.read(), reader.read());
             byte[][] instructions = loadInstructions(reader);
-            area.data[id] = new LoadedFunctionArea.VirtualMetadataImpl(name, stackSize, locals, instructions, params);
+            LocalVariable[] localVariables = loadLocalVariables(reader);
+            area.data[id] = new LoadedFunctionArea.VirtualMetadataImpl(name, stackSize, locals, instructions, params, localVariables);
         }
 
         return area;
+    }
+
+    private LocalVariable[] loadLocalVariables(LazyReader reader) throws ModuleLoadingException {
+        int amount = Conversion.from2Bytes(reader.read(), reader.read());
+        LocalVariable[] variables = new LocalVariable[amount];
+        for (int i = 0; i < amount; i++) {
+            String name = reader.readString();
+            int slot = Conversion.from2Bytes(reader.read(), reader.read());
+            int start = reader.readInt();
+            int end = reader.readInt();
+            variables[i] = new LocalVariable(name, slot, start, end);
+        }
+        return variables;
+    }
+
+    private NativeDeclaration[] loadNatives(LazyReader reader) throws ModuleLoadingException {
+        int amount = Conversion.from2Bytes(reader.read(), reader.read());
+        NativeDeclaration[] natives = new NativeDeclaration[amount];
+        for (int i = 0; i < amount; i++) {
+            String name = reader.readString();
+            natives[i] = new NativeDeclaration(name, loadParams(reader));
+        }
+        return natives;
     }
 
     @SuppressWarnings("unchecked")

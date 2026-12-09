@@ -1,0 +1,304 @@
+package com.tscript.intellij.completion;
+
+import com.intellij.codeInsight.completion.*;
+import com.intellij.codeInsight.completion.util.ParenthesesInsertHandler;
+import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.codeInsight.lookup.LookupElementBuilder;
+import com.intellij.openapi.project.DumbService;
+import com.intellij.patterns.PlatformPatterns;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiErrorElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiReference;
+import com.intellij.psi.tree.IElementType;
+import com.intellij.psi.tree.TokenSet;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.util.ProcessingContext;
+import com.tscript.intellij.index.TscriptModuleIndex;
+import com.tscript.intellij.lang.TscriptIcons;
+import com.tscript.intellij.lang.TscriptLanguage;
+import com.tscript.intellij.lexer.TscriptTokenTypes;
+import com.tscript.intellij.parser.TscriptElementTypes;
+import com.tscript.intellij.psi.*;
+import com.tscript.intellij.resolve.TscriptBuiltins;
+import com.tscript.intellij.resolve.TscriptCallUtil;
+import com.tscript.intellij.resolve.TscriptResolveUtil;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.*;
+
+public class TscriptCompletionContributor extends CompletionContributor {
+
+    private static final List<String> STATEMENT_KEYWORDS = List.of(
+            "var", "const", "function", "class", "abstract", "enum", "namespace", "native", "if", "while", "do", "for",
+            "switch", "break", "continue", "return", "try", "throw", "use", "from");
+    private static final List<String> EXPRESSION_KEYWORDS = List.of(
+            "this", "super", "true", "false", "null", "not", "typeof", "function");
+    private static final List<String> INFIX_KEYWORDS = List.of(
+            "then", "do", "in", "and", "or", "xor", "typeof", "else", "catch", "while", "import", "use");
+    private static final List<String> MEMBER_KEYWORDS = List.of(
+            "public", "private", "protected", "static", "overridden", "var", "const", "function", "constructor",
+            "class", "enum", "namespace", "native", "abstract");
+    private static final List<String> FILE_START_KEYWORDS = List.of("module", "import", "from");
+
+    private static final TokenSet EXPRESSION_END = TokenSet.create(
+            TscriptTokenTypes.IDENTIFIER, TscriptTokenTypes.INTEGER, TscriptTokenTypes.FLOAT, TscriptTokenTypes.STRING,
+            TscriptTokenTypes.TRUE, TscriptTokenTypes.FALSE, TscriptTokenTypes.NULL, TscriptTokenTypes.THIS,
+            TscriptTokenTypes.RPAREN, TscriptTokenTypes.RBRACKET, TscriptTokenTypes.RBRACE, TscriptTokenTypes.SEMI);
+
+    public TscriptCompletionContributor() {
+        extend(CompletionType.BASIC, PlatformPatterns.psiElement().withLanguage(TscriptLanguage.INSTANCE), new CompletionProvider<>() {
+            @Override
+            protected void addCompletions(@NotNull CompletionParameters parameters, @NotNull ProcessingContext context,
+                                          @NotNull CompletionResultSet result) {
+                complete(parameters, result);
+            }
+        });
+    }
+
+    private static void complete(CompletionParameters parameters, CompletionResultSet result) {
+        PsiElement position = parameters.getPosition();
+        IElementType type = position.getNode().getElementType();
+        if (TscriptTokenTypes.COMMENTS.contains(type) || type == TscriptTokenTypes.STRING) return;
+        if (TscriptTokenTypes.NUMBERS.contains(type)) return;
+        PsiElement parent = position.getParent();
+        boolean dumb = DumbService.isDumb(position.getProject());
+
+        if (parent instanceof TscriptImportSegment segment) {
+            if (!dumb) completeImport(segment, result);
+            return;
+        }
+        if (parent instanceof TscriptNamedArgument) {
+            completeNamedArguments(position, result);
+            return;
+        }
+        if (parent instanceof TscriptReferenceExpression ref) {
+            if (ref.getQualifier() != null) {
+                completeMembers(ref, result, dumb);
+                return;
+            }
+            if (!dumb) addDeclarations(TscriptResolveUtil.collectVariants(ref), result);
+            if (ref.getParent() instanceof TscriptArgumentList) completeNamedArguments(position, result);
+            addKeywords(position, ref, result);
+            return;
+        }
+        if (parent instanceof TscriptSuperExpression sup) {
+            if (!dumb) addDeclarations(TscriptResolveUtil.collectVariants(sup), result);
+            return;
+        }
+        // declarations, e.g. a class body or the beginning of a file
+        if (parent instanceof PsiErrorElement || parent instanceof PsiFile || parent instanceof TscriptPsiElement) {
+            PsiElement container = parent instanceof PsiErrorElement ? parent.getParent() : parent;
+            IElementType containerType = container == null ? null : container.getNode().getElementType();
+            if (containerType == TscriptElementTypes.CLASS_BODY || containerType == TscriptElementTypes.NAMESPACE_BODY) {
+                addKeywordList(MEMBER_KEYWORDS, result, 0);
+            }
+            else if (container instanceof PsiFile || PsiTreeUtil.getParentOfType(position, TscriptNamedElementImpl.class) == null) {
+                addKeywords(position, null, result);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ keywords
+
+    private static void addKeywords(PsiElement position, TscriptReferenceExpression ref, CompletionResultSet result) {
+        PsiElement prev = PsiTreeUtil.prevVisibleLeaf(position);
+        IElementType prevType = prev == null ? null : prev.getNode().getElementType();
+
+        boolean statementStart = ref == null || isStatementStart(ref);
+        if (statementStart) {
+            addKeywordList(STATEMENT_KEYWORDS, result, -1);
+            if (isAtFileStart(position)) addKeywordList(FILE_START_KEYWORDS, result, 0);
+        }
+        if (prevType != null && EXPRESSION_END.contains(prevType) && prevType != TscriptTokenTypes.SEMI
+                && prevType != TscriptTokenTypes.RBRACE) {
+            addKeywordList(INFIX_KEYWORDS, result, 1);
+        }
+        if (prevType == TscriptTokenTypes.RBRACE || prevType == TscriptTokenTypes.SEMI) {
+            addKeywordList(List.of("else", "catch", "while"), result, -1);
+        }
+        addKeywordList(EXPRESSION_KEYWORDS, result, -1);
+    }
+
+    private static boolean isStatementStart(TscriptReferenceExpression ref) {
+        PsiElement parent = ref.getParent();
+        return parent != null && parent.getNode().getElementType() == TscriptElementTypes.EXPR_STMT && parent.getFirstChild() == ref;
+    }
+
+    private static boolean isAtFileStart(PsiElement position) {
+        PsiFile file = position.getContainingFile();
+        for (PsiElement child = file.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child.getTextRange().getEndOffset() > position.getTextRange().getStartOffset()) return true;
+            if (!(child instanceof TscriptImportStatement) && !(child instanceof TscriptModuleDeclaration)
+                    && !TscriptTokenTypes.COMMENTS.contains(child.getNode().getElementType())
+                    && child.getNode().getElementType() != TscriptTokenTypes.WHITE_SPACE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void addKeywordList(List<String> keywords, CompletionResultSet result, double priority) {
+        for (String keyword : keywords) {
+            LookupElement element = LookupElementBuilder.create(keyword).bold()
+                    .withInsertHandler(KeywordInsertHandler.INSTANCE);
+            result.addElement(PrioritizedLookupElement.withPriority(element, priority));
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------ declarations
+
+    private static void addDeclarations(Map<String, PsiElement> variants, CompletionResultSet result) {
+        for (Map.Entry<String, PsiElement> entry : variants.entrySet()) {
+            result.addElement(createLookup(entry.getKey(), entry.getValue()));
+        }
+    }
+
+    static LookupElement createLookup(String name, PsiElement declaration) {
+        PsiElement target = declaration;
+        if (declaration instanceof TscriptImportSegment) {
+            PsiElement resolved = TscriptResolveUtil.followImports(declaration);
+            if (resolved != null) target = resolved;
+        }
+        LookupElementBuilder builder = LookupElementBuilder.create(target, name);
+        boolean builtin = TscriptBuiltins.isBuiltinsFile(target.getContainingFile());
+        double priority = builtin ? 0 : 1;
+
+        if (target instanceof TscriptNamedElementImpl named) builder = builder.withIcon(named.getElementIcon());
+        else if (target instanceof TscriptModuleDeclaration || target instanceof TscriptFile) builder = builder.withIcon(TscriptIcons.MODULE);
+
+        if (target instanceof TscriptFunctionDeclaration function) {
+            if (function.getParameterList() != null) {
+                builder = builder.withTailText("(" + TscriptPsiUtil.parameterText(function.getParameters()) + ")", true);
+            }
+            builder = builder.withInsertHandler(function.getParameters().isEmpty() && function.getParameterList() != null
+                    ? ParenthesesInsertHandler.NO_PARAMETERS : ParenthesesInsertHandler.WITH_PARAMETERS);
+        }
+        else if (target instanceof TscriptClassDeclaration cls) {
+            List<TscriptParameter> params = TscriptCallUtil.getParameters(cls);
+            builder = builder.withTailText("(" + TscriptPsiUtil.parameterText(params) + ")", true);
+        }
+        else if (target instanceof TscriptParameter) {
+            priority += 2;
+        }
+        else if (target instanceof TscriptVariable variable && !variable.isGlobal() && !variable.isField()) {
+            priority += 2;
+        }
+
+        String typeText = null;
+        TscriptTypeDeclaration owner = target instanceof TscriptNamedElement ? TscriptMember.getContainingType(target) : null;
+        if (owner != null) typeText = owner.getName();
+        else if (target instanceof TscriptNamedElement named && !(target instanceof TscriptParameter)
+                && TscriptPsiUtil.getLocalScopeOwner(target) == null) {
+            PsiFile file = target.getContainingFile();
+            if (builtin) typeText = "builtin";
+            else if (file instanceof TscriptFile tscriptFile && tscriptFile.getModuleName() != null) typeText = tscriptFile.getModuleName();
+            else typeText = named.getKindName();
+        }
+        if (typeText != null) builder = builder.withTypeText(typeText, true);
+        return PrioritizedLookupElement.withPriority(builder, priority);
+    }
+
+    private static void completeMembers(TscriptReferenceExpression ref, CompletionResultSet result, boolean dumb) {
+        if (dumb) return;
+        Map<String, PsiElement> variants = TscriptResolveUtil.collectVariants(ref);
+        if (!variants.isEmpty()) {
+            addDeclarations(variants, result);
+            return;
+        }
+        // unknown type: suggest the members of all classes of this file and of the builtin types
+        Map<String, PsiElement> guesses = new LinkedHashMap<>();
+        List<TscriptFile> files = new ArrayList<>();
+        if (ref.getContainingFile() instanceof TscriptFile file) files.add(file);
+        TscriptFile builtins = TscriptBuiltins.getFile(ref.getProject());
+        if (builtins != null) files.add(builtins);
+        for (TscriptFile file : files) {
+            for (TscriptNamedElement declaration : file.getDeclarations()) {
+                if (declaration instanceof TscriptClassDeclaration cls) {
+                    for (TscriptNamedElement member : cls.getMembers()) {
+                        if (member.getName() != null && !TscriptMember.isStatic(member)) guesses.putIfAbsent(member.getName(), member);
+                    }
+                }
+            }
+        }
+        for (Map.Entry<String, PsiElement> entry : guesses.entrySet()) {
+            result.addElement(PrioritizedLookupElement.withPriority(createLookup(entry.getKey(), entry.getValue()), -1));
+        }
+    }
+
+    private static void completeNamedArguments(PsiElement position, CompletionResultSet result) {
+        for (TscriptParameter parameter : TscriptCallUtil.getCalledParameters(position)) {
+            String name = parameter.getName();
+            if (name == null) continue;
+            LookupElement element = LookupElementBuilder.create(parameter, name + " = ")
+                    .withPresentableText(name + " =")
+                    .withIcon(TscriptIcons.PARAMETER)
+                    .withTypeText("named argument", true);
+            result.addElement(PrioritizedLookupElement.withPriority(element, 5));
+        }
+    }
+
+    private static void completeImport(TscriptImportSegment segment, CompletionResultSet result) {
+        List<TscriptImportSegment> path = segment.getPath();
+        int index = path.indexOf(segment);
+        StringBuilder prefix = new StringBuilder();
+        for (int i = 0; i < index; i++) prefix.append(path.get(i).getName()).append('.');
+
+        Set<String> added = new HashSet<>();
+        for (String module : TscriptModuleIndex.getAllModuleNames(segment.getProject())) {
+            if (!module.startsWith(prefix.toString())) continue;
+            String rest = module.substring(prefix.length());
+            int dot = rest.indexOf('.');
+            String next = dot < 0 ? rest : rest.substring(0, dot);
+            if (!next.isEmpty() && added.add(next)) {
+                result.addElement(LookupElementBuilder.create(next).withIcon(TscriptIcons.MODULE).withTypeText("module", true));
+            }
+        }
+        if (index > 0) {
+            PsiReference previous = path.get(index - 1).getReference();
+            PsiElement container = previous == null ? null : previous.resolve();
+            if (container != null) {
+                Map<String, PsiElement> members = new LinkedHashMap<>();
+                TscriptResolveUtil.processMembers(container, (name, declaration) -> {
+                    members.putIfAbsent(name, declaration);
+                    return true;
+                }, new HashSet<>(), true);
+                for (Map.Entry<String, PsiElement> entry : members.entrySet()) {
+                    if (added.add(entry.getKey())) {
+                        LookupElementBuilder builder = LookupElementBuilder.create(entry.getValue(), entry.getKey());
+                        if (entry.getValue() instanceof TscriptNamedElementImpl named) builder = builder.withIcon(named.getElementIcon());
+                        result.addElement(builder);
+                    }
+                }
+            }
+        }
+    }
+
+    private static final class KeywordInsertHandler implements com.intellij.codeInsight.completion.InsertHandler<LookupElement> {
+        static final KeywordInsertHandler INSTANCE = new KeywordInsertHandler();
+        private static final Set<String> NO_SPACE = Set.of("this", "super", "true", "false", "null", "break", "continue",
+                "constructor");
+
+        @Override
+        public void handleInsert(@NotNull InsertionContext context, @NotNull LookupElement item) {
+            String keyword = item.getLookupString();
+            if (keyword.equals("public") || keyword.equals("private") || keyword.equals("protected")) {
+                insertIfAbsent(context, ":");
+                return;
+            }
+            if (NO_SPACE.contains(keyword)) return;
+            insertIfAbsent(context, " ");
+        }
+
+        private static void insertIfAbsent(InsertionContext context, String text) {
+            int tail = context.getTailOffset();
+            CharSequence chars = context.getDocument().getCharsSequence();
+            if (tail < chars.length() && chars.subSequence(tail, Math.min(chars.length(), tail + text.length())).toString().equals(text)) {
+                context.getEditor().getCaretModel().moveToOffset(tail + text.length());
+                return;
+            }
+            context.getDocument().insertString(tail, text);
+            context.getEditor().getCaretModel().moveToOffset(tail + text.length());
+        }
+    }
+}

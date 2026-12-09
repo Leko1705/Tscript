@@ -1,0 +1,255 @@
+#*
+ * The Tscript prelude: declarations of everything the runtime implements natively.
+ *
+ * The parameters (and their default values) of every native function are declared
+ * here, in Tscript. The Java implementations only receive the arguments in the
+ * declared order and never declare parameters themselves.
+ *
+ * Rules:
+ *  - Every top level declaration is a builtin: it can be used in every program
+ *    without import. The order of the top level declarations defines the builtin
+ *    indices used by LOAD_BUILTIN, so new builtins are appended at the end.
+ *  - A 'native class' declares a builtin type. 'native constructor(...)' declares
+ *    the parameters of the type's constructor, 'native function' its methods and
+ *    'static native function' its static methods.
+ *  - Declarations inside a top level namespace are not builtins. They describe
+ *    types programs can not name directly (e.g. the native thread object).
+ *  - Default values must be literals (numbers, strings, booleans or null).
+ *
+ * The compiler, the runtime and the IntelliJ plugin all read this file.
+ *#
+
+# The type of all types. Type(x) returns the type of x.
+native class Type {
+public:
+    native constructor(value);
+
+    # Returns the super class of the given type or null.
+    static native function superclass(type);
+
+    # Checks whether the value is an instance of the type (or of a sub class).
+    static native function isOfType(value, type);
+
+    # Checks whether the first type is derived from the second one.
+    static native function isDerivedFrom(subclass, superclass);
+}
+
+# The type of null.
+native class Null {
+public:
+    native constructor();
+}
+
+# 32 bit signed integer.
+native class Integer {
+public:
+    native constructor(value);
+}
+
+# 64 bit floating point number.
+native class Real {
+public:
+    native constructor(value);
+
+    # Checks whether the number is finite.
+    native function isFinite();
+
+    # Checks whether the number is infinite.
+    native function isInfinite();
+
+    # Checks whether the number is not a number.
+    native function isNan();
+
+    # Returns the value 'not a number'.
+    static native function nan();
+
+    # Returns positive infinity.
+    static native function inf();
+}
+
+# true or false.
+native class Boolean {
+public:
+    native constructor(value);
+}
+
+# An immutable sequence of characters.
+native class String {
+public:
+    native constructor(value = "");
+
+    # Returns the number of characters.
+    native function size();
+
+    # Checks whether the search term occurs at or after the start position
+    # (backward: at or before the start position).
+    native function find(searchterm, start = 0, backward = false);
+
+    # Splits the string at every occurrence of the separator.
+    native function split(separator);
+
+    # Returns the string in upper case letters.
+    native function toUpperCase();
+
+    # Returns the string in lower case letters.
+    native function toLowerCase();
+
+    # Replaces every occurrence of the pattern by the replacement.
+    native function replace(pattern, replacement);
+
+    # Creates a string from a unicode code point or an array of code points.
+    static native function fromUnicode(characters);
+
+    # Joins the elements of the array, separated by the separator.
+    static native function join(array, separator = "");
+}
+
+# A callable function, method or lambda. Function(f) returns a copy of f.
+native class Function {
+public:
+    native constructor(value);
+}
+
+# A range of integers 'begin:end' (end exclusive).
+native class Range {
+public:
+    native constructor(begin, end);
+
+    # The first value of the range.
+    native function begin();
+
+    # The first value after the range.
+    native function end();
+
+    # The number of values in the range.
+    native function size();
+}
+
+# A dynamic array.
+native class Array {
+public:
+    native constructor(size_or_other = 0, value = null);
+
+    # Appends the item to the end of the array.
+    native function push(item);
+
+    # Removes and returns the last item.
+    native function pop();
+
+    # Returns the number of items.
+    native function size();
+
+    # Inserts the item at the given position.
+    native function insert(position, item);
+
+    # Removes the item at the given index or all items of the given range.
+    native function remove(range);
+
+    # Returns the indices of the array.
+    native function keys();
+
+    # Returns a copy of the items.
+    native function values();
+
+    # Sorts the array, optionally with a comparator function(a, b) returning true if a < b.
+    native function sort(comparator = null);
+
+    # Returns a new array with the items of both arrays.
+    static native function concat(first, second);
+}
+
+# A map from keys to values.
+native class Dictionary {
+public:
+    native constructor(other = null);
+
+    # Returns the number of entries.
+    native function size();
+
+    # Removes the entry with the given key.
+    native function remove(key);
+
+    # Checks whether the dictionary contains the key.
+    native function has(key);
+
+    # Returns an array of all keys.
+    native function keys();
+
+    # Returns an array of all values.
+    native function values();
+}
+
+# Prints the given value followed by a line break.
+native function print(text = "");
+
+# Terminates the program with the given status code.
+native function exit(status = 0);
+
+# Shows a message box with the given message.
+native function alert(message);
+
+# Stops the program with an error if the condition is false.
+native function assert(condition, message);
+
+# Asks the user a yes/no question and returns the answer as Boolean.
+native function confirm(message);
+
+# Returns a deep copy of the given value.
+native function deepcopy(value);
+
+# Raises a runtime error with the given message.
+native function error(message);
+
+# Checks whether a global variable or function with the given name exists.
+native function exists(key);
+
+# Returns the names of all global variables and functions.
+native function listKeys();
+
+# Returns the local time as a Dictionary.
+native function localtime();
+
+# Asks the user for a text input and returns it as String.
+native function prompt(message, defaultValue = "");
+
+# Checks whether both values refer to the same object.
+native function same(first, second);
+
+# Returns the milliseconds elapsed since the epoch.
+native function time();
+
+# Returns the version information of the Tscript runtime.
+native function version();
+
+# Pauses the current thread for the given number of milliseconds.
+native function wait(ms);
+
+# Registers a handler function for the given event (e.g. "timer", "keydown", "mousedown").
+native function setEventHandler(event, handler);
+
+# Starts the event loop. Events are dispatched to the handlers registered with setEventHandler.
+native function enterEventMode();
+
+# Leaves the event loop; enterEventMode() returns the given value.
+native function quitEventMode(value = null);
+
+
+namespace internal {
+
+    # The native thread object created by Thread_spawn_native (see Thread in std.tscript).
+    native class Thread {
+    public:
+        # The name of the thread.
+        native function name();
+
+        # The id of the thread.
+        native function id();
+
+        # Starts the thread.
+        native function start();
+
+        # Stops the thread.
+        native function stop();
+    }
+
+}

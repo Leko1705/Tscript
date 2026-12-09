@@ -3,6 +3,7 @@ package com.tscript.runtime.core;
 import com.tscript.projectfile.ProjectFile;
 import com.tscript.runtime.stroage.FunctionArea;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.stroage.loading.ModuleLoader;
 import com.tscript.runtime.stroage.loading.ModuleLoadingException;
@@ -62,7 +63,9 @@ public class BaseInterpreter implements Interpreter {
 
     @Override
     public void loadNative(byte b1, byte b2) {
-        String name = getUtf8Constant(b1, b2);
+        Module module = thread.topVirtualFrame().getModule();
+        NativeDeclaration declaration = module.getNativeDeclaration(Conversion.from2Bytes(b1, b2));
+        String name = declaration.getName();
 
         ProjectFile projectFile = thread.getVM().projectFile;
         if (projectFile == null){
@@ -77,7 +80,8 @@ public class BaseInterpreter implements Interpreter {
             return;
         }
 
-        thread.push(func);
+        // a fresh copy per load: it gets the declared parameters and its own owner
+        thread.push(func.bind(declaration.getParameters(module.getPool())));
     }
 
     @Override

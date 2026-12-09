@@ -1,5 +1,6 @@
 package com.tscript.runtime.core;
 
+import com.tscript.runtime.stroage.LocalVariable;
 import com.tscript.runtime.stroage.Module;
 import com.tscript.runtime.typing.Function;
 import com.tscript.runtime.typing.Member;
@@ -108,6 +109,24 @@ public class VirtualFunction extends Function {
         public abstract byte[][] instructions();
 
         public abstract Tuple<String, Integer>[] parameters();
+
+        /** Debug info: the names of the local variables, see {@link #localVariablesAt(int)}. */
+        public LocalVariable[] localVariables() {
+            return new LocalVariable[0];
+        }
+
+        /**
+         * Debug info: the local variables visible at the given instruction pointer, in slot
+         * order. A slot has at most one visible variable.
+         */
+        public List<LocalVariable> localVariablesAt(int ip) {
+            List<LocalVariable> visible = new ArrayList<>();
+            for (LocalVariable variable : localVariables()) {
+                if (variable.isVisibleAt(ip)) visible.add(variable);
+            }
+            visible.sort(java.util.Comparator.comparingInt(LocalVariable::slot));
+            return visible;
+        }
 
         @Override
         public final boolean isVirtual() {

@@ -39,25 +39,25 @@ namespace math {
 }
 
 namespace canvas {
-    native function height;
-    native function width;
-    native function clear;
-    native function line;
-    native function rect;
-    native function fillRect;
-    native function frameRect;
-    native function circle;
-    native function fillCircle;
-    native function frameCircle;
-    native function text;
+    native function height();
+    native function width();
+    native function clear();
+    native function line(fromX, fromY, toX, toY);
+    native function rect(x, y, width, height);
+    native function fillRect(x, y, width, height);
+    native function frameRect(x, y, width, height);
+    native function circle(x, y, radius);
+    native function fillCircle(x, y, radius);
+    native function frameCircle(x, y, radius);
+    native function text(x, y, str);
 }
 
 namespace turtle {
-    native function move;
-    native function turn;
-    native function color;
-    native function pen;
-    native function reset;
+    native function move(distance);
+    native function turn(degrees);
+    native function color(red, green, blue);
+    native function pen(down);
+    native function reset(x = 0, y = 0, degrees = 0, down = true);
 }
 
 
@@ -97,10 +97,10 @@ class Thread {
         return name();
     }
 
-    static native function currentThread;
+    static native function currentThread();
 
     private:
-    static native function Thread_spawn_native;
+    static native function Thread_spawn_native(func, daemon);
 }
 
 
@@ -298,11 +298,11 @@ class BitStream {
 
 namespace java {
 
-    native function loadClass;
+    native function loadClass(name);
 
-    native function dropClass;
+    native function dropClass(dropped);
 
-    native function isJavaType;
+    native function isJavaType(type);
 
 }
 

@@ -2,6 +2,7 @@ package com.tscript.runtime.stroage.loading;
 
 import com.tscript.runtime.stroage.FunctionArea;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.typing.Function;
@@ -20,6 +21,11 @@ public class ModuleProxy implements Module {
     }
 
     @Override
+    public NativeDeclaration getNativeDeclaration(int index) {
+        return module.getNativeDeclaration(index);
+    }
+
+    @Override
     public Member loadMember(int index) {
         return module.loadMember(index);
     }
@@ -32,6 +38,11 @@ public class ModuleProxy implements Module {
     @Override
     public String getCanonicalPath() {
         return module.getCanonicalPath();
+    }
+
+    @Override
+    public String getSourceFile() {
+        return module.getSourceFile();
     }
 
     @Override
@@ -52,6 +63,11 @@ public class ModuleProxy implements Module {
     @Override
     public TObject loadUsedName(String name) {
         return module.loadUsedName(name);
+    }
+
+    @Override
+    public java.util.Map<String, TObject> getUsedNames() {
+        return module.getUsedNames();
     }
 
     @Override
