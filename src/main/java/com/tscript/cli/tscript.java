@@ -10,7 +10,9 @@ import com.tscript.runtime.debugger.remote.SocketDebugger;
 import picocli.CommandLine;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.Callable;
 
 @CommandLine.Command(
@@ -43,6 +45,10 @@ public class tscript implements Callable<Integer> {
     @CommandLine.Option(names = {"--debug-timeout"}, paramLabel = "seconds", defaultValue = "60",
             description = "how long to wait for the debugger to connect (with --debug-port; 0 waits forever)")
     int debugTimeout;
+
+    @CommandLine.Option(names = {"--package"}, paramLabel = "directory",
+            description = "adds a package to the project, like a 'package' line in the project file (repeatable)")
+    List<File> packages = new ArrayList<>();
 
     private Debugger debugger() {
         if (debugPort != null) return new SocketDebugger(debugPort, debugTimeout * 1000L, System.err);
@@ -78,6 +84,7 @@ public class tscript implements Callable<Integer> {
         ProjectFile pf;
         try {
             pf = ProjectFile.parse(projectFile.getAbsolutePath());
+            for (File directory : packages) pf.addPackage(directory.getAbsolutePath());
         }
         catch (Exception e){
             System.err.println(e.getMessage());

@@ -3,7 +3,12 @@ package com.tscript.intellij.docs;
 import com.intellij.lang.documentation.AbstractDocumentationProvider;
 import com.intellij.lang.documentation.DocumentationMarkup;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.markdown.utils.doc.DocMarkdownToHtmlConverter;
+import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiComment;
+import com.intellij.psi.PsiDocCommentBase;
+import com.intellij.psi.SyntaxTraverser;
+import com.tscript.intellij.lang.TscriptLanguage;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiWhiteSpace;
@@ -17,6 +22,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 public class TscriptDocumentationProvider extends AbstractDocumentationProvider {
 
@@ -39,7 +45,7 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         String comment = findComment(named);
         if (comment != null && !comment.isBlank()) {
             sb.append(DocumentationMarkup.CONTENT_START);
-            sb.append(StringUtil.escapeXmlEntities(comment).replace("\n", "<br>"));
+            sb.append(comment);
             sb.append(DocumentationMarkup.CONTENT_END);
         }
 
@@ -111,7 +117,10 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         return sb.toString();
     }
 
-    /** The comment directly above a declaration (consecutive '#' lines or one block comment). */
+    /**
+     * The comment directly above a declaration as HTML: a block comment rendered as markdown,
+     * or consecutive '#' lines (one line each).
+     */
     public static @Nullable String findComment(@NotNull PsiElement element) {
         PsiElement anchor = element instanceof TscriptVariable && element.getParent() instanceof TscriptPsiElement
                 && !(element.getParent() instanceof TscriptFile) ? element.getParent() : element;
@@ -121,11 +130,11 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
             if (prev instanceof PsiWhiteSpace) {
                 if (StringUtil.countNewLines(prev.getText()) > 1) break;
             }
+            else if (prev instanceof TscriptDocComment comment) {
+                if (lines.isEmpty()) return renderMarkdown(comment);
+                break;
+            }
             else if (prev instanceof PsiComment comment) {
-                if (comment.getNode().getElementType() == TscriptTokenTypes.BLOCK_COMMENT) {
-                    if (lines.isEmpty()) lines.add(cleanBlockComment(comment.getText()));
-                    break;
-                }
                 lines.add(comment.getText().substring(1).trim());
             }
             else break;
@@ -133,21 +142,34 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         }
         if (lines.isEmpty()) return null;
         Collections.reverse(lines);
-        return String.join("\n", lines);
+        return StringUtil.escapeXmlEntities(String.join("\n", lines)).replace("\n", "<br>");
     }
 
-    private static String cleanBlockComment(String text) {
-        String body = text.startsWith("#*") ? text.substring(2) : text;
-        if (body.endsWith("*#")) body = body.substring(0, body.length() - 2);
-        StringBuilder sb = new StringBuilder();
-        for (String line : body.split("\n")) {
-            String trimmed = line.trim();
-            if (trimmed.startsWith("*")) trimmed = trimmed.substring(1).trim();
-            if (!trimmed.isEmpty()) {
-                if (!sb.isEmpty()) sb.append('\n');
-                sb.append(trimmed);
-            }
+    /** The markdown of a block comment as HTML (code blocks are highlighted as Tscript). */
+    public static @NotNull String renderMarkdown(@NotNull TscriptDocComment comment) {
+        String markdown = comment.getMarkdown();
+        if (markdown.isBlank()) return "";
+        return DocMarkdownToHtmlConverter.convert(comment.getProject(), markdown, TscriptLanguage.INSTANCE);
+    }
+
+    // ------------------------------------------------------------------ rendered doc comments
+
+    @Override
+    public void collectDocComments(@NotNull PsiFile file, @NotNull Consumer<? super @NotNull PsiDocCommentBase> sink) {
+        if (!(file instanceof TscriptFile)) return;
+        for (TscriptDocComment comment : SyntaxTraverser.psiTraverser(file).filter(TscriptDocComment.class)) {
+            sink.accept(comment);
         }
-        return sb.toString();
+    }
+
+    @Override
+    public @Nullable PsiDocCommentBase findDocComment(@NotNull PsiFile file, @NotNull TextRange range) {
+        PsiElement element = file.findElementAt(range.getStartOffset());
+        return element instanceof TscriptDocComment comment && comment.getTextRange().equals(range) ? comment : null;
+    }
+
+    @Override
+    public @Nullable String generateRenderedDoc(@NotNull PsiDocCommentBase comment) {
+        return comment instanceof TscriptDocComment doc ? renderMarkdown(doc) : null;
     }
 }

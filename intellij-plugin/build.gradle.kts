@@ -57,7 +57,28 @@ intellijPlatform {
     instrumentCode = false
 }
 
+// The Tscript Development Kit of the repository is bundled with the plugin (as resources under
+// 'tdk/', with a list of its files in 'tdk/files.txt'): new projects use it without a copy of their own.
+val tdkSource = layout.projectDirectory.dir("../exampleProject/tdk")
+val generateTdkIndex by tasks.registering {
+    val output = layout.buildDirectory.dir("generated/tdk")
+    inputs.dir(tdkSource)
+    outputs.dir(output)
+    doLast {
+        val root = tdkSource.asFile
+        val files = root.walkTopDown().filter { it.isFile }
+            .map { it.relativeTo(root).invariantSeparatorsPath }.sorted().toList()
+        val index = output.get().file("tdk/files.txt").asFile
+        index.parentFile.mkdirs()
+        index.writeText(files.joinToString("\n", postfix = "\n"))
+    }
+}
+
 tasks {
+    processResources {
+        from(tdkSource) { into("tdk") }
+        from(generateTdkIndex)
+    }
     test {
         useJUnitPlatform()
     }

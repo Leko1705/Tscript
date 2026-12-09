@@ -9,7 +9,9 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   globals, fields, constants, builtins, ...), configurable in *Settings | Editor | Color Scheme | Tscript*
 - Code completion: keywords, everything in scope, class/namespace/enum/module members, members of
   builtin types (`"abc".size()`, `[1].push(2)`), modules in imports, named arguments
-- Parameter info (`Ctrl+P`) and quick documentation (`Ctrl+Q`), taken from the comments above a declaration
+- Parameter info (`Ctrl+P`) and quick documentation (`Ctrl+Q`), taken from the comments above a declaration.
+  Block comments (`#* ... *#`) are documentation: they have the doc comment color, their text is
+  markdown, and *Render Documentation* (reader mode, or the gutter icon) shows them rendered in place, like KDoc
 - Code formatter with configurable spacing and indentation (*Settings | Editor | Code Style | Tscript*)
 - Commenting (`#` and `#* *#`), brace matching, quote handling, folding, breadcrumbs, structure view
 - Live templates: `fn`, `lambda`, `cls`, `clse`, `enum`, `ns`, `if`, `ife`, `while`, `dow`, `for`,
@@ -38,6 +40,12 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   (`for var i in 0:10 do` → `for 0:10 do`)
 
 **Project files and running**
+- *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `project.tsrt`,
+  `src/main.tscript` (module `main`), `out` (excluded), a `.gitignore` and a run configuration
+- The Tscript Development Kit (the `std` module and its natives, from `exampleProject/tdk`) is bundled
+  with the plugin. Projects whose project file has no tdk of its own (no `package` line with a
+  `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
+  (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
 - Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the
   `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled

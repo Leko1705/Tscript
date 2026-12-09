@@ -11,10 +11,13 @@ import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.openapi.application.PathManager;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.util.text.StringUtil;
+import com.tscript.intellij.tdk.TscriptTdk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -89,6 +92,16 @@ public class TscriptCommandLineState extends CommandLineState {
         parameters.add(MAIN_CLASS);
         parameters.add("-p");
         parameters.add(projectFile.getAbsolutePath());
+        // the bundled Tscript Development Kit, unless the project brings its own
+        if (!TscriptTdk.hasOwnTdk(projectFile.toPath(), workingDirectory == null ? null : Path.of(workingDirectory))) {
+            try {
+                parameters.add("--package");
+                parameters.add(TscriptTdk.getDirectory().toString());
+            }
+            catch (UncheckedIOException e) {
+                throw new ExecutionException(e.getMessage() + ": " + e.getCause().getMessage(), e);
+            }
+        }
         if (debugPort != null) {
             parameters.add("--debug-port");
             parameters.add(String.valueOf(debugPort));

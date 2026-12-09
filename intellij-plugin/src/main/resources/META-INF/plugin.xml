@@ -15,6 +15,8 @@
       <li>Code formatter with configurable code style, commenter, brace matching, live templates</li>
       <li>Inspections: unresolved references, unused variables, missing module declarations</li>
       <li>Support for project files (<code>.tsrt</code>) and a run configuration with a bundled Tscript runtime</li>
+      <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
+      <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
       <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
     </ul>
     ]]></description>
@@ -28,6 +30,7 @@
         <fileType name="Tscript" implementationClass="com.tscript.intellij.lang.TscriptFileType" fieldName="INSTANCE"
                   language="Tscript" extensions="tscript"/>
         <lang.parserDefinition language="Tscript" implementationClass="com.tscript.intellij.parser.TscriptParserDefinition"/>
+        <lang.ast.factory language="Tscript" implementationClass="com.tscript.intellij.parser.TscriptASTFactory"/>
         <lang.syntaxHighlighterFactory language="Tscript"
                                        implementationClass="com.tscript.intellij.highlighting.TscriptSyntaxHighlighterFactory"/>
         <colorSettingsPage implementation="com.tscript.intellij.highlighting.TscriptColorSettingsPage"/>
@@ -93,11 +96,21 @@
         <runLineMarkerContributor language="Tscript" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
         <runLineMarkerContributor language="TscriptProject" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
 
+        <!-- new projects and the bundled Tscript Development Kit -->
+        <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
+        <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
+        <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
+
         <!-- debugging -->
         <programRunner implementation="com.tscript.intellij.debugger.TscriptDebugRunner"/>
         <xdebugger.breakpointType implementation="com.tscript.intellij.debugger.TscriptLineBreakpointType"/>
         <highlightErrorFilter implementation="com.tscript.intellij.debugger.TscriptHighlightErrorFilter"/>
     </extensions>
+
+    <projectListeners>
+        <listener class="com.tscript.intellij.tdk.TscriptProjectFileListener"
+                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    </projectListeners>
 
     <actions>
         <action id="Tscript.NewFile" class="com.tscript.intellij.actions.CreateTscriptFileAction">

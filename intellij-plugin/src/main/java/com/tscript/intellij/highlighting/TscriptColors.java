@@ -15,7 +15,7 @@ public final class TscriptColors {
     public static final TextAttributesKey INVALID_ESCAPE = createTextAttributesKey("TSCRIPT_INVALID_ESCAPE", DefaultLanguageHighlighterColors.INVALID_STRING_ESCAPE);
     public static final TextAttributesKey NUMBER = createTextAttributesKey("TSCRIPT_NUMBER", DefaultLanguageHighlighterColors.NUMBER);
     public static final TextAttributesKey LINE_COMMENT = createTextAttributesKey("TSCRIPT_LINE_COMMENT", DefaultLanguageHighlighterColors.LINE_COMMENT);
-    public static final TextAttributesKey BLOCK_COMMENT = createTextAttributesKey("TSCRIPT_BLOCK_COMMENT", DefaultLanguageHighlighterColors.BLOCK_COMMENT);
+    public static final TextAttributesKey BLOCK_COMMENT = createTextAttributesKey("TSCRIPT_BLOCK_COMMENT", DefaultLanguageHighlighterColors.DOC_COMMENT);
     public static final TextAttributesKey OPERATOR = createTextAttributesKey("TSCRIPT_OPERATOR", DefaultLanguageHighlighterColors.OPERATION_SIGN);
     public static final TextAttributesKey PARENTHESES = createTextAttributesKey("TSCRIPT_PARENTHESES", DefaultLanguageHighlighterColors.PARENTHESES);
     public static final TextAttributesKey BRACKETS = createTextAttributesKey("TSCRIPT_BRACKETS", DefaultLanguageHighlighterColors.BRACKETS);
