@@ -9,4 +9,9 @@
       <option name="FOREGROUND" value="000080"/>
     </value>
   </option>
+  <option name="TSCRIPT_BUILTIN_TYPE">
+    <value>
+      <option name="FOREGROUND" value="000080"/>
+    </value>
+  </option>
 </list>

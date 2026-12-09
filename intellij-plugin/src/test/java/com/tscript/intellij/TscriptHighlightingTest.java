@@ -207,6 +207,9 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         var schemes = com.intellij.openapi.editor.colors.EditorColorsManager.getInstance();
         assertEquals(new java.awt.Color(0x8888C6), schemes.getScheme("Darcula").getAttributes(key).getForegroundColor());
         assertEquals(new java.awt.Color(0x000080), schemes.getScheme("Default").getAttributes(key).getForegroundColor());
+        var type = com.tscript.intellij.highlighting.TscriptColors.BUILTIN_TYPE;
+        assertEquals(new java.awt.Color(0x8888C6), schemes.getScheme("Darcula").getAttributes(type).getForegroundColor());
+        assertEquals(new java.awt.Color(0x000080), schemes.getScheme("Default").getAttributes(type).getForegroundColor());
     }
 
     public void testStaticMethodDeclarationsOfThePreludeAreNotItalic() throws IOException {

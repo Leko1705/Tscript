@@ -36,6 +36,7 @@ public final class TscriptColors {
     /** print, exit, ...: lavender in dark and navy in light schemes by default, as builtins in PyCharm. */
     public static final TextAttributesKey BUILTIN_FUNCTION = createTextAttributesKey("TSCRIPT_BUILTIN_FUNCTION", DefaultLanguageHighlighterColors.PREDEFINED_SYMBOL);
     public static final TextAttributesKey CLASS_NAME = createTextAttributesKey("TSCRIPT_CLASS_NAME", DefaultLanguageHighlighterColors.CLASS_NAME);
+    /** String, Integer, ...: the same builtin color as the builtin functions by default, as in PyCharm. */
     public static final TextAttributesKey BUILTIN_TYPE = createTextAttributesKey("TSCRIPT_BUILTIN_TYPE", DefaultLanguageHighlighterColors.CLASS_REFERENCE);
     public static final TextAttributesKey ENUM_CONSTANT = createTextAttributesKey("TSCRIPT_ENUM_CONSTANT", DefaultLanguageHighlighterColors.CONSTANT);
     public static final TextAttributesKey NAMESPACE = createTextAttributesKey("TSCRIPT_NAMESPACE", DefaultLanguageHighlighterColors.CLASS_NAME);
