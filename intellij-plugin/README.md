@@ -49,6 +49,10 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
 - A file without `module` declaration is the module named after the file (`main.tscript` is module
   `main`), the same as for the compiler. The name must be a valid module name (letters and `_`)
+- Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the
+  `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
+  names, attributes like `stack=`, builtins like `Function<print>` (colors under
+  *Settings | Editor | Color Scheme | Tscript Bytecode*)
 - Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the
   `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled

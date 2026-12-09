@@ -14,6 +14,7 @@
       <li>Structure view, breadcrumbs, folding, parameter info and quick documentation</li>
       <li>Code formatter with configurable code style, commenter, brace matching, live templates</li>
       <li>Inspections: unresolved references, unused variables, missing module declarations</li>
+      <li>Highlighting for the readable bytecode (<code>.tscripti</code>)</li>
       <li>Support for project files (<code>.tsrt</code>) and a run configuration with a bundled Tscript runtime</li>
       <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
       <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
@@ -76,6 +77,14 @@
         <liveTemplateContext contextId="Tscript" implementation="com.tscript.intellij.actions.TscriptLiveTemplateContext"/>
         <internalFileTemplate name="Tscript File"/>
         <internalFileTemplate name="Tscript Project File"/>
+
+        <!-- Readable bytecode (.tscripti), written by the compiler for 'inspection' -->
+        <fileType name="Tscript Bytecode" implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeFileType" fieldName="INSTANCE"
+                  language="TscriptBytecode" extensions="tscripti"/>
+        <lang.parserDefinition language="TscriptBytecode" implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="TscriptBytecode"
+                                       implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeSyntaxHighlighter$Factory"/>
+        <colorSettingsPage implementation="com.tscript.intellij.bytecode.TscriptBytecodeColorSettingsPage"/>
 
         <!-- Tscript project files (.tsrt) -->
         <fileType name="Tscript Project" implementationClass="com.tscript.intellij.project.TsrtFileType" fieldName="INSTANCE"
