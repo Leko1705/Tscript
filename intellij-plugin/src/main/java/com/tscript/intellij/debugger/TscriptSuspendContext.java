@@ -24,7 +24,10 @@ public class TscriptSuspendContext extends XSuspendContext {
         this.threadId = event.threadId();
         TscriptExecutionStack active = null;
         for (DebugSession.ThreadInfo thread : session.getThreads()) {
-            TscriptExecutionStack stack = new TscriptExecutionStack(session, thread, session.getFrames(thread.id()));
+            List<DebugSession.FrameInfo> frames = session.getFrames(thread.id());
+            // threads that were created but not started (or have ended) have nothing to show
+            if (frames.isEmpty() && thread.id() != event.threadId()) continue;
+            TscriptExecutionStack stack = new TscriptExecutionStack(session, thread, frames);
             if (thread.id() == event.threadId()) {
                 active = stack;
                 stacks.add(0, stack);
@@ -34,6 +37,12 @@ public class TscriptSuspendContext extends XSuspendContext {
             }
         }
         this.active = active;
+    }
+
+    /** A stop without threads and frames, for when they can not be read: the program can still be continued. */
+    public TscriptSuspendContext(@NotNull StopEvent event) {
+        this.threadId = event.threadId();
+        this.active = null;
     }
 
     /** the thread that stopped */

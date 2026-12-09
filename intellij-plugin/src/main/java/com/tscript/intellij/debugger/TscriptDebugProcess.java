@@ -4,6 +4,7 @@ import com.intellij.execution.ExecutionResult;
 import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.ui.ExecutionConsole;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.xdebugger.XDebugProcess;
@@ -33,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * it, sends the breakpoints and continues it; shows its stops in the debugger.
  */
 public class TscriptDebugProcess extends XDebugProcess implements Debugger {
+
+    private static final Logger LOG = Logger.getInstance(TscriptDebugProcess.class);
 
     private static final long CONNECT_TIMEOUT_MILLIS = 60_000;
 
@@ -119,13 +122,21 @@ public class TscriptDebugProcess extends XDebugProcess implements Debugger {
         }
     }
 
+    /** Whether the connection to the program is closed: requests fail because it ended. */
+    private boolean ended() {
+        DebugClient c = client;
+        return c == null || c.isClosed() || executionResult.getProcessHandler().isProcessTerminated();
+    }
+
     private void send(Runnable request) {
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             try {
                 request.run();
             }
-            catch (IllegalStateException e) {
-                // the program ended
+            catch (RuntimeException e) {
+                if (ended()) return;
+                LOG.warn("Debugger request failed", e);
+                getSession().reportError("Debugger request failed: " + e);
             }
         });
     }
@@ -134,6 +145,18 @@ public class TscriptDebugProcess extends XDebugProcess implements Debugger {
 
     @Override
     public void onStop(StopEvent event, DebugSession session) {
+        try {
+            showStop(event, session);
+        }
+        catch (RuntimeException e) {
+            if (ended()) return;
+            LOG.warn("Can not show the stop of the Tscript program: " + event, e);
+            getSession().reportError("Can not show where the program stopped: " + e);
+            getSession().positionReached(new TscriptSuspendContext(event));
+        }
+    }
+
+    private void showStop(StopEvent event, DebugSession session) {
         BreakPoint temporary = runToPosition;
         if (temporary != null) {
             runToPosition = null;
@@ -145,7 +168,8 @@ public class TscriptDebugProcess extends XDebugProcess implements Debugger {
             context = new TscriptSuspendContext(session, event);
         }
         catch (IllegalStateException e) {
-            return; // the program ended
+            if (ended()) return;
+            throw e;
         }
 
         if (event.reason() == StopEvent.Reason.BREAKPOINT) {
