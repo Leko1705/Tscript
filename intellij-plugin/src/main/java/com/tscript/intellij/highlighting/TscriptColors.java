@@ -33,6 +33,7 @@ public final class TscriptColors {
     public static final TextAttributesKey METHOD_CALL = createTextAttributesKey("TSCRIPT_METHOD_CALL", DefaultLanguageHighlighterColors.FUNCTION_CALL);
     public static final TextAttributesKey STATIC_METHOD_DECLARATION = createTextAttributesKey("TSCRIPT_STATIC_METHOD_DECLARATION", METHOD_DECLARATION);
     public static final TextAttributesKey STATIC_METHOD = createTextAttributesKey("TSCRIPT_STATIC_METHOD", DefaultLanguageHighlighterColors.STATIC_METHOD);
+    /** print, exit, ...: lavender in dark and navy in light schemes by default, as builtins in PyCharm. */
     public static final TextAttributesKey BUILTIN_FUNCTION = createTextAttributesKey("TSCRIPT_BUILTIN_FUNCTION", DefaultLanguageHighlighterColors.PREDEFINED_SYMBOL);
     public static final TextAttributesKey CLASS_NAME = createTextAttributesKey("TSCRIPT_CLASS_NAME", DefaultLanguageHighlighterColors.CLASS_NAME);
     public static final TextAttributesKey BUILTIN_TYPE = createTextAttributesKey("TSCRIPT_BUILTIN_TYPE", DefaultLanguageHighlighterColors.CLASS_REFERENCE);

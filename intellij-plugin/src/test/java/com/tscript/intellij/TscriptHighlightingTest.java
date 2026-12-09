@@ -193,6 +193,22 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         }
     }
 
+    public void testBuiltinFunctionsHaveThePyCharmBuiltinColor() {
+        myFixture.configureByText("builtins.tscript", """
+                module builtins;
+                print(String(1));
+                """);
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        String text = myFixture.getEditor().getDocument().getText();
+        var key = com.tscript.intellij.highlighting.TscriptColors.BUILTIN_FUNCTION;
+        assertEquals(key, keyAt(infos, text.indexOf("print")));
+        assertEquals(com.tscript.intellij.highlighting.TscriptColors.BUILTIN_TYPE, keyAt(infos, text.indexOf("String")));
+
+        var schemes = com.intellij.openapi.editor.colors.EditorColorsManager.getInstance();
+        assertEquals(new java.awt.Color(0x8888C6), schemes.getScheme("Darcula").getAttributes(key).getForegroundColor());
+        assertEquals(new java.awt.Color(0x000080), schemes.getScheme("Default").getAttributes(key).getForegroundColor());
+    }
+
     private static com.intellij.openapi.editor.colors.TextAttributesKey keyAt(List<HighlightInfo> infos, int offset) {
         return infos.stream().filter(i -> i.startOffset == offset && i.forcedTextAttributesKey != null)
                 .map(i -> i.forcedTextAttributesKey).findFirst().orElse(null);
