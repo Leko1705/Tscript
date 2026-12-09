@@ -1,0 +1,78 @@
+# Tscript IntelliJ Plugin
+
+Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025.2 and newer).
+
+## Features
+
+**Editing**
+- Syntax highlighting and semantic highlighting (functions, methods, classes, parameters, locals,
+  globals, fields, constants, builtins, ...), configurable in *Settings | Editor | Color Scheme | Tscript*
+- Code completion: keywords, everything in scope, class/namespace/enum/module members, members of
+  builtin types (`"abc".size()`, `[1].push(2)`), modules in imports, named arguments
+- Parameter info (`Ctrl+P`) and quick documentation (`Ctrl+Q`), taken from the comments above a declaration
+- Code formatter with configurable spacing and indentation (*Settings | Editor | Code Style | Tscript*)
+- Commenting (`#` and `#* *#`), brace matching, quote handling, folding, breadcrumbs, structure view
+- Live templates: `fn`, `lambda`, `cls`, `clse`, `enum`, `ns`, `if`, `ife`, `while`, `dow`, `for`,
+  `fori`, `try`, `sw`, `pr`, `main`
+- *File | New | Tscript File* for source files and project files
+
+**Navigation and refactoring**
+- Go to declaration across files (imports are resolved through the `module` declarations), including
+  inherited members, `super.` and `this.` members, and the builtin functions and types
+- Find usages, highlight usages, rename (also updates imports and the `run` entry of project files)
+- *Go to Symbol* and *Go to Class*
+
+**Error checking**
+- Syntax errors from an error tolerant parser
+- The real Tscript compiler (from this repository) runs on every file while you type and reports its
+  error, e.g. unknown symbols or visibility violations
+- Additional checks: `break`/`continue`/`return` outside of loops/functions, assignments to
+  constants, duplicate declarations, abstract methods in non-abstract classes, instantiation of
+  abstract classes, wrong argument counts, invalid escape sequences, `overridden` without super method
+- Inspections: unresolved references, unknown members, unused local variables, missing `module`
+  declaration (with a quick fix)
+
+**Project files and running**
+- Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the
+  `run` module are references (navigation, completion, rename)
+- A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
+  with the plugin. Run icons appear next to `module` declarations and `run` lines; right click a
+  `.tsrt` file or a Tscript file to run it.
+- Runtime stack traces in the console link to the source lines
+
+## Building
+
+The plugin is a separate Gradle build that includes the repository root (the Tscript compiler and
+runtime) as a composite build. It requires a JDK 21.
+
+```shell
+cd intellij-plugin
+./gradlew buildPlugin      # plugin zip in build/distributions
+./gradlew test             # tests (lexer, parser, resolve, completion, highlighting, formatter, run, ...)
+./gradlew runIde           # starts a sandbox IDE with the plugin
+./gradlew verifyPlugin     # binary compatibility check against 2025.2 and 2026.3 (needs access to plugins.jetbrains.com)
+```
+
+Install the zip with *Settings | Plugins | ⚙ | Install Plugin from Disk...*.
+
+## Notes
+
+- Relative paths in project files are resolved against the working directory. The run configuration
+  uses the project directory as working directory unless another one is configured.
+- Native functions of your own (`native com.example.MyFunction` in a project file) must be on the
+  class path: add them under *Additional class path* in the run configuration.
+- The Java runtime of the IDE is used to run programs unless a *Java home* is configured.
+
+## Structure
+
+| Package       | Content                                                                 |
+|---------------|-------------------------------------------------------------------------|
+| `lexer`       | Token types and the hand written lexer (mirrors the compiler's scanner) |
+| `parser`      | Element types, the error tolerant `PsiBuilder` parser                   |
+| `psi`         | PSI elements                                                            |
+| `resolve`     | Scopes, references, imports, builtins (`resources/builtins`)           |
+| `index`       | Module name and symbol indexes, Go to Symbol/Class                      |
+| `highlighting`, `annotator`, `inspections` | Colors and error checking                  |
+| `completion`, `docs`, `editor`, `structure`, `formatter` | Editor features                |
+| `project`     | `.tsrt` project file language                                           |
+| `run`         | Run configuration, producer, gutter icons, console links                |

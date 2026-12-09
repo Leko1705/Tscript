@@ -1,0 +1,210 @@
+#*
+ * Builtin functions and types of the Tscript runtime.
+ * This file is generated for the IDE and only describes the signatures;
+ * the implementations are part of the Tscript virtual machine.
+ *#
+module builtins;
+
+# Prints the given value followed by a line break.
+function print(text = "") {}
+
+# Terminates the program with the given status code.
+function exit(status = 0) {}
+
+# Shows a message box with the given message.
+function alert(message) {}
+
+# Stops the program with an error if the condition is false.
+function assert(condition, message) {}
+
+# Asks the user a yes/no question and returns the answer as Boolean.
+function confirm(message) {}
+
+# Returns a deep copy of the given value.
+function deepcopy(value) {}
+
+# Raises a runtime error with the given message.
+function error(message) {}
+
+# Checks whether a global variable or function with the given name exists.
+function exists(key) {}
+
+# Returns the names of all global variables and functions.
+function listKeys() {}
+
+# Returns the local time as a Dictionary.
+function localtime() {}
+
+# Asks the user for a text input and returns it as String.
+function prompt(message, default = null) {}
+
+# Checks whether both values refer to the same object.
+function same(first, second) {}
+
+# Returns the milliseconds elapsed since the epoch.
+function time() {}
+
+# Returns the version information of the Tscript runtime.
+function version() {}
+
+# Pauses the current thread for the given number of milliseconds.
+function wait(ms) {}
+
+# Registers a handler function for the given event (e.g. "timer", "keydown", "mousedown").
+function setEventHandler(event, handler) {}
+
+# Starts the event loop. Events are dispatched to the handlers registered with setEventHandler.
+function enterEventMode() {}
+
+# Leaves the event loop; enterEventMode() returns the given value.
+function quitEventMode(value = null) {}
+
+# The type of all types. Type(x) returns the type of x.
+class Type {
+    public:
+    constructor(value) {}
+}
+
+# The type of null.
+class Null {
+    public:
+    constructor() {}
+}
+
+# 32 bit signed integer.
+class Integer {
+    public:
+    constructor(value) {}
+}
+
+# 64 bit floating point number.
+class Real {
+    public:
+    constructor(value) {}
+
+    # Checks whether the number is finite.
+    function isFinite() {}
+
+    # Checks whether the number is infinite.
+    function isInfinite() {}
+
+    # Checks whether the number is not a number.
+    function isNan() {}
+
+    # Returns the value 'not a number'.
+    static function nan() {}
+
+    # Returns positive infinity.
+    static function inf() {}
+}
+
+# true or false.
+class Boolean {
+    public:
+    constructor(value) {}
+}
+
+# An immutable sequence of characters.
+class String {
+    public:
+    constructor(value = "") {}
+
+    # Returns the number of characters.
+    function size() {}
+
+    # Returns the position of the search term or null if it is not contained.
+    function find(searchterm, start = 0, backward = false) {}
+
+    # Splits the string at every occurrence of the separator.
+    function split(separator) {}
+
+    # Returns the string in upper case letters.
+    function toUpperCase() {}
+
+    # Returns the string in lower case letters.
+    function toLowerCase() {}
+
+    # Replaces every occurrence of the pattern by the replacement.
+    function replace(pattern, replacement) {}
+
+    # Creates a string from a unicode code point or an array of code points.
+    static function fromUnicode(characters) {}
+
+    # Joins the elements of the array, separated by the separator.
+    static function join(array, separator = "") {}
+}
+
+# A callable function, method or lambda.
+class Function {
+    public:
+    constructor() {}
+}
+
+# A range of integers 'begin:end' (end exclusive).
+class Range {
+    public:
+    constructor(begin, end) {}
+
+    # The first value of the range.
+    function begin() {}
+
+    # The first value after the range.
+    function end() {}
+
+    # The number of values in the range.
+    function size() {}
+}
+
+# A dynamic array.
+class Array {
+    public:
+    constructor(size_or_other = 0, value = null) {}
+
+    # Appends the item to the end of the array.
+    function push(item) {}
+
+    # Removes and returns the last item.
+    function pop() {}
+
+    # Returns the number of items.
+    function size() {}
+
+    # Inserts the item at the given position.
+    function insert(position, item) {}
+
+    # Removes the item at the given index or all items of the given range.
+    function remove(range) {}
+
+    # Returns the indices of the array.
+    function keys() {}
+
+    # Returns a copy of the items.
+    function values() {}
+
+    # Sorts the array, optionally with a comparator function(a, b) returning true if a < b.
+    function sort(comparator = null) {}
+
+    # Returns a new array with the items of both arrays.
+    static function concat(first, second) {}
+}
+
+# A map from keys to values.
+class Dictionary {
+    public:
+    constructor(other = null) {}
+
+    # Returns the number of entries.
+    function size() {}
+
+    # Removes the entry with the given key.
+    function remove(key) {}
+
+    # Checks whether the dictionary contains the key.
+    function has(key) {}
+
+    # Returns an array of all keys.
+    function keys() {}
+
+    # Returns an array of all values.
+    function values() {}
+}

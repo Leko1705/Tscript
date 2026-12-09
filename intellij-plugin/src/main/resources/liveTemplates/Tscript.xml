@@ -1,0 +1,71 @@
+<templateSet group="Tscript">
+  <template name="fn" value="function $NAME$($PARAMS$) {&#10;    $END$&#10;}" description="function declaration" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true"/>
+    <variable name="PARAMS" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="lambda" value="function($PARAMS$) { $END$ }" description="anonymous function" toReformat="false" toShortenFQNames="false">
+    <variable name="PARAMS" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="cls" value="class $NAME$ {&#10;public:&#10;    constructor($PARAMS$) {&#10;        $END$&#10;    }&#10;}" description="class declaration" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Name&quot;" alwaysStopAt="true"/>
+    <variable name="PARAMS" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="clse" value="class $NAME$ : $SUPER$ {&#10;public:&#10;    constructor($PARAMS$) : super() {&#10;        $END$&#10;    }&#10;}" description="class with super class" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Name&quot;" alwaysStopAt="true"/>
+    <variable name="SUPER" expression="" defaultValue="&quot;Base&quot;" alwaysStopAt="true"/>
+    <variable name="PARAMS" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="enum" value="enum $NAME$ {&#10;    $END$&#10;}" description="enum declaration" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;Name&quot;" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="ns" value="namespace $NAME$ {&#10;    $END$&#10;}" description="namespace declaration" toReformat="true" toShortenFQNames="false">
+    <variable name="NAME" expression="" defaultValue="&quot;name&quot;" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="if" value="if $COND$ then {&#10;    $END$&#10;}" description="if statement" toReformat="true" toShortenFQNames="false">
+    <variable name="COND" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="ife" value="if $COND$ then {&#10;    $END$&#10;}&#10;else {&#10;}" description="if-else statement" toReformat="true" toShortenFQNames="false">
+    <variable name="COND" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="while" value="while $COND$ do {&#10;    $END$&#10;}" description="while loop" toReformat="true" toShortenFQNames="false">
+    <variable name="COND" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="dow" value="do {&#10;    $END$&#10;} while $COND$;" description="do-while loop" toReformat="true" toShortenFQNames="false">
+    <variable name="COND" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="for" value="for var $VAR$ in $ITERABLE$ do {&#10;    $END$&#10;}" description="for-in loop" toReformat="true" toShortenFQNames="false">
+    <variable name="VAR" expression="" defaultValue="&quot;item&quot;" alwaysStopAt="true"/>
+    <variable name="ITERABLE" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="fori" value="for var $VAR$ in 0:$END_VALUE$ do {&#10;    $END$&#10;}" description="for loop over a range" toReformat="true" toShortenFQNames="false">
+    <variable name="VAR" expression="" defaultValue="&quot;i&quot;" alwaysStopAt="true"/>
+    <variable name="END_VALUE" expression="" defaultValue="&quot;n&quot;" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="try" value="try {&#10;    $END$&#10;}&#10;catch var $EX$ do {&#10;}" description="try-catch statement" toReformat="true" toShortenFQNames="false">
+    <variable name="EX" expression="" defaultValue="&quot;e&quot;" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="sw" value="switch $EXPR$ then {&#10;    case $VALUE$ do $END$&#10;    default ;&#10;}" description="switch statement" toReformat="true" toShortenFQNames="false">
+    <variable name="EXPR" expression="" defaultValue="" alwaysStopAt="true"/>
+    <variable name="VALUE" expression="" defaultValue="" alwaysStopAt="true"/>
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="pr" value="print($END$);" description="print(...)" toReformat="false" toShortenFQNames="false">
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+  <template name="main" value="function __main__() {&#10;    $END$&#10;}" description="custom main function" toReformat="true" toShortenFQNames="false">
+    <context><option name="Tscript" value="true"/></context>
+  </template>
+</templateSet>

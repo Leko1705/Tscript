@@ -1,0 +1,117 @@
+package com.tscript.intellij;
+
+import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.tscript.intellij.inspections.TscriptMissingModuleInspection;
+import com.tscript.intellij.inspections.TscriptUnresolvedReferenceInspection;
+import com.tscript.intellij.inspections.TscriptUnusedVariableInspection;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+public class TscriptHighlightingTest extends BasePlatformTestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        myFixture.enableInspections(new TscriptUnresolvedReferenceInspection(), new TscriptUnusedVariableInspection(),
+                new TscriptMissingModuleInspection());
+    }
+
+    private List<String> problems(String text, HighlightSeverity minimum) {
+        myFixture.configureByText("test.tscript", text);
+        return myFixture.doHighlighting().stream()
+                .filter(info -> info.getSeverity().compareTo(minimum) >= 0)
+                .map(HighlightInfo::getDescription)
+                .filter(d -> d != null)
+                .toList();
+    }
+
+    private void assertProblem(String text, String expected) {
+        List<String> problems = problems(text, HighlightSeverity.WEAK_WARNING);
+        assertTrue("expected '" + expected + "' in " + problems, problems.stream().anyMatch(p -> p.contains(expected)));
+    }
+
+    /** No false positives: the sources of the repository are valid Tscript. */
+    public void testRepositorySourcesHaveNoErrors() throws IOException {
+        for (Path source : TscriptTestUtil.repositorySources()) {
+            List<String> errors = problems(Files.readString(source, StandardCharsets.UTF_8), HighlightSeverity.ERROR);
+            assertEmpty(source.toString(), errors);
+        }
+    }
+
+    public void testValidCodeHasNoProblems() {
+        List<String> problems = problems("""
+                module demo;
+                class A {
+                public:
+                    var x;
+                    constructor(x) { this.x = x; }
+                    function get() { return x; }
+                }
+                class B : A {
+                public:
+                    constructor() : super(1) {}
+                    overridden function get() { return super.get() + 1; }
+                }
+                print(B().get());
+                """, HighlightSeverity.WEAK_WARNING);
+        assertEmpty(problems);
+    }
+
+    public void testUnresolvedReference() {
+        assertProblem("module m;\nprint(unknownName);", "Can not find symbol 'unknownName'");
+    }
+
+    public void testUnknownMemberIsAWarning() {
+        myFixture.configureByText("test.tscript", "module m;\nnamespace java { native function loadClass; }\njava.toJavaString(1);");
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        HighlightInfo info = infos.stream().filter(i -> "Can not find member 'toJavaString'".equals(i.getDescription())).findFirst().orElse(null);
+        assertNotNull(infos.toString(), info);
+        assertEquals(HighlightSeverity.WARNING, info.getSeverity());
+    }
+
+    public void testUnresolvedModule() {
+        assertProblem("module m;\nimport nowhere;", "Can not find module 'nowhere'");
+    }
+
+    public void testCompilerErrorsAreReported() {
+        // the real compiler rejects this (it knows that 'y' is not defined)
+        assertProblem("module m;\nfunction f() { return y; }", "Tscript compiler:");
+    }
+
+    public void testSyntaxErrors() {
+        assertProblem("module m;\nvar x = ;", "Expression expected");
+        assertProblem("module m;\nprint(1)", "';' expected");
+    }
+
+    public void testSemanticChecks() {
+        assertProblem("module m;\nbreak;", "'break' outside of a loop");
+        assertProblem("module m;\nreturn 1;", "'return' outside of a function");
+        assertProblem("module m;\nconst c = 1;\nc = 2;", "Can not assign a value to constant 'c'");
+        assertProblem("module m;\nvar a = 1;\nvar a = 2;", "'a' is already defined in this scope");
+        assertProblem("module m;\nclass A { public: abstract function f; }", "Abstract method in non-abstract class 'A'");
+        assertProblem("module m;\nabstract class A {}\nA();", "Abstract class 'A' can not be instantiated");
+        assertProblem("module m;\nfunction f(a, b) {}\nf(1, 2, 3);", "Too many arguments");
+        assertProblem("module m;\nfunction f(a, b) {}\nf(1);", "Missing argument for parameter 'b'");
+        assertProblem("module m;\nfunction f(a) {}\nf(c = 1);", "Unknown parameter 'c'");
+        assertProblem("module m;\nprint(\"a\\qb\");", "Invalid escape sequence");
+        assertProblem("module m;\nclass A { public: overridden function f() {} }", "has no super class");
+    }
+
+    public void testUnusedVariable() {
+        assertProblem("module m;\nfunction f() { var unused = 1; }", "Variable 'unused' is never used");
+    }
+
+    public void testMissingModuleAndQuickFix() {
+        myFixture.configureByText("my_script.tscript", "print(1);");
+        List<String> problems = myFixture.doHighlighting().stream().map(HighlightInfo::getDescription).filter(d -> d != null).toList();
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("Missing module declaration")));
+        myFixture.launchAction(myFixture.findSingleIntention("Add 'module my_script;'"));
+        assertTrue(myFixture.getEditor().getDocument().getText().startsWith("module my_script;"));
+    }
+}
