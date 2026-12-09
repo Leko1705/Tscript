@@ -38,7 +38,8 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
             new AttributesDescriptor("Identifiers//Function call", TscriptColors.FUNCTION_CALL),
             new AttributesDescriptor("Identifiers//Method declaration", TscriptColors.METHOD_DECLARATION),
             new AttributesDescriptor("Identifiers//Method call", TscriptColors.METHOD_CALL),
-            new AttributesDescriptor("Identifiers//Static method", TscriptColors.STATIC_METHOD),
+            new AttributesDescriptor("Identifiers//Static method declaration", TscriptColors.STATIC_METHOD_DECLARATION),
+            new AttributesDescriptor("Identifiers//Static method call", TscriptColors.STATIC_METHOD),
             new AttributesDescriptor("Identifiers//Builtin function", TscriptColors.BUILTIN_FUNCTION),
             new AttributesDescriptor("Identifiers//Class", TscriptColors.CLASS_NAME),
             new AttributesDescriptor("Identifiers//Builtin type", TscriptColors.BUILTIN_TYPE),
@@ -59,6 +60,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
             entry("fc", TscriptColors.FUNCTION_CALL),
             entry("md", TscriptColors.METHOD_DECLARATION),
             entry("mc", TscriptColors.METHOD_CALL),
+            entry("smd", TscriptColors.STATIC_METHOD_DECLARATION),
             entry("sm", TscriptColors.STATIC_METHOD),
             entry("bf", TscriptColors.BUILTIN_FUNCTION),
             entry("cn", TscriptColors.CLASS_NAME),
@@ -115,7 +117,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
 
                     abstract function <md>area</md>;
 
-                    static function <sm>describe</sm>(<p>shape</p>) {
+                    static function <smd>describe</smd>(<p>shape</p>) {
                         return "Shape " + <p>shape</p>.<f>name</f> + "<ve>\\n</ve>";
                     }
                 }
@@ -136,6 +138,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
                     for var <lv>s</lv> in <lv>shapes</lv> do {
                         if <lv>s</lv> typeof <cn>Circle</cn> and not (<lv>s</lv>.<mc>area</mc>() > <c>LIMIT</c>) then
                             <bf>print</bf>(<bt>String</bt>(<lv>s</lv>.<mc>area</mc>()));
+                        <bf>print</bf>(<cn>Shape</cn>.<sm>describe</sm>(<lv>s</lv>));
                     }
                     var <lv>f</lv> = function [<p>k</p> = 2](<p>x</p>) { return <p>x</p> * <p>k</p>; };
                     try <bf>print</bf>({1: true, null: "text"}[null]); catch var <lv>e</lv> do <bf>print</bf>(<lv>e</lv>);

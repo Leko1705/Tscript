@@ -51,7 +51,7 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
         if (element instanceof TscriptNamedElementImpl named) {
-            highlight(holder, named.getNameIdentifier(), colorOf(named, false));
+            highlight(holder, named.getNameIdentifier(), declarationColorOf(named));
             checkDuplicate(named, holder);
             if (element instanceof TscriptFunctionDeclaration function) checkFunction(function, holder);
             return;
@@ -100,6 +100,15 @@ public class TscriptAnnotator implements Annotator {
 
     private static void error(AnnotationHolder holder, PsiElement element, String message) {
         holder.newAnnotation(HighlightSeverity.ERROR, message).range(element).create();
+    }
+
+    /** The color of a declaration's own name: unlike usages, static method declarations are not italic. */
+    static @Nullable TextAttributesKey declarationColorOf(PsiElement declaration) {
+        if (declaration instanceof TscriptFunctionDeclaration function && function.isMethod() && function.isStatic()
+                && !TscriptBuiltins.isBuiltinsFile(function.getContainingFile())) {
+            return TscriptColors.STATIC_METHOD_DECLARATION;
+        }
+        return colorOf(declaration, false);
     }
 
     static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {

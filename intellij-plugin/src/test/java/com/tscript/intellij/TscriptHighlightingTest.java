@@ -114,4 +114,26 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         myFixture.launchAction(myFixture.findSingleIntention("Add 'module my_script;'"));
         assertTrue(myFixture.getEditor().getDocument().getText().startsWith("module my_script;"));
     }
+
+    public void testStaticMethodDeclarationIsNotStyledLikeItsUsages() {
+        myFixture.configureByText("statics.tscript", """
+                module statics;
+                class A {
+                public:
+                    static function make() { return 1; }
+                }
+                print(A.make());
+                """);
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        String text = myFixture.getEditor().getDocument().getText();
+        int declaration = text.indexOf("make");
+        int usage = text.lastIndexOf("make");
+        assertEquals(com.tscript.intellij.highlighting.TscriptColors.STATIC_METHOD_DECLARATION, keyAt(infos, declaration));
+        assertEquals(com.tscript.intellij.highlighting.TscriptColors.STATIC_METHOD, keyAt(infos, usage));
+    }
+
+    private static com.intellij.openapi.editor.colors.TextAttributesKey keyAt(List<HighlightInfo> infos, int offset) {
+        return infos.stream().filter(i -> i.startOffset == offset && i.forcedTextAttributesKey != null)
+                .map(i -> i.forcedTextAttributesKey).findFirst().orElse(null);
+    }
 }
