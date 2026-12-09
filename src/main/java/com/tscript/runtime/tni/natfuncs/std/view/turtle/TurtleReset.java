@@ -9,20 +9,10 @@ import java.util.List;
 
 public final class TurtleReset extends NativeFunction {
 
-    private static final TInteger ZERO = new TInteger(0);
 
     @Override
     public String getName() {
         return "reset";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance()
-                .add("x", ZERO)
-                .add("y", ZERO)
-                .add("degrees", ZERO)
-                .add("down", TBoolean.TRUE);
     }
 
     @Override

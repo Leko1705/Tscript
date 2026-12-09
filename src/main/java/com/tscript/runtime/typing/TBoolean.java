@@ -8,7 +8,6 @@ public class TBoolean extends PrimitiveObject<Boolean> {
 
     public static final Type TYPE =
             Type.newBuilder("Boolean")
-                    .setParameters(Parameters.newInstance().add("value", null))
                     .setConstructor((env, params) -> TBoolean.of(TNIUtils.isTrue(params.get(0))))
                     .build();
 

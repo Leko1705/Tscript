@@ -15,14 +15,6 @@ public final class TurtleColor extends NativeFunction {
     }
 
     @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance()
-                .add("red", null)
-                .add("green", null)
-                .add("blue", null);
-    }
-
-    @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
         Double r = extractValue(arguments.get(0), env);
         if (r == null) return null;

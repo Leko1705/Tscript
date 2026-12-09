@@ -2,6 +2,7 @@ package com.tscript.runtime.typing;
 
 import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.tni.Environment;
+import com.tscript.runtime.tni.Prelude;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,6 @@ public class TypeBuilder {
     private boolean isAbstract;
     private Type superType;
     private final List<Member> members;
-    private Parameters parameters;
     private Constructor constructorImpl;
 
 
@@ -28,7 +28,6 @@ public class TypeBuilder {
         this.name = Objects.requireNonNull(name);
         this.isAbstract = false;
         this.members = new ArrayList<>();
-        this.parameters = Parameters.EMPTY;
     }
 
     public TypeBuilder setAbstract(boolean isAbstract) {
@@ -47,24 +46,36 @@ public class TypeBuilder {
         return this;
     }
 
-    public TypeBuilder setParameters(Parameters parameters) {
-        this.parameters = Objects.requireNonNull(parameters);
-        return this;
-    }
-
     public TypeBuilder setConstructor(Constructor constructor) {
         this.constructorImpl = Objects.requireNonNull(constructor);
         return this;
     }
 
+    /**
+     * Builds the type. The parameters of the constructor of a non-abstract type are
+     * declared in the {@link Prelude} ({@code native constructor(...)} of the native
+     * class with the type's name).
+     */
     public Type build() {
-        return new NativeType();
+        return new NativeType(isAbstract ? null : Prelude.ref(name + Prelude.CONSTRUCTOR));
     }
 
 
     private class NativeType implements Type {
 
-        private final ConstructorImpl constructor = new ConstructorImpl();
+        private final ConstructorImpl constructor;
+        private final Prelude.Ref constructorDeclaration;
+        private final boolean isAbstract = TypeBuilder.this.isAbstract;
+
+        private NativeType(Prelude.Ref constructorDeclaration) {
+            this.constructorDeclaration = constructorDeclaration;
+            this.constructor = new ConstructorImpl(this);
+        }
+
+        private Parameters parameters() {
+            // abstract types can not be instantiated, so their constructor has no declaration
+            return constructorDeclaration == null ? Parameters.EMPTY : constructorDeclaration.parameters();
+        }
 
         @Override
         public String getName() {
@@ -88,7 +99,7 @@ public class TypeBuilder {
 
         @Override
         public Parameters getParameters(TThread thread) {
-            return parameters;
+            return parameters();
         }
 
         @Override
@@ -117,10 +128,15 @@ public class TypeBuilder {
     private class ConstructorImpl extends Function implements Callable.Metadata {
 
         private final String constructorName = name + "@constructor";
+        private final NativeType type;
+
+        private ConstructorImpl(NativeType type) {
+            this.type = type;
+        }
 
         @Override
         public Function dup() {
-            return new ConstructorImpl();
+            return new ConstructorImpl(type);
         }
 
         @Override
@@ -130,7 +146,7 @@ public class TypeBuilder {
 
         @Override
         public Parameters getParameters(TThread thread) {
-            return parameters;
+            return type.parameters();
         }
 
         @Override

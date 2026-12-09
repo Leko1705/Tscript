@@ -3,7 +3,6 @@ package com.tscript.runtime.tni.natfuncs.std;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.typing.Null;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TInteger;
 import com.tscript.runtime.typing.TObject;
 
@@ -11,16 +10,10 @@ import java.util.List;
 
 public final class NativeExit extends NativeFunction {
 
-    private static final TInteger DEFAULT_STATUS = new TInteger(0);
 
     @Override
     public String getName() {
         return "exit";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance().add("status", DEFAULT_STATUS);
     }
 
     @Override

@@ -100,7 +100,10 @@ public class TscriptParser implements Parser {
             return parseFunctionDef();
         }
         else if (token.hasTag(NATIVE)) {
-            return parseDeclaredFunction(Modifier.NATIVE);
+            Token<TscriptTokenType> nativeToken = lexer.consume();
+            if (lexer.peek().hasTag(CLASS))
+                return parseClass(Modifier.NATIVE);
+            return parseNativeFunction(nativeToken.getLocation(), Modifier.NATIVE);
         }
         else if (token.hasTag(CLASS)) {
             return parseClass();
@@ -254,9 +257,18 @@ public class TscriptParser implements Parser {
                     defTree = parseNamespace(visibility, Modifier.STATIC);
                 }
                 else if (token.hasTag(NATIVE)){
-                    if (isOverridden) defTree = parseDeclaredFunction(visibility, Modifier.NATIVE, Modifier.OVERRIDDEN);
-                    else if (isStatic) defTree = parseDeclaredFunction(visibility, Modifier.NATIVE, Modifier.STATIC);
-                    else defTree = parseDeclaredFunction(visibility, Modifier.NATIVE);
+                    Token<TscriptTokenType> nativeToken = lexer.consume();
+                    if (lexer.peek().hasTag(CONSTRUCTOR)) {
+                        if (constructor != null)
+                            error("can not have multiple constructors in class", lexer.peek());
+                        if (isStatic)
+                            error("constructor can not be static", lexer.peek());
+                        constructor = parseNativeConstructor(nativeToken.getLocation(), visibility);
+                        defTree = constructor;
+                    }
+                    else if (isOverridden) defTree = parseNativeFunction(nativeToken.getLocation(), visibility, Modifier.NATIVE, Modifier.OVERRIDDEN);
+                    else if (isStatic) defTree = parseNativeFunction(nativeToken.getLocation(), visibility, Modifier.NATIVE, Modifier.STATIC);
+                    else defTree = parseNativeFunction(nativeToken.getLocation(), visibility, Modifier.NATIVE);
                 }
                 else if (token.hasTag(ABSTRACT)){
                     if (isOverridden) defTree = parseDeclaredFunction(visibility, Modifier.ABSTRACT, Modifier.OVERRIDDEN);
@@ -564,6 +576,68 @@ public class TscriptParser implements Parser {
         parseEOS();
 
         return F.FunctionTree(location, F.ModifiersTree(location, Set.of(modifiers)), name, List.of(), null);
+    }
+
+    /**
+     * Parses {@code function name(parameters);} after the {@code native} keyword.
+     * Native functions are implemented by the runtime, but their parameters and
+     * default values are always declared in Tscript.
+     */
+    private TCFunctionTree parseNativeFunction(Location location, Modifier... modifiers){
+        Token<TscriptTokenType> token = lexer.consume();
+        if (!token.hasTag(FUNCTION))
+            error("keyword 'function' expected", token);
+
+        token = lexer.consume();
+        if (!token.hasTag(IDENTIFIER))
+            error("identifier expected", token);
+
+        String name = token.getLexeme();
+        List<TCParameterTree> parameters = parseParameterList();
+        parseEOS();
+
+        return F.FunctionTree(location, F.ModifiersTree(location, Set.of(modifiers)), name, parameters, null);
+    }
+
+    /**
+     * Parses {@code constructor(parameters);} after the {@code native} keyword
+     * (only allowed in native classes).
+     */
+    private TCConstructorTree parseNativeConstructor(Location location, Modifier visibility){
+        lexer.consume(); // constructor
+        List<TCParameterTree> parameters = parseParameterList();
+        parseEOS();
+        Set<Modifier> modifiers = visibility == null ? Set.of(Modifier.NATIVE) : Set.of(visibility, Modifier.NATIVE);
+        return F.ConstructorTree(location, F.ModifiersTree(location, modifiers), parameters, List.of(), null);
+    }
+
+    private List<TCParameterTree> parseParameterList(){
+        List<TCParameterTree> parameters = new ArrayList<>();
+
+        Token<TscriptTokenType> token = lexer.consume();
+        if (!token.hasTag(PARENTHESES_OPEN))
+            error("missing '('", token);
+
+        token = lexer.peek();
+        if (!token.hasTag(PARENTHESES_CLOSED, EOF)){
+            do {
+                parameters.add(parseParam());
+
+                token = lexer.peek();
+                if (token.hasTag(COMMA)){
+                    lexer.consume();
+                    continue;
+                }
+
+                break;
+            } while (true);
+        }
+
+        token = lexer.consume();
+        if (token.hasTag(EOF) || !token.hasTag(PARENTHESES_CLOSED))
+            error("missing ')'", token);
+
+        return parameters;
     }
 
     private TCParameterTree parseParam(){

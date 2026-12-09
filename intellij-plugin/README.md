@@ -70,7 +70,7 @@ Install the zip with *Settings | Plugins | ⚙ | Install Plugin from Disk...*.
 | `lexer`       | Token types and the hand written lexer (mirrors the compiler's scanner) |
 | `parser`      | Element types, the error tolerant `PsiBuilder` parser                   |
 | `psi`         | PSI elements                                                            |
-| `resolve`     | Scopes, references, imports, builtins (`resources/builtins`)           |
+| `resolve`     | Scopes, references, imports, builtins (the runtime's `tscript/prelude.tscript`) |
 | `index`       | Module name and symbol indexes, Go to Symbol/Class                      |
 | `highlighting`, `annotator`, `inspections` | Colors and error checking                  |
 | `completion`, `docs`, `editor`, `structure`, `formatter` | Editor features                |

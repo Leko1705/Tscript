@@ -3,7 +3,6 @@ package com.tscript.runtime.tni.natfuncs.std;
 import com.tscript.runtime.core.VirtualObject;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.*;
 
 import java.util.List;
@@ -14,11 +13,6 @@ public final class NativeDeepcopy extends NativeFunction {
     @Override
     public String getName() {
         return "deepcopy";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance().add("value", null);
     }
 
     @Override

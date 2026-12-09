@@ -49,7 +49,7 @@ public class TscriptParsingTest extends BasePlatformTestCase {
                     static const X = 1, Y;
                     constructor(x, const y = 2) : super(x, named = y) { this.x = x; }
                     abstract function f;
-                    native function g;
+                    native function g(a, b = 1);
                     overridden function h() { return super.h() + X; }
                 private:
                     var x;

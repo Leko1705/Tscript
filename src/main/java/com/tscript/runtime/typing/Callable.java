@@ -103,8 +103,13 @@ public interface Callable extends TObject {
             return null;
         }
 
-        TObject[] flatten = finals.values().toArray(new TObject[0]);
-        return eval(thread, Arrays.asList(flatten));
+        // pass the arguments in the declared order of the parameters,
+        // regardless of the order they were named in the call
+        List<String> parameterNames = parameters.getNames();
+        TObject[] ordered = new TObject[parameterNames.size()];
+        for (int i = 0; i < ordered.length; i++)
+            ordered[i] = finals.get(parameterNames.get(i));
+        return eval(thread, Arrays.asList(ordered));
     }
 
     

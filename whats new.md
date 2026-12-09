@@ -130,7 +130,7 @@ and executed by the underlying execution engine (here: Java). <p>
 
 example.tscript:
 ```javascript
-native function greet;
+native function greet(name = "world");
 
 greet("Tscript"); # prints: hello Tscript!
 ```
@@ -143,10 +143,6 @@ public class NativeGreet extends NativeFunction {
         return "greet";
     }
 
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance().add("name", new TString("world"));
-    }
-
     public TObject evaluate(Environment env, List<TObject> arguments) {
         String name = TNIUtils.toString(env, arguments.get(0));
         if (name == null) return null; // error occurred
@@ -156,14 +152,17 @@ public class NativeGreet extends NativeFunction {
 }
 ```
 
-The parameters are defined on the native side, so they are not declared in Tscript.
+The parameters are declared in Tscript, like for every other function; the Java
+implementation receives the arguments in the declared order. The same holds for the
+builtins (`print`, `String.find`, ...), which are declared in the
+[prelude](src/main/resources/tscript/prelude.tscript).
 The implementation is registered in the project file with `native com.example.NativeGreet`.
 See [How to write Native Functions](hotwo/writing_native_functions.md) for the details.
 
 Native Functions can also be defined in classes.
 ```javascript
 class A {
-    public: native function greet;
+    public: native function greet(name = "world");
 }
 ```
 

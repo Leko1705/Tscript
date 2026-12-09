@@ -2,7 +2,6 @@ package com.tscript.runtime.tni.natfuncs.std;
 
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.*;
 
 import java.util.LinkedHashMap;
@@ -13,11 +12,6 @@ public final class NativeVersion extends NativeFunction {
     @Override
     public String getName() {
         return "version";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance();
     }
 
     @Override

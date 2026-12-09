@@ -6,16 +6,21 @@ import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 
 import java.util.*;
 
 public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
         implements ContainerAccessibleObject, ContainerWriteableObject, IterableObject{
 
+    private static final Prelude.Ref SIZE_DECL = Prelude.ref("Dictionary.size");
+    private static final Prelude.Ref REMOVE_DECL = Prelude.ref("Dictionary.remove");
+    private static final Prelude.Ref HAS_DECL = Prelude.ref("Dictionary.has");
+    private static final Prelude.Ref KEYS_DECL = Prelude.ref("Dictionary.keys");
+    private static final Prelude.Ref VALUES_DECL = Prelude.ref("Dictionary.values");
+
     public static final Type TYPE =
             Type.newBuilder("Dictionary")
-                    .setParameters(Parameters.newInstance()
-                            .add("other", Null.INSTANCE))
                     .setConstructor((env, params) -> {
                         TObject value = params.get(0);
 
@@ -111,11 +116,13 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
     }
 
     private class SizeMethod extends NativeFunction {
+
+        SizeMethod() {
+            super(SIZE_DECL);
+        }
+
         public String getName() {
             return "size";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             Map<TObject, TObject> content = TDictionary.this.getValue();
@@ -124,11 +131,13 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
     }
 
     private class RemoveMethod extends NativeFunction {
+
+        RemoveMethod() {
+            super(REMOVE_DECL);
+        }
+
         public String getName() {
             return "remove";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance().add("key", null);
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             Map<TObject, TObject> content = TDictionary.this.getValue();
@@ -138,11 +147,13 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
     }
 
     private class HasMethod extends NativeFunction {
+
+        HasMethod() {
+            super(HAS_DECL);
+        }
+
         public String getName() {
             return "has";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance().add("key", null);
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             Map<TObject, TObject> content = TDictionary.this.getValue();
@@ -151,11 +162,13 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
     }
 
     private class KeysMethod extends NativeFunction {
+
+        KeysMethod() {
+            super(KEYS_DECL);
+        }
+
         public String getName() {
             return "keys";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             Map<TObject, TObject> content = TDictionary.this.getValue();
@@ -164,11 +177,13 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
     }
 
     private class ValuesMethod extends NativeFunction {
+
+        ValuesMethod() {
+            super(VALUES_DECL);
+        }
+
         public String getName() {
             return "values";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             Map<TObject, TObject> content = TDictionary.this.getValue();

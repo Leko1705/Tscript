@@ -14,11 +14,6 @@ public final class LoadJavaClass extends NativeFunction {
     }
 
     @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance().add("name", null);
-    }
-
-    @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
         TObject arg = arguments.get(0);
 

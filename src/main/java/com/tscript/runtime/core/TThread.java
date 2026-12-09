@@ -2,6 +2,7 @@ package com.tscript.runtime.core;
 
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
@@ -14,6 +15,11 @@ import java.util.Map;
 import java.util.function.Function;
 
 public class TThread extends Thread implements Environment, TObject {
+
+    private static final Prelude.Ref NAME_DECL = Prelude.ref("internal.Thread.name");
+    private static final Prelude.Ref ID_DECL = Prelude.ref("internal.Thread.id");
+    private static final Prelude.Ref START_DECL = Prelude.ref("internal.Thread.start");
+    private static final Prelude.Ref STOP_DECL = Prelude.ref("internal.Thread.stop");
 
     public static final Type TYPE = Type.newBuilder("Thread")
             .setAbstract(true)
@@ -410,14 +416,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class NameMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "name";
+        NameMethod() {
+            super(NAME_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "name";
         }
 
         @Override
@@ -428,14 +433,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class IdMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "id";
+        IdMethod() {
+            super(ID_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "id";
         }
 
         @Override
@@ -446,14 +450,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class StartMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "start";
+        StartMethod() {
+            super(START_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "start";
         }
 
         @Override
@@ -466,14 +469,13 @@ public class TThread extends Thread implements Environment, TObject {
 
     private class StopMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "stop";
+        StopMethod() {
+            super(STOP_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
+        public String getName() {
+            return "stop";
         }
 
         @Override

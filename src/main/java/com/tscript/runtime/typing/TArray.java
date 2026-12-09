@@ -1,10 +1,10 @@
 package com.tscript.runtime.typing;
 
-
 import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.Prelude;
 import com.tscript.runtime.utils.Tuple;
 
 import java.util.*;
@@ -12,11 +12,19 @@ import java.util.*;
 public class TArray extends PrimitiveObject<List<TObject>>
         implements ContainerWriteableObject, ContainerAccessibleObject, IterableObject {
 
+    private static final Prelude.Ref PUSH_DECL = Prelude.ref("Array.push");
+    private static final Prelude.Ref POP_DECL = Prelude.ref("Array.pop");
+    private static final Prelude.Ref SIZE_DECL = Prelude.ref("Array.size");
+    private static final Prelude.Ref INSERT_DECL = Prelude.ref("Array.insert");
+    private static final Prelude.Ref REMOVE_DECL = Prelude.ref("Array.remove");
+    private static final Prelude.Ref KEYS_DECL = Prelude.ref("Array.keys");
+    private static final Prelude.Ref VALUES_DECL = Prelude.ref("Array.values");
+    private static final Prelude.Ref SORT_DECL = Prelude.ref("Array.sort");
+    private static final Prelude.Ref CONCAT_DECL = Prelude.ref("Array.concat");
+
     public static final Type TYPE =
             Type.newBuilder("Array")
-                    .setParameters(Parameters.newInstance()
-                            .add("size_or_other", new TInteger(0))
-                            .add("value", Null.INSTANCE))
+                    .addMember(Member.of(Visibility.PUBLIC, false, "concat", new ConcatStaticMethod()))
                     .setConstructor((env, params) -> {
                         TObject size_or_other = params.get(0);
 
@@ -40,7 +48,6 @@ public class TArray extends PrimitiveObject<List<TObject>>
     public static final Type ITR_TYPE =
             Type.newBuilder("ArrayIterator")
                     .setAbstract(true)
-                    .addMember(Member.of(Visibility.PUBLIC, false, "concat", new ConcatStaticMethod()))
                     .setConstructor((env, params) -> { throw new AssertionError(); })
                     .build();
 
@@ -135,11 +142,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class PushMethod extends NativeFunction {
+
+        PushMethod() {
+            super(PUSH_DECL);
+        }
+
         public String getName() {
             return "push";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance().add("item", null);
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             List<TObject> content = TArray.this.getValue();
@@ -149,11 +158,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class PopMethod extends NativeFunction {
+
+        PopMethod() {
+            super(POP_DECL);
+        }
+
         public String getName() {
             return "pop";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> params) {
             List<TObject> content = TArray.this.getValue();
@@ -162,11 +173,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class SizeMethod extends NativeFunction {
+
+        SizeMethod() {
+            super(SIZE_DECL);
+        }
+
         public String getName() {
             return "size";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             List<TObject> content = TArray.this.getValue();
@@ -175,11 +188,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class InsertMethod extends NativeFunction {
+
+        InsertMethod() {
+            super(INSERT_DECL);
+        }
+
         public String getName() {
             return "insert";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance().add("position", null).add("item", null);
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             TObject data = args.get(0);
@@ -199,11 +214,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class RemoveMethod extends NativeFunction {
+
+        RemoveMethod() {
+            super(REMOVE_DECL);
+        }
+
         public String getName() {
             return "remove";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance().add("range", null);
         }
         public TObject evaluate(Environment env, List<TObject> args) {
 
@@ -231,11 +248,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class KeysMethod extends NativeFunction {
+
+        KeysMethod() {
+            super(KEYS_DECL);
+        }
+
         public String getName() {
             return "keys";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             List<TObject> content = TArray.this.getValue();
@@ -244,11 +263,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
     private class ValuesMethod extends NativeFunction {
+
+        ValuesMethod() {
+            super(VALUES_DECL);
+        }
+
         public String getName() {
             return "values";
-        }
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance();
         }
         public TObject evaluate(Environment env, List<TObject> args) {
             return TArray.this;
@@ -257,15 +278,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
 
     private class SortMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "sort";
+        SortMethod() {
+            super(SORT_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("comparator", Null.INSTANCE);
+        public String getName() {
+            return "sort";
         }
 
         private static class Stop extends RuntimeException {}
@@ -334,16 +353,13 @@ public class TArray extends PrimitiveObject<List<TObject>>
 
     public static class ConcatStaticMethod extends NativeFunction {
 
-        @Override
-        public String getName() {
-            return "concat";
+        ConcatStaticMethod() {
+            super(CONCAT_DECL);
         }
 
         @Override
-        public Parameters doGetParameters(Environment env) {
-            return Parameters.newInstance()
-                    .add("first", null)
-                    .add("second", null);
+        public String getName() {
+            return "concat";
         }
 
         @Override

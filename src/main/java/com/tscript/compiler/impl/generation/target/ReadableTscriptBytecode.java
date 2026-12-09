@@ -3,6 +3,7 @@ package com.tscript.compiler.impl.generation.target;
 import com.tscript.compiler.impl.generation.compiled.CompiledClass;
 import com.tscript.compiler.impl.generation.compiled.CompiledFile;
 import com.tscript.compiler.impl.generation.compiled.CompiledFunction;
+import com.tscript.compiler.impl.generation.compiled.CompiledNative;
 import com.tscript.compiler.impl.generation.compiled.GlobalVariable;
 import com.tscript.compiler.impl.generation.compiled.instruction.*;
 import com.tscript.compiler.impl.generation.compiled.pool.*;
@@ -59,6 +60,25 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
         for (CompiledClass clazz : file.getClasses()) {
             writeClass(clazz);
         }
+        if (!file.getNatives().isEmpty()) {
+            write("\nnatives:");
+            List<CompiledNative> natives = file.getNatives();
+            for (int i = 0; i < natives.size(); i++) {
+                write("\t" + i + " " + natives.get(i).name() + " params=" + parametersToString(natives.get(i).parameters()));
+            }
+        }
+    }
+
+    private static String parametersToString(List<CompiledFunction.Parameter> parameters) {
+        StringJoiner joiner = new StringJoiner(", ", "[", "]");
+        for (CompiledFunction.Parameter parameter : parameters) {
+            String s = parameter.name;
+            if (parameter.defaultValueRef != -1){
+                s += ": ref=" + parameter.defaultValueRef;
+            }
+            joiner.add(s);
+        }
+        return joiner.toString();
     }
 
     @Override
@@ -113,20 +133,7 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
                 .append(", params=");
 
 
-        if (function.getParameters().isEmpty()){
-            sb.append("[]");
-        }
-        else {
-            StringJoiner joiner = new StringJoiner(", ", "[", "]");
-            for (CompiledFunction.Parameter parameter : function.getParameters()) {
-                String s = parameter.name;
-                if (parameter.defaultValueRef != -1){
-                    s += ": ref=" + parameter.defaultValueRef;
-                }
-                joiner.add(s);
-            }
-            sb.append(joiner);
-        }
+        sb.append(parametersToString(function.getParameters()));
 
         write(sb.toString());
 

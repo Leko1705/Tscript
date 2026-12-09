@@ -45,4 +45,7 @@ public interface Module extends TObject {
 
     TypeArea getTypeArea();
 
+    /** The native function declaration with the given index (the operand of {@code LOAD_NATIVE}). */
+    NativeDeclaration getNativeDeclaration(int index);
+
 }

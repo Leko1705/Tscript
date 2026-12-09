@@ -21,6 +21,9 @@ public interface CompiledFile extends CompiledUnit {
 
     List<CompiledClass> getClasses();
 
+    /** The native function declarations, indexed by the operand of {@code LOAD_NATIVE}. */
+    List<CompiledNative> getNatives();
+
 
 
 }

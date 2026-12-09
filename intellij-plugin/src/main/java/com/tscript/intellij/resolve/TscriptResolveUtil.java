@@ -120,7 +120,12 @@ public final class TscriptResolveUtil {
     private static boolean processBuiltins(PsiElement place, TscriptScopeProcessor processor) {
         TscriptFile builtins = TscriptBuiltins.getFile(place.getProject());
         if (builtins == null || builtins == place.getContainingFile()) return true;
-        return processFile(builtins, processor, false);
+        for (TscriptNamedElement declaration : builtins.getDeclarations()) {
+            // top level namespaces of the prelude hold internal types, they are no builtins
+            if (declaration instanceof TscriptNamespaceDeclaration) continue;
+            if (!processDeclaration(declaration, processor)) return false;
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------------------------- members

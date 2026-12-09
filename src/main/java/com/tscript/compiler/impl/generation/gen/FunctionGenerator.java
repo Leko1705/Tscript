@@ -109,7 +109,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitFunction(TCFunctionTree node, Void unused) {
         if (node.getModifiers().getFlags().contains(Modifier.NATIVE)){
-            func.getInstructions().add(new LoadNative(PoolPutter.putUtf8(context, node.getName())));
+            func.getInstructions().add(new LoadNative(GenUtils.registerNative(context, node)));
         }
         else {
             newLine(node);

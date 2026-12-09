@@ -2,6 +2,7 @@ package com.tscript.runtime.stroage.loading;
 
 import com.tscript.runtime.stroage.FunctionArea;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.typing.Function;
@@ -17,6 +18,11 @@ public class ModuleProxy implements Module {
 
     public ModuleProxy(Pool pool) {
         this.pool = pool;
+    }
+
+    @Override
+    public NativeDeclaration getNativeDeclaration(int index) {
+        return module.getNativeDeclaration(index);
     }
 
     @Override

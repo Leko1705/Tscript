@@ -172,8 +172,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
         instructionAdder.accept(new PushThis(), 1);
 
         if (node.sym.isNative()) {
-            int poolAddr = PoolPutter.putUtf8(context, node.name);
-            Instruction loadInstr = new LoadNative(poolAddr);
+            Instruction loadInstr = new LoadNative(GenUtils.registerNative(context, node));
             instructionAdder.accept(loadInstr, 1);
         }
         else {

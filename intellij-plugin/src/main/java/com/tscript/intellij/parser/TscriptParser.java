@@ -220,12 +220,13 @@ public class TscriptParser implements PsiParser {
 
             IElementType t = at();
             if (t == FUNCTION) {
-                parseFunctionRest(m);
+                parseFunctionRest(m, false);
             }
             else if (t == NATIVE || t == ABSTRACT) {
                 b.advanceLexer();
                 if (at(CLASS)) parseClassRest(m);
-                else if (at(FUNCTION)) parseFunctionRest(m);
+                else if (at(FUNCTION)) parseFunctionRest(m, t == NATIVE);
+                else if (member && t == NATIVE && at(CONSTRUCTOR)) parseConstructorRest(m, true);
                 else {
                     b.error("'function' expected");
                     m.done(FUNCTION_DECL);
@@ -244,7 +245,7 @@ public class TscriptParser implements PsiParser {
                 parseVarDeclRest(m);
             }
             else if (member && t == CONSTRUCTOR) {
-                parseConstructorRest(m);
+                parseConstructorRest(m, false);
             }
             else if (modifiers) {
                 m.error("Member declaration expected");
@@ -256,8 +257,8 @@ public class TscriptParser implements PsiParser {
             return true;
         }
 
-        /** At 'function'. */
-        private void parseFunctionRest(PsiBuilder.Marker m) {
+        /** At 'function'. Native functions always declare their parameters: 'native function f(x, y = 1);' */
+        private void parseFunctionRest(PsiBuilder.Marker m, boolean isNative) {
             b.advanceLexer();
             expect(IDENTIFIER, "Function name");
             if (at(LPAREN)) {
@@ -270,7 +271,8 @@ public class TscriptParser implements PsiParser {
                 parseBlock();
             }
             else {
-                // declared functions: 'native function name;' and 'abstract function name;'
+                // 'abstract function name;' (natives must declare their parameters)
+                if (isNative) b.error("'(' expected");
                 expectSemi();
             }
             m.done(FUNCTION_DECL);
@@ -348,7 +350,8 @@ public class TscriptParser implements PsiParser {
         }
 
         /** At 'constructor'. */
-        private void parseConstructorRest(PsiBuilder.Marker m) {
+        /** At 'constructor'. A native constructor (only in the prelude) has no body: 'native constructor(x);' */
+        private void parseConstructorRest(PsiBuilder.Marker m, boolean isNative) {
             b.advanceLexer();
             if (at(LPAREN)) parseParameterList(LPAREN, RPAREN, PARAMETER, PARAMETER_LIST);
             else b.error("'(' expected");
@@ -360,7 +363,8 @@ public class TscriptParser implements PsiParser {
                 else b.error("'(' expected");
                 superCall.done(SUPER_CONSTRUCTOR_CALL);
             }
-            if (at(LBRACE)) parseBlock();
+            if (isNative) expectSemi();
+            else if (at(LBRACE)) parseBlock();
             else b.error("'{' expected");
             m.done(CONSTRUCTOR_DECL);
         }

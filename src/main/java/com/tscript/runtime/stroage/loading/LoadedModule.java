@@ -2,6 +2,7 @@ package com.tscript.runtime.stroage.loading;
 
 import com.tscript.runtime.stroage.FunctionArea;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.typing.*;
@@ -32,6 +33,7 @@ public class LoadedModule implements Module {
 
     private final FunctionArea functionArea;
     private final TypeArea typeArea;
+    private final NativeDeclaration[] natives;
 
 
     public LoadedModule(String path,
@@ -42,7 +44,8 @@ public class LoadedModule implements Module {
                         Member[] members,
                         int entryPoint,
                         FunctionArea functionArea,
-                        TypeArea typeArea) {
+                        TypeArea typeArea,
+                        NativeDeclaration[] natives) {
         this.path = path;
         this.canonicalPath = canonicalPath;
         this.major = major;
@@ -55,6 +58,7 @@ public class LoadedModule implements Module {
         this.entryPoint = entryPoint;
         this.functionArea = functionArea;
         this.typeArea = typeArea;
+        this.natives = natives;
     }
 
     @Override
@@ -123,6 +127,11 @@ public class LoadedModule implements Module {
     @Override
     public TypeArea getTypeArea() {
         return typeArea;
+    }
+
+    @Override
+    public NativeDeclaration getNativeDeclaration(int index) {
+        return natives[index];
     }
 
 

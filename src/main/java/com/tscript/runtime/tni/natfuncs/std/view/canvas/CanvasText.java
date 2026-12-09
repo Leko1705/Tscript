@@ -5,7 +5,6 @@ import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.tni.natfuncs.std.view.ViewManager;
 import com.tscript.runtime.typing.Null;
-import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TInteger;
 import com.tscript.runtime.typing.TObject;
 
@@ -16,14 +15,6 @@ public final class CanvasText extends NativeFunction {
     @Override
     public String getName() {
         return "text";
-    }
-
-    @Override
-    public Parameters doGetParameters(Environment env) {
-        return Parameters.newInstance()
-                .add("x", null)
-                .add("y", null)
-                .add("str", null);
     }
 
     @Override

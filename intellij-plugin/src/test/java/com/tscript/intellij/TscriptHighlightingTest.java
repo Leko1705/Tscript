@@ -1,5 +1,9 @@
 package com.tscript.intellij;
 
+import com.intellij.psi.util.PsiTreeUtil;
+import com.tscript.intellij.psi.TscriptFile;
+import com.tscript.intellij.resolve.TscriptBuiltins;
+import com.tscript.runtime.tni.Prelude;
 import com.intellij.codeInsight.daemon.impl.HighlightInfo;
 import com.intellij.lang.annotation.HighlightSeverity;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
@@ -23,7 +27,12 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     }
 
     private List<String> problems(String text, HighlightSeverity minimum) {
-        myFixture.configureByText("test.tscript", text);
+        return problems("test.tscript", text, minimum);
+    }
+
+    private List<String> problems(String path, String text, HighlightSeverity minimum) {
+        if (path.contains("/")) myFixture.configureFromExistingVirtualFile(myFixture.addFileToProject(path, text).getVirtualFile());
+        else myFixture.configureByText(path, text);
         return myFixture.doHighlighting().stream()
                 .filter(info -> info.getSeverity().compareTo(minimum) >= 0)
                 .map(HighlightInfo::getDescription)
@@ -39,9 +48,36 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     /** No false positives: the sources of the repository are valid Tscript. */
     public void testRepositorySourcesHaveNoErrors() throws IOException {
         for (Path source : TscriptTestUtil.repositorySources()) {
-            List<String> errors = problems(Files.readString(source, StandardCharsets.UTF_8), HighlightSeverity.ERROR);
+            // the prelude keeps its path: native classes are only allowed there
+            String path = source.endsWith(Prelude.RESOURCE) ? Prelude.RESOURCE : "test.tscript";
+            List<String> errors = problems(path, Files.readString(source, StandardCharsets.UTF_8), HighlightSeverity.ERROR);
             assertEmpty(source.toString(), errors);
         }
+    }
+
+    /** The builtins are the runtime's prelude, which must parse without errors. */
+    public void testPreludeIsTheBuiltinsFile() {
+        TscriptFile prelude = TscriptBuiltins.getFile(getProject());
+        assertNotNull(prelude);
+        assertFalse(PsiTreeUtil.hasErrorElements(prelude));
+        assertTrue(prelude.getDeclarations().stream().anyMatch(d -> "print".equals(d.getName())));
+        assertTrue(prelude.getDeclarations().stream().anyMatch(d -> "String".equals(d.getName())));
+    }
+
+    public void testNativeFunctionsDeclareTheirParameters() {
+        assertProblem("module m; native function f(a, b = 1); f(1, 2, 3);", "Too many arguments");
+        assertProblem("module m; native function f(a, b = 1); f();", "Missing argument for parameter 'a'");
+        assertProblem("module m; native function f;", "'(' expected");
+        assertEmpty(problems("module m; native function f(a, b = 1); f(1); f(b = 2, a = 1);", HighlightSeverity.WEAK_WARNING));
+    }
+
+    public void testBuiltinsAreCheckedLikeOtherFunctions() {
+        assertProblem("module m; print(1, 2);", "Too many arguments");
+        assertProblem("module m; \"abc\".find();", "Missing argument for parameter 'searchterm'");
+    }
+
+    public void testInternalTypesOfThePreludeAreNoBuiltins() {
+        assertProblem("module m; print(internal);", "internal");
     }
 
     public void testValidCodeHasNoProblems() {

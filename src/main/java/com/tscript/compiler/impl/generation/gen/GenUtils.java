@@ -1,5 +1,7 @@
 package com.tscript.compiler.impl.generation.gen;
 
+import com.tscript.compiler.impl.generation.compiled.CompiledFunction;
+import com.tscript.compiler.impl.generation.compiled.CompiledNative;
 import com.tscript.compiler.impl.generation.compiled.instruction.*;
 import com.tscript.compiler.impl.utils.Symbol;
 import com.tscript.compiler.impl.utils.TCTree;
@@ -10,6 +12,24 @@ import java.util.Iterator;
 import java.util.List;
 
 public class GenUtils {
+
+    /**
+     * Adds the declaration of a native function (name and parameters with their
+     * default values) to the native table of the file.
+     * @return the index of the declaration, the operand of {@code LOAD_NATIVE}
+     */
+    public static int registerNative(Context context, TCTree.TCFunctionTree node) {
+        List<CompiledFunction.Parameter> parameters = new ArrayList<>();
+        for (TCTree.TCParameterTree parameter : node.parameters) {
+            int defaultAddr = -1;
+            if (parameter.defaultValue != null)
+                defaultAddr = PoolPutter.put(context, parameter.defaultValue);
+            parameters.add(CompiledFunction.Parameter.of(parameter.name, defaultAddr));
+        }
+        List<CompiledNative> natives = context.getFile().natives;
+        natives.add(new CompiledNative(node.name, parameters));
+        return natives.size() - 1;
+    }
 
     public static void genCall(Context context,
                                List<? extends TCTree.TCArgumentTree> args,
