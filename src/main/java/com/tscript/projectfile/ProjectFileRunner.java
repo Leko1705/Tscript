@@ -46,7 +46,7 @@ public class ProjectFileRunner {
                         outFile.getParentFile().mkdirs();
                         outFile.createNewFile();
                         OutputStream out = new FileOutputStream(outFile);
-                        compiler.run(in, out, null);
+                        compiler.run(in, out, new String[]{"--source", file.getAbsolutePath()});
 
                         if (projectFile.getInspectionPath() != null) {
                             outFile = new File(projectFile.getInspectionPath() + File.separator + file.getName() + "i");
@@ -54,7 +54,7 @@ public class ProjectFileRunner {
                             outFile.createNewFile();
                             in = new FileInputStream(file);
                             out = new FileOutputStream(outFile);
-                            inspector.run(in, out, null);
+                            inspector.run(in, out, new String[]{"--source", file.getAbsolutePath()});
                         }
                     } catch (Exception e) {
                         throw new RuntimeException(e);

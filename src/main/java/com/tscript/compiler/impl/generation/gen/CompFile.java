@@ -22,6 +22,7 @@ public class CompFile implements CompiledFile {
     public final Set<CompFunc> functions = new HashSet<>();
     public final Set<CompClass> classes = new HashSet<>();
     public final List<CompiledNative> natives = new ArrayList<>();
+    private String sourceFile = "";
 
     @Override
     public String getModuleName() {
@@ -31,7 +32,18 @@ public class CompFile implements CompiledFile {
     @Override
     public Version getVersion() {
         // major version 3: modules contain a native table, LOAD_NATIVE indexes into it
-        return new Version(0, 3);
+        // major version 4: debug info (local variable tables, source file)
+        return new Version(0, 4);
+    }
+
+    @Override
+    public String getSourceFile() {
+        return sourceFile;
+    }
+
+    @Override
+    public void setSourceFile(String path) {
+        this.sourceFile = java.util.Objects.requireNonNull(path);
     }
 
     @Override

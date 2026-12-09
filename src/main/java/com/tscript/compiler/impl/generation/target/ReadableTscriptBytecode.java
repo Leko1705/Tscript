@@ -43,6 +43,7 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     public void write(CompiledFile file) {
         write("magic: 0xDEAD");
         write("module-name: " + file.getModuleName());
+        if (!file.getSourceFile().isEmpty()) write("source: " + file.getSourceFile());
         write("minor: " + file.getVersion().getMinor());
         write("major: " + file.getVersion().getMajor());
         write("entrypoint: " + file.getEntryPoint());
@@ -142,6 +143,12 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
             instruction.write(this);
         }
 
+        if (!function.getLocalVariables().isEmpty()) {
+            write("\tlocals:");
+            for (CompiledFunction.LocalVariable local : function.getLocalVariables()) {
+                write("\t\t" + local.slot() + " " + local.name() + " [" + local.start() + ", " + local.end() + ")");
+            }
+        }
     }
 
     private void writeInst(String s){

@@ -24,6 +24,11 @@ public interface CompiledFile extends CompiledUnit {
     /** The native function declarations, indexed by the operand of {@code LOAD_NATIVE}. */
     List<CompiledNative> getNatives();
 
+    /** Debug info: the path of the source file, or an empty string if it is unknown. */
+    String getSourceFile();
+
+    void setSourceFile(String path);
+
 
 
 }

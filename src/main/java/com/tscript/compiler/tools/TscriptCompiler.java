@@ -26,6 +26,8 @@ public class TscriptCompiler implements Compiler {
             check(tree);
 
             CompiledFile lower = Generator.generate(tree);
+            String source = sourceFile(args);
+            if (source != null) lower.setSourceFile(source);
             Target target = new TscriptBytecode(out);
             target.write(lower);
         }
@@ -38,6 +40,18 @@ public class TscriptCompiler implements Compiler {
             throw new InternalToolException(e);
         }
 
+    }
+
+    /**
+     * The source file named by {@code --source <path>}: it is stored in the module as
+     * debug info, so that debuggers can find the source of running code.
+     */
+    static String sourceFile(String[] args) {
+        if (args == null) return null;
+        for (int i = 0; i + 1 < args.length; i++) {
+            if (args[i].equals("--source")) return args[i + 1];
+        }
+        return null;
     }
 
     private static void check(TCTree tree){

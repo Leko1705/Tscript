@@ -101,6 +101,9 @@ public class TscriptBytecode
             write(nativeDecl.name());
             writeParameters(nativeDecl.parameters());
         }
+
+        // debug info
+        write(file.getSourceFile());
     }
 
     private void writeParameters(List<CompiledFunction.Parameter> parameters) {
@@ -215,6 +218,16 @@ public class TscriptBytecode
         write(Conversion.getBytes(instructions.size()));
         for (Instruction instruction : instructions) {
             instruction.write(this);
+        }
+
+        // debug info: local variable table
+        List<CompiledFunction.LocalVariable> locals = function.getLocalVariables();
+        write(Conversion.to2Bytes(locals.size()));
+        for (CompiledFunction.LocalVariable local : locals) {
+            write(local.name());
+            write(Conversion.to2Bytes(local.slot()));
+            write(Conversion.getBytes(local.start()));
+            write(Conversion.getBytes(local.end()));
         }
     }
 

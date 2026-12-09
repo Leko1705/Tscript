@@ -18,6 +18,11 @@ public interface Module extends TObject {
 
     String getCanonicalPath();
 
+    /** Debug info: the path of the source file this module was compiled from, or {@code null}. */
+    default String getSourceFile() {
+        return null;
+    }
+
     @Override
     default String getDisplayName() {
         return "Module<" + getCanonicalPath() + ">";

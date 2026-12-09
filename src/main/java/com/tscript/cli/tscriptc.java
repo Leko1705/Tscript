@@ -112,7 +112,12 @@ public class tscriptc implements Callable<Integer> {
     private int compileFile(File file, File out, ToolRunner tool, String[] args) {
         try {
             String outPath = out.getAbsolutePath() + File.separator + file.getName() + tool.getOutputExtension();
-            tool.run(new FileInputStream(file), new FileOutputStream(outPath), args);
+            // the source file is stored in the module as debug info
+            String[] toolArgs = args == null ? new String[0] : args;
+            toolArgs = java.util.Arrays.copyOf(toolArgs, toolArgs.length + 2);
+            toolArgs[toolArgs.length - 2] = "--source";
+            toolArgs[toolArgs.length - 1] = file.getAbsolutePath();
+            tool.run(new FileInputStream(file), new FileOutputStream(outPath), toolArgs);
             return 0;
         } catch (FileNotFoundException e) {
             System.err.println(e.getMessage());

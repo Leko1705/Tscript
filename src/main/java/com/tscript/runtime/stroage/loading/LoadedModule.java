@@ -34,6 +34,7 @@ public class LoadedModule implements Module {
     private final FunctionArea functionArea;
     private final TypeArea typeArea;
     private final NativeDeclaration[] natives;
+    private final String sourceFile;
 
 
     public LoadedModule(String path,
@@ -45,7 +46,8 @@ public class LoadedModule implements Module {
                         int entryPoint,
                         FunctionArea functionArea,
                         TypeArea typeArea,
-                        NativeDeclaration[] natives) {
+                        NativeDeclaration[] natives,
+                        String sourceFile) {
         this.path = path;
         this.canonicalPath = canonicalPath;
         this.major = major;
@@ -59,6 +61,7 @@ public class LoadedModule implements Module {
         this.functionArea = functionArea;
         this.typeArea = typeArea;
         this.natives = natives;
+        this.sourceFile = sourceFile;
     }
 
     @Override
@@ -94,6 +97,11 @@ public class LoadedModule implements Module {
 
     public String getCanonicalPath() {
         return canonicalPath;
+    }
+
+    @Override
+    public String getSourceFile() {
+        return sourceFile;
     }
 
     @Override

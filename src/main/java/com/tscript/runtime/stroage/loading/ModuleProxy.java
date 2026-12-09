@@ -41,6 +41,11 @@ public class ModuleProxy implements Module {
     }
 
     @Override
+    public String getSourceFile() {
+        return module.getSourceFile();
+    }
+
+    @Override
     public int getMinorVersion() {
         return module.getMinorVersion();
     }

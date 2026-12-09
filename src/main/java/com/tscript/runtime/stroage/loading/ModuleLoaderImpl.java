@@ -2,6 +2,7 @@ package com.tscript.runtime.stroage.loading;
 
 import com.tscript.runtime.core.*;
 import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.LocalVariable;
 import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.typing.*;
@@ -101,6 +102,7 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
 
         LoadedTypeArea typeArea = loadTypes(reader, functionArea, canonicalPath);
         NativeDeclaration[] natives = loadNatives(reader);
+        String sourceFile = reader.readString();
 
         moduleProxy.module = new LoadedModule(
                 file.getPath(),
@@ -112,7 +114,8 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
                 entryPoint,
                 functionArea,
                 typeArea,
-                natives);
+                natives,
+                sourceFile.isEmpty() ? null : sourceFile);
 
         return moduleProxy;
     }
@@ -180,10 +183,24 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
             int stackSize = Conversion.from2Bytes(reader.read(), reader.read());
             int locals = Conversion.from2Bytes(reader.read(), reader.read());
             byte[][] instructions = loadInstructions(reader);
-            area.data[id] = new LoadedFunctionArea.VirtualMetadataImpl(name, stackSize, locals, instructions, params);
+            LocalVariable[] localVariables = loadLocalVariables(reader);
+            area.data[id] = new LoadedFunctionArea.VirtualMetadataImpl(name, stackSize, locals, instructions, params, localVariables);
         }
 
         return area;
+    }
+
+    private LocalVariable[] loadLocalVariables(LazyReader reader) throws ModuleLoadingException {
+        int amount = Conversion.from2Bytes(reader.read(), reader.read());
+        LocalVariable[] variables = new LocalVariable[amount];
+        for (int i = 0; i < amount; i++) {
+            String name = reader.readString();
+            int slot = Conversion.from2Bytes(reader.read(), reader.read());
+            int start = reader.readInt();
+            int end = reader.readInt();
+            variables[i] = new LocalVariable(name, slot, start, end);
+        }
+        return variables;
     }
 
     private NativeDeclaration[] loadNatives(LazyReader reader) throws ModuleLoadingException {
