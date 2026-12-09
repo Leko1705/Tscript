@@ -5,6 +5,8 @@ import com.tscript.projectfile.ProjectFileRunner;
 import com.tscript.runtime.VMFactory;
 import com.tscript.runtime.core.TscriptVM;
 import com.tscript.runtime.debugger.ConsoleDebugger;
+import com.tscript.runtime.debugger.Debugger;
+import com.tscript.runtime.debugger.remote.SocketDebugger;
 import picocli.CommandLine;
 
 import java.io.File;
@@ -33,6 +35,20 @@ public class tscript implements Callable<Integer> {
 
     @CommandLine.Option(names = {"-d", "--debug"}, description = "run in debug mode")
     boolean debug;
+
+    @CommandLine.Option(names = {"--debug-port"}, paramLabel = "port",
+            description = "run in debug mode, controlled by a debugger (e.g. an IDE) that connects to this port")
+    Integer debugPort;
+
+    @CommandLine.Option(names = {"--debug-timeout"}, paramLabel = "seconds", defaultValue = "60",
+            description = "how long to wait for the debugger to connect (with --debug-port; 0 waits forever)")
+    int debugTimeout;
+
+    private Debugger debugger() {
+        if (debugPort != null) return new SocketDebugger(debugPort, debugTimeout * 1000L, System.err);
+        if (debug) return new ConsoleDebugger();
+        return null;
+    }
 
     @Override
     public Integer call() throws Exception {
@@ -68,8 +84,9 @@ public class tscript implements Callable<Integer> {
             return -1;
         }
 
-        if (debug){
-            return ProjectFileRunner.runDebugTscriptProject(pf, new ConsoleDebugger(), new HashSet<>());
+        Debugger debugger = debugger();
+        if (debugger != null){
+            return ProjectFileRunner.runDebugTscriptProject(pf, debugger, new HashSet<>());
         }
         else {
             return ProjectFileRunner.runTscriptProject(pf);
@@ -78,8 +95,9 @@ public class tscript implements Callable<Integer> {
 
     private int runCustom(){
         TscriptVM vm = VMFactory.newRunnableTscriptVM(root, System.out, System.err);
-        if (debug){
-            vm.setDebugger(new ConsoleDebugger());
+        Debugger debugger = debugger();
+        if (debugger != null){
+            vm.setDebugger(debugger);
         }
         return vm.execute(bootModule);
     }
