@@ -123,6 +123,11 @@ public class LoadedModule implements Module {
         return usedNames.get(name);
     }
 
+    @Override
+    public Map<String, TObject> getUsedNames() {
+        return java.util.Collections.unmodifiableMap(usedNames);
+    }
+
     public Pool getPool() {
         return pool;
     }

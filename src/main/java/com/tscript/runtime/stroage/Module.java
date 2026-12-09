@@ -36,6 +36,11 @@ public interface Module extends TObject {
 
     TObject loadUsedName(String name);
 
+    /** The names imported into this module ({@code from lib import f;}), for debuggers. */
+    default java.util.Map<String, TObject> getUsedNames() {
+        return java.util.Map.of();
+    }
+
 
     Function getEntryPoint();
 

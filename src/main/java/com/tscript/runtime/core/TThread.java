@@ -224,7 +224,8 @@ public class TThread extends Thread implements Environment, TObject {
 
     private synchronized void performHalt(){
         try {
-            wait();
+            // release() may come before this thread waits: check the flag, not the notification
+            while (halt) wait();
         }catch (InterruptedException e){
             throw new RuntimeException(e);
         }
@@ -426,6 +427,14 @@ public class TThread extends Thread implements Environment, TObject {
 
     public VirtualFrame topVirtualFrame() {
         return (VirtualFrame) getFrame();
+    }
+
+    /** The innermost Tscript frame (natives may be above it), or {@code null}. */
+    public VirtualFrame topVirtualFrameOrNull() {
+        for (Frame frame : frameStack) {
+            if (frame instanceof VirtualFrame vframe) return vframe;
+        }
+        return null;
     }
 
 

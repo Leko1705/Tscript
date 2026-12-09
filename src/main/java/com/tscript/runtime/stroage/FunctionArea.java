@@ -6,4 +6,9 @@ public interface FunctionArea {
 
     VirtualFunction loadFunction(int index);
 
+    /** Creates the first function with the given name, or returns {@code null}. */
+    default VirtualFunction findFunction(String name) {
+        return null;
+    }
+
 }

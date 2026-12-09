@@ -66,6 +66,11 @@ public class ModuleProxy implements Module {
     }
 
     @Override
+    public java.util.Map<String, TObject> getUsedNames() {
+        return module.getUsedNames();
+    }
+
+    @Override
     public Function getEntryPoint() {
         return module.getEntryPoint();
     }

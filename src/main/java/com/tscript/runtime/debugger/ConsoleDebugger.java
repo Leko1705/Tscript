@@ -1,202 +1,185 @@
 package com.tscript.runtime.debugger;
 
-import com.tscript.runtime.debugger.states.FrameState;
-import com.tscript.runtime.debugger.states.ObjectState;
-import com.tscript.runtime.debugger.states.ThreadState;
-import com.tscript.runtime.debugger.states.VMState;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
-import java.util.*;
-
+/**
+ * A command line debugger: stops at the first line of the program and then reads
+ * commands (type {@code help}).
+ */
 public class ConsoleDebugger implements Debugger {
 
-    private Deque<Object> stack;
+    private static final String YELLOW = "\u001B[33m";
+    private static final String RESET = "\u001B[0m";
+
+    private final BufferedReader in;
+    private final PrintStream out;
+
+    public ConsoleDebugger() {
+        this(System.in, System.out);
+    }
+
+    public ConsoleDebugger(InputStream in, PrintStream out) {
+        this.in = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        this.out = out;
+    }
 
     @Override
-    public void onHalt(long threadId, VMState state, int line, DebugActionObserver observer) {
+    public void onStart(DebugSession session) {
+        // stop at the first line
+        session.pause();
+    }
 
-        Scanner scanner = new Scanner(System.in);
-        stack = new ArrayDeque<>(List.of(state));
+    @Override
+    public void onStop(StopEvent event, DebugSession session) {
+        out.print(YELLOW);
+        out.println("stopped (" + event.reason().name().toLowerCase() + ") in thread " + event.threadId()
+                + " at " + event.module() + ":" + event.line()
+                + (event.error() == null ? "" : " with error: " + event.error()));
+        out.println("type 'help' for the commands");
 
-        final String ANSI_YELLOW = "\u001B[33m";
-        final String ANSI_RESET = "\u001B[0m";
-        System.out.println(
-                ANSI_YELLOW + "debug mode entered (called from thread-id: " + threadId + ") in line "
-                + line + "\nType 'help' for more information.");
-
-        label:
+        long thread = event.threadId();
+        int frame = 0;
         while (true) {
-            System.out.print("~ ");
-            String[] input = scanner.nextLine().split(" ");
-
-            switch (input[0]) {
-                case "s", "step":
-                    System.out.print(ANSI_RESET);
-                    observer.notify(Action.STEP_OVER);
-                    break label;
-                case "o", "out":
-                    System.out.print(ANSI_RESET);
-                    observer.notify(Action.STEP_OUT);
-                    break label;
-                case "r", "resume":
-                    System.out.print(ANSI_RESET);
-                    observer.notify(Action.RESUME);
-                    break label;
-                case "q", "quit":
-                    System.out.print(ANSI_RESET);
-                    observer.notify(Action.QUIT);
-                    break label;
-
-                case "h", "help":
-                    help();
-                    break;
-
-                case "..":
-                    if (stack.size() == 1){
-                        System.out.println("can not step back -> already in root node");
-                        break;
-                    }
-                    stack.pop();
-                    plotInfo();
-                    break;
-
-                case "p", "plot":
-                    plotInfo();
-                    break;
-
-                case "m", "move":
-                    boolean success = move(input);
-                    if (success) plotInfo();
-                    break;
-
-                case "":
-                    // nothing happens
-                    break;
-
-                default:
-                    System.out.println("invalid input");
+            out.print("~ ");
+            String line;
+            try {
+                line = in.readLine();
             }
-        }
+            catch (IOException e) {
+                line = null;
+            }
+            if (line == null) {
+                out.print(RESET);
+                session.resume();
+                return;
+            }
+            line = line.strip();
+            String command = line.contains(" ") ? line.substring(0, line.indexOf(' ')) : line;
+            String argument = line.substring(command.length()).strip();
 
-        stack = null;
-    }
-
-
-    private void help(){
-        Object currentInfo = stack.peek();
-
-        System.out.print("""
-                    h/help   ->  show help
-                    s/step   ->  step to next instruction in debug mode
-                    o/out    ->  step out of the current function
-                    r/resume ->  resumes the program without debug mode
-                    q/quit   ->  quits the program immediately and completely
-                    ..       ->  move out of info
-                    p/plot   ->  show current info
-                    """);
-        if (currentInfo instanceof VMState){
-            System.out.print("""
-                        m/move   ->  move into another info:
-                            - t/thread <thread-id> -> the given thread-id  |  e.g.:  'm t 0' or 'move thread 0'
-                        """);
-        }
-        else if (currentInfo instanceof ThreadState){
-            System.out.print("""
-                        m/move   ->  move into another info:
-                            - f/imageFrame <imageFrame-index> -> the n-th top imageFrame  |  e.g.:  'm f 0' or 'move imageFrame 0'
-                        """);
-        }
-    }
-
-    private void plotInfo(){
-        Object currentInfo = stack.peek();
-
-        if (currentInfo instanceof VMState v){
-            System.out.println("running threads: " + getRunningThreadsMsg(v));
-        }
-
-        else if (currentInfo instanceof ThreadState t){
-            System.out.println("        id: " + t.getId());
-            System.out.println("call-stack: " + getCallStackMsg(t));
-        }
-
-        else if (currentInfo instanceof FrameState f){
-            System.out.println("  name: " + f.getName());
-            System.out.println("  line: " + f.getLineNumber());
-            System.out.println("locals: " + getDataListMsg(f.getLocals()));
-            System.out.println(" stack: " + getDataListMsg(f.getStack()));
-        }
-    }
-
-
-    private boolean move(String[] input){
-        Object currentInfo = stack.peek();
-
-        if (currentInfo instanceof VMState v){
-            if (input[1].equals("t") || input[1].equals("thread")){
-
-                if (!isInt(input[2])){
-                    System.out.println("thread-id expected -> numeric value");
-                    return false;
-                }
-
-                long id = Long.parseLong(input[2]);
-                for (ThreadState threadInfo : v.getThreads()){
-                    if (threadInfo.getId() == id) {
-                        stack.push(threadInfo);
-                        break;
+            try {
+                switch (command) {
+                    case "s", "step", "over" -> {
+                        out.print(RESET);
+                        session.stepOver(thread);
+                        return;
                     }
-                    System.out.println("thread-id " + id + " is not existent");
-                    return false;
+                    case "i", "into" -> {
+                        out.print(RESET);
+                        session.stepInto(thread);
+                        return;
+                    }
+                    case "o", "out" -> {
+                        out.print(RESET);
+                        session.stepOut(thread);
+                        return;
+                    }
+                    case "r", "resume" -> {
+                        out.print(RESET);
+                        session.resume();
+                        return;
+                    }
+                    case "q", "quit" -> {
+                        out.print(RESET);
+                        session.terminate();
+                        return;
+                    }
+                    case "t", "threads" -> {
+                        for (DebugSession.ThreadInfo info : session.getThreads())
+                            out.println((info.id() == thread ? "* " : "  ") + info.id() + " " + info.name());
+                    }
+                    case "thread" -> {
+                        thread = Long.parseLong(argument);
+                        frame = 0;
+                        printFrames(session, thread, frame);
+                    }
+                    case "bt", "frames" -> printFrames(session, thread, frame);
+                    case "f", "frame" -> {
+                        frame = Integer.parseInt(argument);
+                        printVariables(session.getVariables(thread, frame), "");
+                    }
+                    case "v", "vars" -> printVariables(session.getVariables(thread, frame), "");
+                    case "x", "expand" -> printVariables(session.getChildren(Integer.parseInt(argument)), "");
+                    case "e", "eval" -> {
+                        DebugSession.Value value = session.evaluate(thread, frame, argument);
+                        out.println(describe(value));
+                    }
+                    case "b", "break" -> {
+                        BreakPoint breakPoint = parseBreakPoint(argument, event.module());
+                        session.addBreakPoint(breakPoint);
+                        out.println("breakpoint at " + breakPoint);
+                    }
+                    case "d", "delete" -> {
+                        BreakPoint breakPoint = parseBreakPoint(argument, event.module());
+                        session.removeBreakPoint(breakPoint);
+                        out.println("removed breakpoint at " + breakPoint);
+                    }
+                    case "bl", "breakpoints" -> session.getBreakPoints().forEach(out::println);
+                    case "h", "help" -> help();
+                    case "" -> { }
+                    default -> out.println("unknown command '" + command + "'; type 'help'");
                 }
             }
-        }
-
-        else if (currentInfo instanceof ThreadState t){
-            if (input[1].equals("f") || input[1].equals("imageFrame")){
-                if (isInt(input[2])) {
-                    int index = Integer.parseInt(input[2]);
-                    if (index >= 0 && index < t.getFrames().size()){
-                        stack.push(t.getFrames().get(index));
-                    }
-                    else {
-                        System.out.println("imageFrame index " + index + " is not existent");
-                    }
-                }
+            catch (EvaluationException e) {
+                out.println("error: " + e.getMessage());
+            }
+            catch (RuntimeException e) {
+                out.println("invalid command: " + e.getMessage());
             }
         }
-
-        return true;
     }
 
-    private String getRunningThreadsMsg(VMState vmInfo){
-        List<String> lst = new ArrayList<>();
-        for (ThreadState info : vmInfo.getThreads())
-            lst.add(Long.toString(info.getId()));
-        return lst.toString();
+    @Override
+    public void onExit(int exitCode) {
+        out.print(RESET);
     }
 
-    private String getCallStackMsg(ThreadState vmInfo){
-        List<String> lst = new ArrayList<>();
-        for (FrameState info : vmInfo.getFrames())
-            lst.add(info.getName());
-        return lst.toString();
+    /** {@code 12} (in the current module) or {@code module:12} */
+    private static BreakPoint parseBreakPoint(String argument, String currentModule) {
+        int colon = argument.lastIndexOf(':');
+        if (colon < 0) return BreakPoint.of(currentModule, Integer.parseInt(argument));
+        return BreakPoint.of(argument.substring(0, colon), Integer.parseInt(argument.substring(colon + 1)));
     }
 
-    private String getDataListMsg(List<ObjectState> data){
-        List<String> lst = new ArrayList<>();
-        for (ObjectState info : data)
-            lst.add(info != null ? info.toString() : "'undefined'");
-        return lst.toString();
-    }
-
-    private boolean isInt(String s){
-        try {
-            Integer.parseInt(s);
-            return true;
-        }catch (Exception e){
-            return false;
+    private void printFrames(DebugSession session, long thread, int current) {
+        for (DebugSession.FrameInfo info : session.getFrames(thread)) {
+            out.println((info.index() == current ? "* " : "  ") + info.index() + " " + info.name()
+                    + (info.isNative() ? " (native)" : " (" + info.module() + ":" + info.line() + ")"));
         }
     }
 
+    private void printVariables(List<DebugSession.Variable> variables, String indent) {
+        for (DebugSession.Variable variable : variables) {
+            out.println(indent + variable.name() + " = " + describe(variable.value()));
+        }
+    }
 
+    private static String describe(DebugSession.Value value) {
+        return value.display() + " (" + value.type() + ")" + (value.hasChildren() ? " [x " + value.id() + "]" : "");
+    }
+
+    private void help() {
+        out.print("""
+                s/step/over     step over: to the next line of this function
+                i/into          step into called functions
+                o/out           step out of this function
+                r/resume        continue the program
+                q/quit          end the program
+                t/threads       list the threads; 'thread <id>' selects one
+                bt/frames       show the frames of the selected thread
+                f/frame <n>     select a frame and show its variables
+                v/vars          show the variables of the selected frame
+                x/expand <id>   show the children of a value ([x <id>])
+                e/eval <expr>   evaluate an expression in the selected frame
+                b/break [module:]<line>   add a breakpoint
+                d/delete [module:]<line>  remove a breakpoint
+                bl/breakpoints  list the breakpoints
+                """);
+    }
 }

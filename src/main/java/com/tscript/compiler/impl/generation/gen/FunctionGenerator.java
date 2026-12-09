@@ -125,6 +125,13 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     }
 
     @Override
+    public Void scan(TCTree tree, Void unused) {
+        // every statement starts a line, so that debuggers can stop at it
+        if (tree instanceof TCTree.TCStatementTree statement && statement.getLocation() != null) newLine(statement);
+        return super.scan(tree, unused);
+    }
+
+    @Override
     public Void visitModifiers(TCModifiersTree node, Void unused) {
         return null;
     }

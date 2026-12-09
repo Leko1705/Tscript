@@ -19,6 +19,14 @@ class LoadedFunctionArea implements FunctionArea {
         return data[index].create();
     }
 
+    @Override
+    public synchronized VirtualFunction findFunction(String name) {
+        for (VirtualMetadataImpl metadata : data) {
+            if (metadata != null && metadata.name().equals(name)) return metadata.create();
+        }
+        return null;
+    }
+
 
     protected static class VirtualMetadataImpl extends VirtualFunction.VirtualMetadata {
 
