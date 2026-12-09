@@ -129,4 +129,11 @@ public interface Interpreter extends Environment {
 
     void extend(byte b1, byte b2);
 
+    /**
+     * Called when an error is reported that no frame of the thread catches, before the
+     * frames are unwound (the debugger pauses here).
+     */
+    default void onUncaughtError(TObject error) {
+    }
+
 }

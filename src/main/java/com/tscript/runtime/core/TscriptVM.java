@@ -71,7 +71,6 @@ public class TscriptVM implements VirtualMachine {
 
         // run the main thread
         Callable entryPoint = module.getEntryPoint();
-        if (entryPoint instanceof VirtualFunction vfunc) vfunc.setOwner(vfunc);
         TThread thread = spawnThread(entryPoint, List.of());
 
         jitCompiler.boot();
@@ -145,6 +144,11 @@ public class TscriptVM implements VirtualMachine {
 
     public void removeTerminationListener(TerminationListener listener){
         terminationListeners.remove(listener);
+    }
+
+    /** Called when a thread ends with an uncaught error: the program then exits with status 1. */
+    public synchronized void reportUncaughtError() {
+        if (exitCode == 0) exitCode = 1;
     }
 
     public synchronized void exit(int status){

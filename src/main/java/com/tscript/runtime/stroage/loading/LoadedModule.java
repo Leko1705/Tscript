@@ -136,7 +136,10 @@ public class LoadedModule implements Module {
 
 
     public Function getEntryPoint() {
-        return functionArea.loadFunction(entryPoint);
+        Function function = functionArea.loadFunction(entryPoint);
+        // the module code has no object it belongs to; frames need an owner nonetheless
+        function.setOwner(function);
+        return function;
     }
 
     public boolean isEvaluated() {

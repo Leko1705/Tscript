@@ -16,7 +16,6 @@ public final class NativeError extends NativeFunction {
     @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
         env.reportRuntimeError(arguments.get(0));
-        env.getCurrentThread().getVM().exit(1);
         return null;
     }
 }
