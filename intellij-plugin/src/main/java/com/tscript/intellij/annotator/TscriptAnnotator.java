@@ -112,8 +112,7 @@ public class TscriptAnnotator implements Annotator {
 
     /** The color of a declaration's own name: unlike usages, static method declarations are not italic. */
     static @Nullable TextAttributesKey declarationColorOf(PsiElement declaration) {
-        if (declaration instanceof TscriptFunctionDeclaration function && function.isMethod() && function.isStatic()
-                && !TscriptBuiltins.isBuiltinsFile(function.getContainingFile())) {
+        if (declaration instanceof TscriptFunctionDeclaration function && function.isMethod() && function.isStatic()) {
             return TscriptColors.STATIC_METHOD_DECLARATION;
         }
         return colorOf(declaration, false);

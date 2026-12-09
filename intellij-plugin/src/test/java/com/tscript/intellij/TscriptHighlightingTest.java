@@ -209,6 +209,18 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         assertEquals(new java.awt.Color(0x000080), schemes.getScheme("Default").getAttributes(key).getForegroundColor());
     }
 
+    public void testStaticMethodDeclarationsOfThePreludeAreNotItalic() throws IOException {
+        String prelude = new String(Prelude.class.getClassLoader().getResourceAsStream(Prelude.RESOURCE).readAllBytes(), StandardCharsets.UTF_8);
+        var file = myFixture.addFileToProject(Prelude.RESOURCE, prelude);
+        myFixture.configureFromExistingVirtualFile(file.getVirtualFile());
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        String text = myFixture.getEditor().getDocument().getText();
+        int join = text.indexOf("static native function join") + "static native function ".length();
+        int find = text.indexOf("native function find") + "native function ".length();
+        assertEquals(com.tscript.intellij.highlighting.TscriptColors.STATIC_METHOD_DECLARATION, keyAt(infos, join));
+        assertEquals(com.tscript.intellij.highlighting.TscriptColors.METHOD_DECLARATION, keyAt(infos, find));
+    }
+
     private static com.intellij.openapi.editor.colors.TextAttributesKey keyAt(List<HighlightInfo> infos, int offset) {
         return infos.stream().filter(i -> i.startOffset == offset && i.forcedTextAttributesKey != null)
                 .map(i -> i.forcedTextAttributesKey).findFirst().orElse(null);
