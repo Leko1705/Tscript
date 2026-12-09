@@ -118,4 +118,14 @@ public class TscriptResolveTest extends BasePlatformTestCase {
         assertResolvesTo("module main;\nimport lib.vec;\nvec.d<caret>ot(1, 2);", TscriptFunctionDeclaration.class, "dot");
         assertResolvesTo("module main;\nimport lib.v<caret>ec;", TscriptModuleDeclaration.class, "lib.vec");
     }
+
+    /** A file without a module declaration is imported by its file name. */
+    public void testImportOfFileWithoutModuleDeclaration() {
+        myFixture.addFileToProject("src/helpers.tscript", "function triple(x) { return 3 * x; }");
+        assertResolvesTo("import helpers;\nhelpers.tri<caret>ple(2);", TscriptFunctionDeclaration.class, "triple");
+        assertResolvesTo("from helpers import triple;\ntri<caret>ple(2);", TscriptFunctionDeclaration.class, "triple");
+        PsiElement module = resolveAtCaret("import help<caret>ers;");
+        assertInstanceOf(module, com.tscript.intellij.psi.TscriptFile.class);
+        assertEquals("helpers.tscript", ((com.tscript.intellij.psi.TscriptFile) module).getName());
+    }
 }

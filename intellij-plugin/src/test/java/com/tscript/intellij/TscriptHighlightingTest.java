@@ -144,11 +144,19 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     }
 
     public void testMissingModuleAndQuickFix() {
-        myFixture.configureByText("my_script.tscript", "print(1);");
+        myFixture.configureByText("my-script.tscript", "print(1);");
         List<String> problems = myFixture.doHighlighting().stream().map(HighlightInfo::getDescription).filter(d -> d != null).toList();
         assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("Missing module declaration")));
         myFixture.launchAction(myFixture.findSingleIntention("Add 'module my_script;'"));
         assertTrue(myFixture.getEditor().getDocument().getText().startsWith("module my_script;"));
+    }
+
+    /** Without a declaration the module is named after the file, which is fine for valid file names. */
+    public void testNoMissingModuleWarningForValidFileNames() {
+        myFixture.configureByText("my_script.tscript", "print(1);");
+        List<String> problems = myFixture.doHighlighting().stream().map(HighlightInfo::getDescription).filter(d -> d != null).toList();
+        assertFalse(problems.toString(), problems.stream().anyMatch(p -> p.contains("Missing module declaration")));
+        assertEquals("my_script", ((com.tscript.intellij.psi.TscriptFile) myFixture.getFile()).getModuleName());
     }
 
     public void testStaticMethodDeclarationIsNotStyledLikeItsUsages() {

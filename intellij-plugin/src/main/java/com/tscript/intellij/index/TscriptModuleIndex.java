@@ -3,6 +3,7 @@ package com.tscript.intellij.index;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.GlobalSearchScope;
@@ -33,6 +34,8 @@ public class TscriptModuleIndex extends ScalarIndexExtension<String> {
     public @NotNull DataIndexer<String, Void, FileContent> getIndexer() {
         return content -> {
             String module = readModuleName(content.getContentAsText());
+            // without a declaration, the file is the module named like the file
+            if (module == null && !hasModuleKeyword(content.getContentAsText())) module = TscriptFile.defaultModuleName(content.getFileName());
             return module == null ? Collections.emptyMap() : Collections.singletonMap(module, null);
         };
     }
@@ -59,6 +62,14 @@ public class TscriptModuleIndex extends ScalarIndexExtension<String> {
         return name.toString();
     }
 
+    /** Whether the text starts with 'module' (an incomplete declaration names no module). */
+    private static boolean hasModuleKeyword(@NotNull CharSequence text) {
+        TscriptLexer lexer = new TscriptLexer();
+        lexer.start(text);
+        skipIgnored(lexer);
+        return lexer.getTokenType() == TscriptTokenTypes.MODULE;
+    }
+
     private static void skipIgnored(TscriptLexer lexer) {
         while (lexer.getTokenType() == TscriptTokenTypes.WHITE_SPACE || TscriptTokenTypes.COMMENTS.contains(lexer.getTokenType())) {
             lexer.advance();
@@ -72,7 +83,7 @@ public class TscriptModuleIndex extends ScalarIndexExtension<String> {
 
     @Override
     public int getVersion() {
-        return 1;
+        return 2;
     }
 
     @Override
@@ -87,24 +98,28 @@ public class TscriptModuleIndex extends ScalarIndexExtension<String> {
 
     // ---------------------------------------------------------------------------- queries
 
-    public static @NotNull List<TscriptModuleDeclaration> findModules(@NotNull Project project, @NotNull String name) {
+    /**
+     * The modules with the given name: their {@code module} declarations, or the files of
+     * modules that are named after their file.
+     */
+    public static @NotNull List<PsiElement> findModules(@NotNull Project project, @NotNull String name) {
         if (DumbService.isDumb(project)) return List.of();
         Collection<VirtualFile> files = FileBasedIndex.getInstance().getContainingFiles(NAME, name, GlobalSearchScope.allScope(project));
-        List<TscriptModuleDeclaration> result = new ArrayList<>();
+        List<PsiElement> result = new ArrayList<>();
         PsiManager manager = PsiManager.getInstance(project);
         for (VirtualFile file : files) {
             PsiFile psi = manager.findFile(file);
-            if (psi instanceof TscriptFile tscriptFile) {
-                TscriptModuleDeclaration module = tscriptFile.getModuleDeclaration();
-                if (module != null && name.equals(module.getName())) result.add(module);
+            if (psi instanceof TscriptFile tscriptFile && name.equals(tscriptFile.getModuleName())) {
+                result.add(tscriptFile.getModuleElement());
             }
         }
         result.sort(Comparator.comparing(m -> m.getContainingFile().getVirtualFile().getPath()));
         return result;
     }
 
-    public static @Nullable TscriptModuleDeclaration findModule(@NotNull Project project, @NotNull String name) {
-        List<TscriptModuleDeclaration> modules = findModules(project, name);
+    /** The module with the given name: its declaration or, if it is named after its file, the file. */
+    public static @Nullable PsiElement findModule(@NotNull Project project, @NotNull String name) {
+        List<PsiElement> modules = findModules(project, name);
         return modules.isEmpty() ? null : modules.get(0);
     }
 

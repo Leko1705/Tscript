@@ -19,7 +19,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - *File | New | Tscript File* for source files and project files
 
 **Navigation and refactoring**
-- Go to declaration across files (imports are resolved through the `module` declarations), including
+- Go to declaration across files (imports are resolved through the `module` declarations, or the file
+  name of files without one), including
   inherited members, `super.` and `this.` members, and the builtin functions and types
 - Find usages, highlight usages, rename (also updates imports and the `run` entry of project files)
 - *Go to Symbol* and *Go to Class*
@@ -34,22 +35,25 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   constants, duplicate declarations, abstract methods in non-abstract classes, instantiation of
   abstract classes, wrong argument counts, invalid escape sequences, `overridden` without super method
 - Inspections: unresolved references, unknown members, unused local variables, missing `module`
-  declaration (with a quick fix)
+  declaration in files whose name is no module name (with a quick fix)
 - Quick fixes for unused variables: *Safe delete variable* (optionally keeping the initializer when
   it has side effects, e.g. a call), and *Remove unused loop variable*
   (`for var i in 0:10 do` → `for 0:10 do`)
 
 **Project files and running**
 - *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `project.tsrt`,
-  `src/main.tscript` (module `main`), `out` (excluded), a `.gitignore` and a run configuration
+  `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
 - The Tscript Development Kit (the `std` module and its natives, from `exampleProject/tdk`) is bundled
   with the plugin. Projects whose project file has no tdk of its own (no `package` line with a
   `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
   (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
+- A file without `module` declaration is the module named after the file (`main.tscript` is module
+  `main`), the same as for the compiler. The name must be a valid module name (letters and `_`)
 - Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the
   `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
-  with the plugin. Run icons appear next to `module` declarations and `run` lines; right click a
+  with the plugin. Run icons appear next to `module` declarations, on the first line of a
+  file without one that a project file runs, and next to `run` lines; right click a
   `.tsrt` file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
 

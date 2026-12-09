@@ -279,3 +279,11 @@ jit off
 ```
 
 See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and benchmarks.
+
+
+### Files without module declaration
+
+A file does not need a `module <name>;` line any more. Without one, the module is named after
+the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
+(`import main;`) like any other module. This only works for file names that are valid module
+names (letters and `_`, no keyword); a declared module name always takes precedence.

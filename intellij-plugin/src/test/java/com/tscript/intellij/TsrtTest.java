@@ -42,4 +42,20 @@ public class TsrtTest extends BasePlatformTestCase {
         myFixture.completeBasic();
         assertContainsElements(myFixture.getLookupElementStrings(), "src");
     }
+
+    /** 'run main' finds src/main.tscript also when it has no module declaration; the file gets a run icon. */
+    public void testRunFileWithoutModuleDeclaration() {
+        myFixture.addFileToProject("src/main.tscript", "# greeting\nprint(1);");
+        myFixture.configureByText("project.tsrt", "src src\nout out\nrun ma<caret>in\n");
+        PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+        assertNotNull(reference);
+        assertInstanceOf(reference.resolve(), com.tscript.intellij.psi.TscriptFile.class);
+        assertFalse(myFixture.doHighlighting().stream().map(HighlightInfo::getDescription)
+                .anyMatch(d -> d != null && d.contains("main")));
+
+        myFixture.configureFromTempProjectFile("src/main.tscript");
+        var file = (com.tscript.intellij.psi.TscriptFile) myFixture.getFile();
+        assertNotNull(com.tscript.intellij.run.TscriptRunConfigurationProducer.findProjectFileRunning(file));
+        assertFalse(myFixture.findAllGutters().isEmpty());
+    }
 }

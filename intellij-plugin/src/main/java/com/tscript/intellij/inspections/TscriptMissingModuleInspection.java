@@ -15,19 +15,21 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Every Tscript file that should be run or imported must start with {@code module <name>;}.
+ * A Tscript file without {@code module <name>;} is named after its file; this warns when the file name can not be a module name.
  */
 public class TscriptMissingModuleInspection extends LocalInspectionTool {
 
     @Override
     public ProblemDescriptor @Nullable [] checkFile(@NotNull PsiFile file, @NotNull InspectionManager manager, boolean isOnTheFly) {
         if (!(file instanceof TscriptFile tscriptFile) || TscriptBuiltins.isBuiltinsFile(file) || com.tscript.intellij.debugger.TscriptDebuggerEditorsProvider.isDebuggerFragment(file)) return null;
-        if (tscriptFile.getModuleDeclaration() != null || file.getTextLength() == 0) return null;
+        // without a declaration, the module is named after the file: a problem only if the file name can not be one
+        if (tscriptFile.getModuleDeclaration() != null || tscriptFile.getModuleName() != null || file.getTextLength() == 0) return null;
         PsiElement first = file.getFirstChild();
         if (first == null) return null;
         TextRange range = TextRange.from(0, Math.min(first.getTextLength(), Math.max(1, firstLineLength(file))));
         ProblemDescriptor descriptor = manager.createProblemDescriptor(file, range,
-                "Missing module declaration: the file can not be run or imported", ProblemHighlightType.WARNING, isOnTheFly,
+                "Missing module declaration: the file name '" + FileUtilRt.getNameWithoutExtension(file.getName())
+                        + "' is no module name (letters and '_' only), so the file can not be run or imported", ProblemHighlightType.WARNING, isOnTheFly,
                 new AddModuleDeclarationFix(suggestModuleName(file.getName())));
         return new ProblemDescriptor[]{descriptor};
     }

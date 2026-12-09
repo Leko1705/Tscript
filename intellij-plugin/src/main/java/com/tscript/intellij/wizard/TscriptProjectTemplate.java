@@ -41,8 +41,6 @@ public final class TscriptProjectTemplate {
                 jit on
                 """);
         files.put(MAIN_FILE, """
-                module main;
-
                 #*
                  * Greets someone.
                  *

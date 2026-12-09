@@ -7,7 +7,7 @@ import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.tscript.intellij.index.TscriptModuleIndex;
-import com.tscript.intellij.psi.TscriptModuleDeclaration;
+import com.intellij.psi.PsiElement;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -60,7 +60,7 @@ public class TscriptConsoleFilter implements Filter {
     private @Nullable VirtualFile findModuleFile(String module) {
         if (project.isDisposed() || DumbService.isDumb(project)) return null;
         return ReadAction.compute(() -> {
-            TscriptModuleDeclaration declaration = TscriptModuleIndex.findModule(project, module);
+            PsiElement declaration = TscriptModuleIndex.findModule(project, module);
             return declaration == null ? null : declaration.getContainingFile().getVirtualFile();
         });
     }

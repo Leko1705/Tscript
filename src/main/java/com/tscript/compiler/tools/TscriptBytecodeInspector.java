@@ -26,8 +26,7 @@ public class TscriptBytecodeInspector implements Compiler {
             check(tree);
 
             CompiledFile lower = Generator.generate(tree);
-            String source = TscriptCompiler.sourceFile(args);
-            if (source != null) lower.setSourceFile(source);
+            TscriptCompiler.applySourceFile(lower, args);
             Target target = new ReadableTscriptBytecode(out);
             target.write(lower);
         }

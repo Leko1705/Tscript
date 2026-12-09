@@ -30,6 +30,11 @@ public class CompFile implements CompiledFile {
     }
 
     @Override
+    public void setModuleName(String name) {
+        this.moduleName = java.util.Objects.requireNonNull(name);
+    }
+
+    @Override
     public Version getVersion() {
         // major version 3: modules contain a native table, LOAD_NATIVE indexes into it
         // major version 4: debug info (local variable tables, source file)

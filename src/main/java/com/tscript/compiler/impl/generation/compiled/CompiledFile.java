@@ -9,6 +9,9 @@ public interface CompiledFile extends CompiledUnit {
 
     String getModuleName();
 
+    /** Sets the module name, e.g. the default name of a file without a {@code module} declaration. */
+    void setModuleName(String name);
+
     Version getVersion();
 
     int getEntryPoint();

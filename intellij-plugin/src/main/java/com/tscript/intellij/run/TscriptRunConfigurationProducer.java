@@ -69,18 +69,11 @@ public class TscriptRunConfigurationProducer extends LazyRunConfigurationProduce
      * the directory of the file or one of its parent directories.
      */
     public static @Nullable VirtualFile findProjectFileFor(@NotNull TscriptFile file) {
-        String module = file.getModuleName();
-        if (module == null) return null;
+        VirtualFile running = findProjectFileRunning(file);
+        if (running != null) return running;
+        if (file.getModuleName() == null) return null;
         Project project = file.getProject();
-        Collection<VirtualFile> projectFiles = FilenameIndex.getAllFilesByExt(project, TsrtFileType.EXTENSION,
-                GlobalSearchScope.projectScope(project));
         PsiManager manager = PsiManager.getInstance(project);
-        for (VirtualFile candidate : projectFiles) {
-            if (manager.findFile(candidate) instanceof TsrtParserDefinition.TsrtFile tsrt
-                    && module.equals(tsrt.getValue(TsrtCommand.RUN))) {
-                return candidate;
-            }
-        }
         VirtualFile directory = file.getVirtualFile() == null ? null : file.getVirtualFile().getParent();
         VirtualFile base = ProjectUtil.guessProjectDir(project);
         while (directory != null) {
@@ -93,6 +86,23 @@ public class TscriptRunConfigurationProducer extends LazyRunConfigurationProduce
             }
             if (directory.equals(base)) break;
             directory = directory.getParent();
+        }
+        return null;
+    }
+
+    /** The project file that runs the module of the file ('run <module>'). */
+    public static @Nullable VirtualFile findProjectFileRunning(@NotNull TscriptFile file) {
+        String module = file.getModuleName();
+        if (module == null) return null;
+        Project project = file.getProject();
+        Collection<VirtualFile> projectFiles = FilenameIndex.getAllFilesByExt(project, TsrtFileType.EXTENSION,
+                GlobalSearchScope.projectScope(project));
+        PsiManager manager = PsiManager.getInstance(project);
+        for (VirtualFile candidate : projectFiles) {
+            if (manager.findFile(candidate) instanceof TsrtParserDefinition.TsrtFile tsrt
+                    && module.equals(tsrt.getValue(TsrtCommand.RUN))) {
+                return candidate;
+            }
         }
         return null;
     }

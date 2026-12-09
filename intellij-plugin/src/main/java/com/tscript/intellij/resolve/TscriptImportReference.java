@@ -39,7 +39,7 @@ public class TscriptImportReference extends PsiReferenceBase<TscriptImportSegmen
         // find the longest prefix that is a module name
         for (int end = path.size() - 1; end >= 0; end--) {
             String moduleName = join(path, end);
-            TscriptModuleDeclaration module = TscriptModuleIndex.findModule(myElement.getProject(), moduleName);
+            PsiElement module = TscriptModuleIndex.findModule(myElement.getProject(), moduleName);
             if (module == null) continue;
             if (index <= end) return module;
             PsiElement current = module;
