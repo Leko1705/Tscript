@@ -177,7 +177,10 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         List<HighlightInfo> infos = myFixture.doHighlighting();
         String text = myFixture.getEditor().getDocument().getText();
         var key = com.tscript.intellij.highlighting.TscriptColors.NAMED_ARGUMENT;
-        assertEquals(key, keyAt(infos, text.lastIndexOf("y")));
+        int argument = text.lastIndexOf("y =");
+        assertEquals(key, keyAt(infos, argument));
+        HighlightInfo named = infos.stream().filter(i -> i.startOffset == argument && i.forcedTextAttributesKey == key).findFirst().orElseThrow();
+        assertEquals("the '=' is colored too", "y =", text.substring(named.startOffset, named.endOffset));
         assertEquals(com.tscript.intellij.highlighting.TscriptColors.PARAMETER, keyAt(infos, text.indexOf("x,")));
 
         var schemes = com.intellij.openapi.editor.colors.EditorColorsManager.getInstance();

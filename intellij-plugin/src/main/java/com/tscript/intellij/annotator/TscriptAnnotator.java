@@ -69,7 +69,15 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
         if (element instanceof TscriptNamedArgument argument) {
-            highlight(holder, argument.getNameElement(), TscriptColors.NAMED_ARGUMENT);
+            // 'y =' in f(y = 3): the name and its '=' share the color, as in Kotlin
+            PsiElement name = argument.getNameElement();
+            var assign = argument.getNode().findChildByType(TscriptTokenTypes.EQ_ASSIGN);
+            if (name != null) {
+                int end = assign != null ? assign.getTextRange().getEndOffset() : name.getTextRange().getEndOffset();
+                holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
+                        .range(TextRange.create(name.getTextRange().getStartOffset(), end))
+                        .textAttributes(TscriptColors.NAMED_ARGUMENT).create();
+            }
             return;
         }
         if (element instanceof TscriptCallExpression call) {
