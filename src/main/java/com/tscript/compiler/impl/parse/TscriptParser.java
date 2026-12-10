@@ -1411,6 +1411,8 @@ public class TscriptParser implements Parser {
                 token = lexer.peek();
                 if (token.hasTag(COMMA)){
                     lexer.consume();
+                    // a trailing comma is allowed: [1, 2, ]
+                    if (lexer.peek().hasTag(BRACKET_CLOSED)) break;
                     continue;
                 }
 
@@ -1450,6 +1452,8 @@ public class TscriptParser implements Parser {
                 token = lexer.peek();
                 if (token.hasTag(COMMA)){
                     lexer.consume();
+                    // a trailing comma is allowed: {"a": 1, }
+                    if (lexer.peek().hasTag(CURVED_CLOSED)) break;
                     continue;
                 }
 

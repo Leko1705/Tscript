@@ -611,8 +611,35 @@ public class BaseInterpreter implements Interpreter {
         storeMember(name, value);
     }
 
+    /**
+     * The names imported by use directives on the top level of a module: they are visible
+     * in the whole module, also in its functions (as in the reference implementation).
+     */
+    private static final Map<com.tscript.runtime.stroage.Module, Map<String, TObject>> moduleNames =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    static TObject loadModuleName(VirtualFrame frame, String name) {
+        Map<String, TObject> names = moduleNames.get(frame.getModule());
+        if (names == null) return null;
+        synchronized (names) {
+            return names.get(name);
+        }
+    }
+
     private void storeMember(String name, TObject value){
         VirtualFrame frame = thread.topVirtualFrame();
+        if ("__main__".equals(frame.getName())) {
+            Map<String, TObject> names = moduleNames.computeIfAbsent(frame.getModule(), m -> new HashMap<>());
+            synchronized (names) {
+                TObject existing = names.get(name);
+                if (existing != null && existing != value) {
+                    thread.reportRuntimeError(InternalRuntimeErrorMessages.nameAlreadyExists(name));
+                    return;
+                }
+                names.put(name, value);
+            }
+            return;
+        }
         boolean success = frame.storeName(name, value);
         if (!success && frame.loadName(name) != value){
             // using the same entity twice is tolerated, as in the reference implementation
@@ -625,6 +652,7 @@ public class BaseInterpreter implements Interpreter {
         String name = getUtf8Constant(b1, b2);
 
         TObject value = thread.topVirtualFrame().loadName(name);
+        if (value == null) value = loadModuleName(thread.topVirtualFrame(), name);
         if (value != null){
             thread.push(value);
             return;

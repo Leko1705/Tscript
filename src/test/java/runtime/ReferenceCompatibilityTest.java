@@ -197,4 +197,26 @@ public class ReferenceCompatibilityTest {
         // without checkstyle the style is not checked
         Assertions.assertEquals("1\nexit code: 0\n", TestProjects.run(Map.of("main.tscript", "if true then {\nprint(1);\n}\n")));
     }
+
+    @Test
+    public void comments() throws IOException {
+        assertOutput("#\nprint(1);\n#* a **#\nprint(2);\n#*\nmulti\n*# print(3);", "1\n2\n3");
+        Assertions.assertTrue(run("#\n#\n\nprint(x);").contains("(line: 4)"));
+    }
+
+    @Test
+    public void trailingCommas() throws IOException {
+        assertOutput("print([1, 2, ]); print({\"a\": 1, });", "[1,2]\n{a:1}");
+    }
+
+    @Test
+    public void useOnTheTopLevelAppliesToFunctions() throws IOException {
+        assertOutput("""
+                function f(x) { return cos(x) + max(1, 2); }
+                use namespace math;
+                for var i in 0:2 do print(f(0) + i);
+                class Face { public: var c; constructor(c) { this.c = c; } }
+                print(Face(3).c);
+                """, "3\n4\n3");
+    }
 }

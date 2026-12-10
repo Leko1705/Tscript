@@ -23,6 +23,14 @@ public class UsageApplier {
         @Override
         public Void visitRoot(TCTree.TCRootTree node, Scope unused) {
             inGlobalScope = false; // avoid any miss-behaviour
+            // a use directive on the top level applies to the whole module, also to the
+            // functions and classes declared before it (as in the reference implementation)
+            for (TCTree.TCStatementTree statement : node.statements) {
+                if (statement instanceof TCTree.TCUseTree) {
+                    globalUsePerformed = true;
+                    break;
+                }
+            }
             scan(node.imports, node.scope);
             scan(node.definitions, node.scope);
             inGlobalScope = true;
@@ -170,8 +178,14 @@ public class UsageApplier {
         public Void visitVariable(TCTree.TCVariableTree node, Scope scope) {
             
             if (globalUsePerformed || localUsePerformed){
-                node.sym = new Symbol.UnknownSymbol(node.name, node.location);
-                return null;
+                // names imported by a use directive are only known at runtime; names that are
+                // declared (e.g. local variables) are resolved statically, since a use directive
+                // must not import a name that is already declared (as in the reference implementation)
+                Symbol declared = scope.accept(new SimpleSymbolResolver(node.getName()));
+                if (declared == null) {
+                    node.sym = new Symbol.UnknownSymbol(node.name, node.location);
+                    return null;
+                }
             }
 
             boolean hasSuperClass = hasSuperClass(scope);

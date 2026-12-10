@@ -119,37 +119,29 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     }
 
     private void skipWhitespaceAndComments(){
-        char c = peekChar();
-        while (Character.isWhitespace(c) || c == '#') {
-            while (Character.isWhitespace(c)) {
-                c = consumeChar();
-                if (c == '\n') line++;
-                c = peekChar();
-            }
-            if (c == '#') {
+        while (reader.hasNext()) {
+            char c = peekChar();
+            if (Character.isWhitespace(c)) {
                 consumeChar();
-                c = consumeChar();
-                if (c == '*'){
-                    c = consumeChar();
-                    while (reader.hasNext()){
-                        if (c == '*'){
-                            c = consumeChar();
-                            if (c == '#'){
-                                c = peekChar();
-                                break;
-                            }
-                        }
-                        else if (c == '\n')
-                            line++;
-                        c = consumeChar();
-                    }
+                if (c == '\n') line++;
+                continue;
+            }
+            if (c != '#') break;
+            consumeChar();
+            if (reader.hasNext() && peekChar() == '*') {
+                // block comment #* ... *#
+                consumeChar();
+                char previous = 0;
+                while (reader.hasNext()) {
+                    char d = consumeChar();
+                    if (d == '\n') line++;
+                    if (previous == '*' && d == '#') break;
+                    previous = d;
                 }
-                else {
-                    do {
-                        consumeChar();
-                    }
-                    while (reader.hasNext() && (c = peekChar()) != '\n');
-                }
+            }
+            else {
+                // line comment: up to (not including) the end of the line
+                while (reader.hasNext() && peekChar() != '\n') consumeChar();
             }
         }
         startPos = endPos;
