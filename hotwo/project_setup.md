@@ -43,6 +43,7 @@ even without these commands.
 | package    | included directory                                     | optional   | Includes a directory (for example the tdk). All `.tsrt` files in it are included (their native functions are registered) and all directories containing `.tscript` files are compiled as additional source directories. The tdk must be included explicitly. |
 | native     | fully qualified name of native function implementation | optional   | Registers the implementation of a native function (see [native functions](writing_native_functions.md)). <b>There cannot be multiple native functions with the same name, even across inclusions!</b> |
 | jit        | `on` or `off`                                          | optional   | Enables or disables the [JIT compiler](../docs/jit_compiler.md). The JIT is enabled by default.                                                                                 |
+| checkstyle | `on` or `off`                                          | optional   | Enables the style checks of the reference implementation (indentation, braces, names of variables and classes) for the sources of the project (not for packages). Off by default. |
 
 Relative paths are resolved against the current working directory, not against the location of the project file.
 Compiled files are stored flat in the output directory (named after the source file), so
@@ -61,6 +62,19 @@ package exampleProject/tdk
 jit on
 ```
 
+
+Compile errors are reported without Java stack traces, e.g.
+```
+compile error: can not find symbol 'x'
+in /path/to/src/main.tscript (line: 3)
+```
+and the exit code is 1.
+
+### Graphics
+
+Programs that use `canvas` or `turtle` open a window with a tab for each. The window stays
+open after the program ended until it is closed; closing it ends a running program.
+In the IntelliJ plugin, they are shown in the *Tscript Graphics* tool window instead.
 
 ### Running a Project
 

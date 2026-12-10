@@ -286,4 +286,33 @@ See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and
 A file does not need a `module <name>;` line any more. Without one, the module is named after
 the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
 (`import main;`) like any other module. This only works for file names that are valid module
-names (letters and `_`, no keyword); a declared module name always takes precedence.
+names (letters, digits and `_`, not starting with a digit, no keyword); a declared module name
+always takes precedence.
+
+
+### Standalone Programs
+
+A program can be exported with the IntelliJ plugin (*Tools | Export Tscript Program as Runnable
+JAR*) into a JAR that contains the Tscript runtime and runs with `java -jar program.jar`
+(the counterpart of the standalone HTML export of the reference implementation).
+
+
+## Compatibility with the reference implementation
+
+Apart from the extensions above, programs behave as in the
+[reference implementation](https://github.com/TGlas/tscript):
+
+- the operator precedences: `-2^2 == -4`, `not a == b` is `not (a == b)`, `and` binds stronger
+  than `or`/`xor`, and `a+1:b` is the range `(a+1):b`
+- `//` and `%` round towards minus infinity (`-7 // 2 == -4`, `-7 % 3 == 2`), `2^-1 == 0.5`,
+  numbers compare by value (`1 == 1.0`), strings and arrays are ordered lexicographically
+- values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
+- `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
+- `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
+- the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
+  `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
+  `Dictionary.merge`; `save`/`load` store values in `~/.tscript/storage.json`
+- the optional style checks (`checkstyle on` in the project file)
+
+`scripts/reference-tests/run.sh` runs the test programs of the reference implementation
+against this implementation and writes a report of the differences.

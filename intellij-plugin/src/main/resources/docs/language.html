@@ -1,0 +1,183 @@
+<!-- The language reference of the "Tscript Documentation" tool window. Each <section> is a topic. -->
+<section id="Getting started">
+<h2>Getting started</h2>
+<p>Tscript (Teaching Script) is a dynamically typed language for learning to program.
+"Hello world" is a one-liner:</p>
+<pre>print("Hello World");</pre>
+<p>A program is a set of files (modules) described by a project file (<code>.tsrt</code>).
+Run it with the run icon next to the <code>run</code> line of the project file or the first line of
+the main file. The output appears in the Run tool window, canvas and turtle graphics in the
+<i>Tscript Graphics</i> tool window.</p>
+<p>Comments start with <code>#</code> and end at the end of the line; block comments are written
+as <code>#* ... *#</code>.</p>
+</section>
+
+<section id="Types and literals">
+<h2>Types and literals</h2>
+<table>
+<tr><th>Type</th><th>Literals</th><th>Notes</th></tr>
+<tr><td>Null</td><td><code>null</code></td><td></td></tr>
+<tr><td>Boolean</td><td><code>true false</code></td><td></td></tr>
+<tr><td>Integer</td><td><code>42 0xFF 0b101 0o17 1_000</code></td><td>32 bit, arithmetic wraps around</td></tr>
+<tr><td>Real</td><td><code>3.14 1e3 2.5E-3</code></td><td>64 bit floating point</td></tr>
+<tr><td>String</td><td><code>"text"</code></td><td>escapes <code>\\ \" \/ \b \f \n \r \t \uXXXX</code>; immutable</td></tr>
+<tr><td>Range</td><td><code>2:5</code></td><td>the integers 2, 3, 4</td></tr>
+<tr><td>Array</td><td><code>[1, "a", true]</code></td><td>trailing commas are allowed</td></tr>
+<tr><td>Dictionary</td><td><code>{"a": 1, 2: "b"}</code></td><td>keys can be any value</td></tr>
+<tr><td>Function</td><td><code>function(x) { return x * x; }</code></td><td></td></tr>
+<tr><td>Type</td><td><code>Integer</code>, <code>Type(x)</code></td><td></td></tr>
+</table>
+<p>Values are printed as in the reference implementation: <code>[1,2]</code>,
+<code>{a:1}</code>, <code>1.5</code>, <code>&lt;Function f&gt;</code>, <code>&lt;Type Integer&gt;</code>.</p>
+</section>
+
+<section id="Variables and constants">
+<h2>Variables and constants</h2>
+<pre>var x = 1, y;          # y is null
+const limit = 10;      # can not be reassigned
+x += 2;                # also -= *= /= //= %= ^=</pre>
+<p>Identifiers consist of letters, digits and <code>_</code> and must not start with a digit.
+Functions can only access their own variables, globals and the members of their class or
+namespace, not the local variables of an enclosing function or block (use parameters or
+closures instead).</p>
+</section>
+
+<section id="Operators">
+<h2>Operators</h2>
+<p>From the strongest to the weakest binding:</p>
+<table>
+<tr><td><code>a.b  a[i]  f(x)</code></td><td>member, item, call</td></tr>
+<tr><td><code>^</code></td><td>power; <code>Integer ^ Integer</code> is an Integer, a Real for negative exponents</td></tr>
+<tr><td><code>-a  +a</code></td><td>sign (<code>-2^2</code> is <code>-4</code>)</td></tr>
+<tr><td><code>*  /  //  %</code></td><td><code>/</code> always gives a Real; <code>//</code> rounds down, <code>a % b</code> is never negative</td></tr>
+<tr><td><code>+  -</code></td><td><code>+</code> also concatenates strings</td></tr>
+<tr><td><code>&lt;&lt;  &gt;&gt;  &gt;&gt;&gt;</code></td><td>shifts (an extension of this implementation)</td></tr>
+<tr><td><code>a:b</code></td><td>range (<code>a+1:b</code> is <code>(a+1):b</code>)</td></tr>
+<tr><td><code>==  !=  &lt;  &lt;=  &gt;  &gt;=  typeof</code></td><td>numbers compare by value (<code>1 == 1.0</code>), strings and arrays are ordered lexicographically</td></tr>
+<tr><td><code>not</code></td><td>(<code>not a == b</code> is <code>not (a == b)</code>); bitwise for Integers</td></tr>
+<tr><td><code>and</code></td><td>bitwise for Integers</td></tr>
+<tr><td><code>or  xor</code></td><td>bitwise for Integers</td></tr>
+<tr><td><code>=  +=  -=  ...</code></td><td>assignment</td></tr>
+</table>
+<p>Division by zero with <code>//</code> and <code>%</code> is an error.</p>
+</section>
+
+<section id="Control flow">
+<h2>Control flow</h2>
+<pre>if x &gt; 0 then print("positive"); else print("not positive");
+while i &lt; 10 do i += 1;
+do i -= 1; while i &gt; 0;
+for var k in 0:10 do print(k);     # declares k
+for k in [1, 2, 3] do print(k);    # assigns to the existing variable k
+for 0:3 do print("three times");
+for var key in {"a": 1} do print(key);
+switch x then {
+    case 1 do print("one");
+    default print("something else");
+}
+try error("boom"); catch var e do print(e);
+throw "message";</pre>
+<p><code>break</code> and <code>continue</code> work in all loops.</p>
+</section>
+
+<section id="Functions">
+<h2>Functions</h2>
+<pre>function area(width, height = width) { return width * height; }
+print(area(3));                 # 9
+print(area(height = 2, width = 3));
+var square = function(x) { return x * x; };
+var n = 3;
+var times = function [n] (x) { return n * x; };   # closure: n is copied</pre>
+<p>Default values must be constant expressions (literals and operators). A function
+<code>__main__</code> is the main function of a module.</p>
+</section>
+
+<section id="Classes">
+<h2>Classes</h2>
+<pre>class Animal {
+private:
+    var name;
+public:
+    constructor(name) { this.name = name; }
+    function speak() { print(name + " makes a sound"); }
+    static function create(name) { return Animal(name); }
+    function __str__() { return "Animal " + name; }
+}
+class Dog : Animal {
+public:
+    constructor(name) : super(name) { }
+    overridden function speak() { print("Woof"); super.speak(); }
+}
+abstract class Shape {
+public:
+    abstract function area;
+}</pre>
+</section>
+
+<section id="Namespaces and use">
+<h2>Namespaces and use</h2>
+<pre>namespace geometry {
+    function square(x) { return x * x; }
+}
+print(geometry.square(3));
+use geometry.square;               # makes it accessible as square
+use geometry.square as sq;         # ... or under another name
+use namespace math;                # makes all members of math accessible
+from geometry use square as s;
+print(sqrt(16) + sq(2) + s(3));</pre>
+<p>A <code>use</code> directive on the top level of a file applies to the whole file.</p>
+</section>
+
+<section id="Modules, imports and include">
+<h2>Modules, imports and include</h2>
+<pre>module utils;                      # optional: else the file name is the module name
+import utils;                      # utils.hello()
+import utils.hello;                # hello()
+from utils import hello;
+include "lib/helpers.tscript";     # inserts the declarations of another file</pre>
+<p>Imports are resolved when the program runs; imported modules run their main code once.
+Included files are relative to the including file and become part of it.</p>
+</section>
+
+<section id="Graphics and events">
+<h2>Graphics and events</h2>
+<p>The builtin namespaces <code>turtle</code> and <code>canvas</code> draw into the
+<i>Tscript Graphics</i> tool window (or a window when run outside of the IDE).</p>
+<pre>turtle.move(50); turtle.turn(90); turtle.color(1, 0, 0); turtle.move(50);
+
+canvas.setFillColor(1, 1, 0);
+canvas.fillRect(10, 10, 100, 50);
+function onClick(event) { canvas.circle(event.x, event.y, 5); }
+function onTick(event) { }        # every 20 ms
+setEventHandler("canvas.mousedown", onClick);
+setEventHandler("timer", onTick);
+enterEventMode();                 # until quitEventMode() is called</pre>
+<p>Events: <code>timer</code>, <code>canvas.mousemove</code>, <code>canvas.mousedown</code>,
+<code>canvas.mouseup</code>, <code>canvas.mouseout</code>, <code>canvas.keydown</code>,
+<code>canvas.keyup</code>, <code>canvas.resize</code>. Sounds are played with
+<code>audio.Sound</code>.</p>
+</section>
+
+<section id="Project files">
+<h2>Project files</h2>
+<pre>src src                 # source directory (repeatable)
+out out                 # compiled files
+run main                # the module to run
+package tdk             # e.g. the Tscript Development Kit (std)
+native com.example.Fn   # a native function written in Java
+jit on                  # the JIT compiler (default: on)
+checkstyle on           # the style checks of the reference implementation</pre>
+<p>With <i>Tools | Export Tscript Program as Runnable JAR</i> a program can be passed on: the
+JAR runs with <code>java -jar program.jar</code>.</p>
+</section>
+
+<section id="Differences to the reference implementation">
+<h2>Differences to the reference implementation</h2>
+<p>This implementation follows the reference implementation
+(<a href="https://github.com/TGlas/tscript">github.com/TGlas/tscript</a>) and adds features:
+modules and imports, <code>switch</code>, <code>enum</code>, <code>const</code>,
+<code>abstract</code> and <code>overridden</code>, <code>typeof</code>, native functions,
+<code>__str__</code>, based integers and shifts, dictionaries with keys of any type,
+truthiness of values in conditions and a JIT compiler. See <code>whats new.md</code> of the
+repository.</p>
+</section>

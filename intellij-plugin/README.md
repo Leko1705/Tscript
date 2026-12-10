@@ -8,7 +8,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - Syntax highlighting and semantic highlighting (functions, methods, classes, parameters, locals,
   globals, fields, constants, builtins, ...), configurable in *Settings | Editor | Color Scheme | Tscript*
 - Code completion: keywords, everything in scope, class/namespace/enum/module members, members of
-  builtin types (`"abc".size()`, `[1].push(2)`), modules in imports, named arguments
+  builtin types (`"abc".size()`, `[1].push(2)`) and namespaces (`math.sqrt`, `canvas.line`), modules
+  in imports, named arguments; names of `use` directives and of included files
 - Parameter info (`Ctrl+P`) and quick documentation (`Ctrl+Q`), taken from the comments above a declaration.
   Block comments (`#* ... *#`) are documentation: they have the doc comment color, their text is
   markdown, and *Render Documentation* (reader mode, or the gutter icon) shows them rendered in place, like KDoc
@@ -48,7 +49,7 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
   (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
 - A file without `module` declaration is the module named after the file (`main.tscript` is module
-  `main`), the same as for the compiler. The name must be a valid module name (letters and `_`)
+  `main`), the same as for the compiler. The name must be a valid module name (letters, digits and `_`)
 - Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the
   `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
   names, attributes like `stack=`, builtins like `Function<print>` (colors under
@@ -60,6 +61,17 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   file without one that a project file runs, and next to `run` lines; right click a
   `.tsrt` file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
+
+**Graphics, documentation and export**
+- The *Tscript Graphics* tool window shows the canvas and the turtle of the running program; mouse,
+  keyboard and resize events of the canvas are sent to the program (the run configuration passes
+  the port with `-Dtscript.view.port`)
+- The *Tscript Documentation* tool window: a language reference and the documentation of all
+  builtin functions, types and namespaces (from the runtime's prelude), with search
+- *Tools | Export Tscript Program as Runnable JAR* packages the program of a project file with the
+  runtime; the JAR runs with `java -jar`
+- `checkstyle on` in the project file enables the style checks of the reference implementation,
+  also while typing
 
 **Debugging**
 - *Debug* a Tscript run configuration: the program is started with `--debug-port` and the IDE
