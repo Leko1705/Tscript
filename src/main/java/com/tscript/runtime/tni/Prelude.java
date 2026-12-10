@@ -34,6 +34,9 @@ public final class Prelude {
 
     public static final String RESOURCE = "tscript/prelude.tscript";
 
+    /** The top level namespace whose declarations are no builtins. */
+    public static final String INTERNAL = "internal";
+
     /** The suffix of the name of a constructor declaration, e.g. {@code String@constructor}. */
     public static final String CONSTRUCTOR = "@constructor";
 
@@ -144,6 +147,12 @@ public final class Prelude {
         for (TCDefinitionTree def : root.definitions) {
             if (def instanceof TCNamespaceTree namespace) {
                 readNamespace(namespace.name, namespace, parameters);
+                if (!namespace.name.equals(INTERNAL)) {
+                    // a builtin namespace, e.g. math
+                    if (builtins.contains(def.name))
+                        throw invalid(def, "'" + def.name + "' is declared twice");
+                    builtins.add(def.name);
+                }
                 continue;
             }
             readDeclaration("", def, parameters);
@@ -188,8 +197,11 @@ public final class Prelude {
                         throw invalid(member, "method '" + typeName + "." + method.name + "' must be declared native");
                     put(parameters, typeName + "." + method.name, toParameters(method.parameters), member);
                 }
+                else if (member instanceof TCVarDefsTree) {
+                    // attributes created by the runtime, documented in the prelude
+                }
                 else if (member != null) {
-                    throw invalid(member, "native classes may only contain native functions and a native constructor");
+                    throw invalid(member, "native classes may only contain native functions, a native constructor and attributes");
                 }
             }
         }

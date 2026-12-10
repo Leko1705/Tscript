@@ -3,6 +3,7 @@ package com.tscript.runtime.core;
 import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.tni.Prelude;
+import com.tscript.runtime.tni.natfuncs.lib.*;
 import com.tscript.runtime.tni.natfuncs.std.*;
 import com.tscript.runtime.typing.*;
 
@@ -37,8 +38,6 @@ public class Builtins {
                 new NativeConfirm(),
                 new NativeDeepcopy(),
                 new NativeError(),
-                new NativeExists(),
-                new NativeListKeys(),
                 new NativeLocalTime(),
                 new NativePrompt(),
                 new NativeSame(),
@@ -47,9 +46,17 @@ public class Builtins {
                 new NativeWait(),
                 new NativeSetEventHandler(),
                 new NativeEnterEventMode(),
-                new NativeQuitEventMode())) {
+                new NativeQuitEventMode(),
+                new NativeTerminate())) {
             map.put(function.getName(), function);
         }
+
+        for (NativeFunction function : StorageFunctions.all())
+            map.put(function.getName(), function);
+
+        // the builtin namespaces
+        for (Type namespace : List.of(MathLib.create(), TurtleLib.create(), CanvasLib.create(), AudioLib.create()))
+            map.put(namespace.getName(), namespace);
 
         return map;
     }

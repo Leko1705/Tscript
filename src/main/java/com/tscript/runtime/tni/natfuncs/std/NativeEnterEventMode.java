@@ -1,5 +1,7 @@
 package com.tscript.runtime.tni.natfuncs.std;
 
+import com.tscript.runtime.view.EventLoop;
+
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.typing.TObject;
@@ -15,10 +17,10 @@ public final class NativeEnterEventMode extends NativeFunction {
 
     @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
-        if (!env.getCurrentThread().isMainThread()){
-            env.reportRuntimeError("event manager is only runnable from main thread");
+        if (env.getCurrentThread() != env.getCurrentThread().getVM().getMainThread()){
+            env.reportRuntimeError("enterEventMode can only be called by the main thread of the program");
             return null;
         }
-        return EventManager.getInstance().enterEventMode(env);
+        return EventLoop.of(env.getCurrentThread().getVM()).enterEventMode(env.getCurrentThread());
     }
 }

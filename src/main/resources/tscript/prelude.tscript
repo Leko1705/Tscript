@@ -12,8 +12,11 @@
  *  - A 'native class' declares a builtin type. 'native constructor(...)' declares
  *    the parameters of the type's constructor, 'native function' its methods and
  *    'static native function' its static methods.
- *  - Declarations inside a top level namespace are not builtins. They describe
- *    types programs can not name directly (e.g. the native thread object).
+ *  - A top level namespace is a builtin namespace (e.g. math), except for the
+ *    namespace 'internal': its declarations describe types programs can not name
+ *    directly (e.g. the native thread object).
+ *  - Native classes may declare attributes with 'var' (e.g. the attributes of event
+ *    objects); they only document the attributes the runtime creates.
  *  - Default values must be literals (numbers, strings, booleans or null).
  *
  * The compiler, the runtime and the IntelliJ plugin all read this file.
@@ -154,6 +157,10 @@ public:
     # Sorts the array, optionally with a comparator function(a, b) returning true if a < b.
     native function sort(comparator = null);
 
+    # Returns a new array with the items from start (inclusive) to end (exclusive).
+    # Negative positions count from the end of the array.
+    native function slice(start, end);
+
     # Returns a new array with the items of both arrays.
     static native function concat(first, second);
 }
@@ -177,6 +184,10 @@ public:
 
     # Returns an array of all values.
     native function values();
+
+    # Returns a new dictionary with the entries of both dictionaries; for keys contained
+    # in both the value of the second dictionary is used.
+    static native function merge(first, second);
 }
 
 # Prints the given value followed by a line break.
@@ -200,10 +211,10 @@ native function deepcopy(value);
 # Raises a runtime error with the given message.
 native function error(message);
 
-# Checks whether a global variable or function with the given name exists.
+# Checks whether a value is saved (see save) under the given key.
 native function exists(key);
 
-# Returns the names of all global variables and functions.
+# Returns the keys of all saved values (see save).
 native function listKeys();
 
 # Returns the local time in milliseconds since the epoch (as Real).
@@ -232,6 +243,232 @@ native function enterEventMode();
 
 # Leaves the event loop; enterEventMode() returns the given value.
 native function quitEventMode(value = null);
+
+
+# Ends the program immediately (as exit(0)).
+native function terminate();
+
+# Returns the value saved under the given key (see save).
+native function load(key);
+
+# Saves a value persistently under the given key, so that it can be loaded by later runs.
+# null, booleans, numbers, strings, arrays and dictionaries (with String keys) can be saved.
+native function save(key, value);
+
+
+# Mathematical functions. Unless stated otherwise, they return Reals; angles are radians.
+namespace math {
+    # The constant pi.
+    native function pi();
+    # Euler's constant e.
+    native function e();
+    # The absolute value (an Integer for an Integer argument).
+    native function abs(x);
+    # The square root.
+    native function sqrt(x);
+    # The cubic root.
+    native function cbrt(x);
+    # The argument rounded down.
+    native function floor(x);
+    # The argument rounded to the nearest integer.
+    native function round(x);
+    # The argument rounded up.
+    native function ceil(x);
+    # The sine.
+    native function sin(x);
+    # The cosine.
+    native function cos(x);
+    # The tangent.
+    native function tan(x);
+    # The hyperbolic sine.
+    native function sinh(x);
+    # The hyperbolic cosine.
+    native function cosh(x);
+    # The hyperbolic tangent.
+    native function tanh(x);
+    # The inverse sine.
+    native function asin(x);
+    # The inverse cosine.
+    native function acos(x);
+    # The inverse tangent.
+    native function atan(x);
+    # The angle of the point (x, y), in the range -pi to pi.
+    native function atan2(y, x);
+    # The inverse hyperbolic sine.
+    native function asinh(x);
+    # The inverse hyperbolic cosine.
+    native function acosh(x);
+    # The inverse hyperbolic tangent.
+    native function atanh(x);
+    # e to the power of x.
+    native function exp(x);
+    # The natural logarithm.
+    native function log(x);
+    # The logarithm to base 2.
+    native function log2(x);
+    # The logarithm to base 10.
+    native function log10(x);
+    # base to the power of exponent.
+    native function pow(base, exponent);
+    # The sign: -1, 0 or 1 (an Integer for an Integer argument).
+    native function sign(x);
+    # The smaller argument.
+    native function min(a, b);
+    # The larger argument.
+    native function max(a, b);
+    # A random number in the range 0 (inclusive) to 1 (exclusive).
+    native function random();
+}
+
+# The turtle: a robot with a pen that draws while it moves. The visible area ranges
+# from -100 to 100 in both directions; the turtle starts at the origin facing upwards.
+namespace turtle {
+    # Places the turtle at (x, y), facing in the given direction (0 is upwards); the color becomes black.
+    native function reset(x = 0, y = 0, degrees = 0, down = true);
+    # Moves the turtle forward (backward for negative distances), drawing a line if the pen is down.
+    native function move(distance);
+    # Turns the turtle clockwise by the given angle in degrees.
+    native function turn(degrees);
+    # Sets the color of the pen; the components are in the range 0 to 1.
+    native function color(red, green, blue);
+    # Lowers (true) or lifts (false) the pen.
+    native function pen(down);
+}
+
+# The canvas: a rectangular area of pixels for drawing shapes, text and images.
+# The origin is the top left corner, y grows downwards.
+namespace canvas {
+    # The width of the canvas (or drawing target) in pixels.
+    native function width();
+    # The height of the canvas (or drawing target) in pixels.
+    native function height();
+    # Sets the line width (a positive number).
+    native function setLineWidth(width);
+    # Sets the line color; the components are in the range 0 to 1.
+    native function setLineColor(red, green, blue, alpha = 1.0);
+    # Sets the fill color; the components are in the range 0 to 1.
+    native function setFillColor(red, green, blue, alpha = 1.0);
+    # Sets the font, e.g. setFont("Helvetica", 16).
+    native function setFont(fontface, fontsize);
+    # Sets the text alignment: "left", "center" or "right".
+    native function setTextAlign(alignment);
+    # Fills the whole canvas with the fill color and resets the transformation.
+    native function clear();
+    # Draws a line.
+    native function line(x1, y1, x2, y2);
+    # Draws the outline of a rectangle.
+    native function rect(left, top, width, height);
+    # Fills a rectangle.
+    native function fillRect(left, top, width, height);
+    # Fills a rectangle and draws its outline.
+    native function frameRect(left, top, width, height);
+    # Draws the outline of a circle.
+    native function circle(x, y, radius);
+    # Fills a circle.
+    native function fillCircle(x, y, radius);
+    # Fills a circle and draws its outline.
+    native function frameCircle(x, y, radius);
+    # Draws the lines connecting the points [[x1, y1], [x2, y2], ...], closed connects the last with the first point.
+    native function curve(points, close = false);
+    # Fills the polygon with the given points.
+    native function fillArea(points);
+    # Fills the polygon with the given points and draws its outline.
+    native function frameArea(points);
+    # Draws text with the fill color; (x, y) is the top of the text.
+    native function text(x, y, str);
+    # Resets the transformation.
+    native function reset();
+    # Moves the origin of the coordinate system by (dx, dy).
+    native function shift(dx, dy);
+    # Scales the coordinate system.
+    native function scale(factor);
+    # Rotates the coordinate system clockwise by the angle in radians.
+    native function rotate(angle);
+    # Transforms coordinates (x, y) into A (x, y) + b, with the matrix A = [[A11, A12], [A21, A22]] and b = [b1, b2].
+    native function transform(A, b);
+    # Draws onto the given Bitmap instead of the canvas (null: the canvas).
+    native function setDrawingTarget(bitmap = null);
+    # Sets the opacity of all drawing operations (0 to 1).
+    native function setOpacity(alpha);
+    # Paints a Bitmap (null: the canvas) at (x, y).
+    native function paintImage(x, y, source);
+    # Paints the section (sx, sy, sw, sh) of a Bitmap (null: the canvas) into the rectangle (dx, dy, dw, dh).
+    native function paintImageSection(dx, dy, dw, dh, source, sx, sy, sw, sh);
+    # The color of a pixel as [red, green, blue, alpha], each in the range 0 to 255.
+    native function getPixel(x, y);
+    # Sets the color of a pixel to data = [red, green, blue, alpha].
+    native function setPixel(x, y, data);
+
+    # An image for offline drawing: Bitmap(width, height) or Bitmap(dataUri).
+    native class Bitmap {
+    public:
+        native constructor(resourceOrWidth, height = null);
+        # The width in pixels.
+        native function width();
+        # The height in pixels.
+        native function height();
+    }
+
+    # The event of "canvas.resize".
+    native class ResizeEvent {
+    public:
+        var width;
+        var height;
+    }
+
+    # The event of "canvas.mousemove".
+    native class MouseMoveEvent {
+    public:
+        var x;
+        var y;
+        var buttons;
+        var shift;
+        var control;
+        var alt;
+        var meta;
+    }
+
+    # The event of "canvas.mousedown" and "canvas.mouseup".
+    native class MouseButtonEvent {
+    public:
+        var x;
+        var y;
+        var button;
+        var buttons;
+        var shift;
+        var control;
+        var alt;
+        var meta;
+    }
+
+    # The event of "canvas.keydown" and "canvas.keyup".
+    native class KeyboardEvent {
+    public:
+        var key;
+        var shift;
+        var control;
+        var alt;
+        var meta;
+    }
+}
+
+# Audio playback.
+namespace audio {
+    # A sound sample: Sound(buffers, sampleRate) with one array of numbers in the range
+    # -1 to 1 per channel, or Sound(dataUri) for a WAV, AIFF or AU file.
+    native class Sound {
+    public:
+        native constructor(buffers, sampleRate = null);
+        # Plays the sound (asynchronously).
+        native function play();
+        # Plays the sound repeatedly.
+        native function startLoop();
+        # Stops playing the sound repeatedly.
+        native function stopLoop();
+        # Checks whether the sound is played repeatedly.
+        native function looping();
+    }
+}
 
 
 namespace internal {

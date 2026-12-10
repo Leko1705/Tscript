@@ -18,9 +18,11 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
     private static final Prelude.Ref HAS_DECL = Prelude.ref("Dictionary.has");
     private static final Prelude.Ref KEYS_DECL = Prelude.ref("Dictionary.keys");
     private static final Prelude.Ref VALUES_DECL = Prelude.ref("Dictionary.values");
+    private static final Prelude.Ref MERGE_DECL = Prelude.ref("Dictionary.merge");
 
     public static final Type TYPE =
             Type.newBuilder("Dictionary")
+                    .addMember(Member.of(Visibility.PUBLIC, false, "merge", new MergeStaticMethod()))
                     .setConstructor((env, params) -> {
                         TObject value = params.get(0);
 
@@ -187,4 +189,33 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
             return new TArray(new ArrayList<>(content.values()));
         }
     }
+
+    /** merge(first, second): a new dictionary with the entries of both, those of second win. */
+    private static class MergeStaticMethod extends NativeFunction {
+
+        MergeStaticMethod() {
+            super(MERGE_DECL);
+        }
+
+        @Override
+        public String getName() {
+            return "merge";
+        }
+
+        @Override
+        public TObject evaluate(Environment env, List<TObject> arguments) {
+            if (!(arguments.get(0) instanceof TDictionary first)) {
+                env.reportRuntimeError("argument 'first' of Dictionary.merge must be a Dictionary; got " + arguments.get(0).getType().getName());
+                return null;
+            }
+            if (!(arguments.get(1) instanceof TDictionary second)) {
+                env.reportRuntimeError("argument 'second' of Dictionary.merge must be a Dictionary; got " + arguments.get(1).getType().getName());
+                return null;
+            }
+            Map<TObject, TObject> merged = new LinkedHashMap<>(first.getValue());
+            merged.putAll(second.getValue());
+            return new TDictionary(merged);
+        }
+    }
+
 }

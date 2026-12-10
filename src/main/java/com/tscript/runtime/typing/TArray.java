@@ -21,6 +21,7 @@ public class TArray extends PrimitiveObject<List<TObject>>
     private static final Prelude.Ref VALUES_DECL = Prelude.ref("Array.values");
     private static final Prelude.Ref SORT_DECL = Prelude.ref("Array.sort");
     private static final Prelude.Ref CONCAT_DECL = Prelude.ref("Array.concat");
+    private static final Prelude.Ref SLICE_DECL = Prelude.ref("Array.slice");
 
     public static final Type TYPE =
             Type.newBuilder("Array")
@@ -37,7 +38,8 @@ public class TArray extends PrimitiveObject<List<TObject>>
                         }
 
                         else if (size_or_other instanceof TArray other){
-                            return new TArray(other.getValue());
+                            // a (shallow) copy of the other array
+                            return new TArray(new ArrayList<>(other.getValue()));
                         }
 
                         env.reportRuntimeError("can not convert " + size_or_other.getType() + " to Array");
@@ -64,7 +66,8 @@ public class TArray extends PrimitiveObject<List<TObject>>
                 "remove", Member.of(Visibility.PUBLIC, false, "remove", new RemoveMethod()),
                 "keys", Member.of(Visibility.PUBLIC, false, "keys", new KeysMethod()),
                 "values", Member.of(Visibility.PUBLIC, false, "values", new ValuesMethod()),
-                "sort", Member.of(Visibility.PUBLIC, false, "sort", new SortMethod())
+                "sort", Member.of(Visibility.PUBLIC, false, "sort", new SortMethod()),
+                "slice", Member.of(Visibility.PUBLIC, false, "slice", new SliceMethod())
         ));
     }
 
@@ -350,6 +353,46 @@ public class TArray extends PrimitiveObject<List<TObject>>
 
     }
 
+
+    /**
+     * slice(start, end): a new array with the items from start (inclusive) to end (exclusive).
+     * As in the reference implementation (JavaScript), negative positions count from the end
+     * and positions outside of the array are clipped.
+     */
+    private class SliceMethod extends NativeFunction {
+
+        SliceMethod() {
+            super(SLICE_DECL);
+        }
+
+        @Override
+        public String getName() {
+            return "slice";
+        }
+
+        @Override
+        public TObject evaluate(Environment env, List<TObject> arguments) {
+            if (!(arguments.get(0) instanceof TInteger start)) {
+                env.reportRuntimeError("argument 'start' of Array.slice must be an Integer; got " + arguments.get(0).getType().getName());
+                return null;
+            }
+            if (!(arguments.get(1) instanceof TInteger end)) {
+                env.reportRuntimeError("argument 'end' of Array.slice must be an Integer; got " + arguments.get(1).getType().getName());
+                return null;
+            }
+            List<TObject> items = getValue();
+            int size = items.size();
+            int from = clip(start.getValue(), size);
+            int to = clip(end.getValue(), size);
+            if (to <= from) return new TArray(new ArrayList<>());
+            return new TArray(new ArrayList<>(items.subList(from, to)));
+        }
+
+        private static int clip(int position, int size) {
+            if (position < 0) return Math.max(0, size + position);
+            return Math.min(position, size);
+        }
+    }
 
     public static class ConcatStaticMethod extends NativeFunction {
 

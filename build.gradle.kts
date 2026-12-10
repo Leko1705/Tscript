@@ -22,6 +22,8 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // canvas and turtle are not shown in windows during the tests
+    systemProperty("java.awt.headless", "true")
 }
 
 application {
