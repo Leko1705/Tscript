@@ -238,8 +238,8 @@ public class UsageApplier {
             node.sym = sym;
 
             if (sym.owner == scope.enclosing){
-                // in current class
-                if (inSuperConstructorParams)
+                // in current class (static members exist before the object is constructed)
+                if (inSuperConstructorParams && !sym.modifiers.contains(Modifier.STATIC))
                     throw Errors.canNotUseBeforeConstructorCalled(node.location, node.name);
             }
             if (inStaticContext

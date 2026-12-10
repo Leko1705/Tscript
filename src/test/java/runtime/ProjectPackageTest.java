@@ -34,9 +34,30 @@ public class ProjectPackageTest {
                     print(Thread.currentThread().name() == x.name());
                 });
                 x.start();
+                print(Type(x) == Thread);
+                print(Type(Thread.currentThread()) == Thread);
+                print(Thread.currentThread());
+
+                # a subclass of the native class Thread
+                class Worker : Thread {
+                public:
+                    var task;
+                    constructor(task) : super(function() { print("working on " + Thread.currentThread().task); }) {
+                        this.task = task;
+                    }
+                }
+                var w = Worker("w");
+                w.start();
+                try Thread(42); catch var e do print(e);
                 """));
         project.addPackage(TDK);
-        Assertions.assertEquals("true\ntrue\ntrue\nexit code: 0\n", TestProjects.run(project));
+        String output = TestProjects.run(project);
+        Assertions.assertTrue(output.contains("true\ntrue\nMain-Thread\n"), output);
+        for (String line : new String[]{"working on w", "IllegalTypeError for runnable: <Type Function> expected; got <Type Integer>"})
+            Assertions.assertTrue(output.contains(line + "\n"), output);
+        Assertions.assertEquals(5, output.split("true\n", -1).length - 1, output);
+        Assertions.assertFalse(output.contains("false"), output);
+        Assertions.assertTrue(output.endsWith("exit code: 0\n"), output);
     }
 
     @Test

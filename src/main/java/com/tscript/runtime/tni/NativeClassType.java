@@ -83,7 +83,21 @@ public final class NativeClassType implements Type {
 
         NativeObject object = impl.construct(thread, arguments);
         if (object == null) return null;
+        return attach(thread, impl, object) ? object : null;
+    }
 
+    /**
+     * Makes an object, which was created by the Java implementation but not by the native
+     * constructor, an instance of this class (e.g. the main thread, an instance of {@code Thread}).
+     * @return false if an error was reported
+     */
+    public boolean adopt(TThread thread, NativeObject object) {
+        if (object.nativeMembers().type == this) return true;
+        NativeClass impl = implementation(thread);
+        return impl != null && attach(thread, impl, object);
+    }
+
+    private boolean attach(TThread thread, NativeClass impl, NativeObject object) {
         NativeObject.Members members = object.nativeMembers();
         members.type = this;
         members.layout = layout;
@@ -94,7 +108,7 @@ public final class NativeClassType implements Type {
                 if (method == null) {
                     thread.reportRuntimeError("native class " + name + ": the Java implementation "
                             + impl.getClass().getName() + " does not define the method '" + declared.name() + "'");
-                    return null;
+                    return false;
                 }
                 NativeFunction bound = method.bind(module.getNativeDeclaration(declared.nativeIndex()).getParameters(module.getPool()));
                 bound.setOwner(object);
@@ -105,12 +119,12 @@ public final class NativeClassType implements Type {
                 if (field == null) {
                     thread.reportRuntimeError("native class " + name + ": the Java implementation "
                             + impl.getClass().getName() + " does not define the field '" + declared.name() + "'");
-                    return null;
+                    return false;
                 }
                 members.put(new DeclaredMember(field, declared.visibility(), declared.mutable()));
             }
         }
-        return object;
+        return true;
     }
 
     /** Links the instance of a native class to the object of the subclass it is the super object of. */

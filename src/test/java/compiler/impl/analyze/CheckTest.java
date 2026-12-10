@@ -38,7 +38,8 @@ public class CheckTest {
 
         check("var x = function(){ var x; };", true);
         check("var x = function[x](){ var x; };", false);
-        check("var x = function[y](){ var x; };", true);
+        check("var y; var x = function[y](){ var x; };", true);
+        check("var x = function[y](){ var x; };", false); // y is not defined
         check("var x = function[](x){ var x; };", false);
         check("var x = function[](y){ var x; };", true);
 

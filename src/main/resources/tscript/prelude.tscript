@@ -469,24 +469,3 @@ namespace audio {
         native function looping();
     }
 }
-
-
-namespace internal {
-
-    # The native thread object created by Thread_spawn_native (see Thread in std.tscript).
-    native class Thread {
-    public:
-        # The name of the thread.
-        native function name();
-
-        # The id of the thread.
-        native function id();
-
-        # Starts the thread.
-        native function start();
-
-        # Stops the thread.
-        native function stop();
-    }
-
-}

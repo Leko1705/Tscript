@@ -134,6 +134,13 @@ public class HierarchyResolver {
         }
 
         @Override
+        public Void visitFromImport(TCFromImportTree node, Hierarchy hierarchy) {
+            String name = node.importChain.get(node.importChain.size()-1);
+            hierarchy.children.put(name, new Hierarchy(node.sym));
+            return null;
+        }
+
+        @Override
         public Void visitFunction(TCFunctionTree node, Hierarchy hierarchy) {
             hierarchy = new Hierarchy(node.sym);
             return super.visitFunction(node, hierarchy);

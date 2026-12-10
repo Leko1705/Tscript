@@ -2,7 +2,7 @@ package com.tscript.runtime.core;
 
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
-import com.tscript.runtime.tni.Prelude;
+import com.tscript.runtime.tni.NativeObject;
 import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
@@ -14,13 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-public class TThread extends Thread implements Environment, TObject {
+public class TThread extends Thread implements Environment, NativeObject {
 
-    private static final Prelude.Ref NAME_DECL = Prelude.ref("internal.Thread.name");
-    private static final Prelude.Ref ID_DECL = Prelude.ref("internal.Thread.id");
-    private static final Prelude.Ref START_DECL = Prelude.ref("internal.Thread.start");
-    private static final Prelude.Ref STOP_DECL = Prelude.ref("internal.Thread.stop");
-
+    /**
+     * The type of threads that are not (yet) instances of the native class {@code Thread} of
+     * the tdk (std.tscript): the main thread before {@code Thread.currentThread()} was called.
+     */
     public static final Type TYPE = Type.newBuilder("Thread")
             .setAbstract(true)
             .setConstructor(((env, params) -> {
@@ -30,19 +29,6 @@ public class TThread extends Thread implements Environment, TObject {
 
     private final TscriptVM vm;
 
-    /**
-     * The Tscript object that represents this thread in programs (an instance of the tdk's
-     * {@code std.Thread}), or null if there is none (e.g. the main thread).
-     */
-    private volatile TObject wrapper;
-
-    public TObject getWrapper() {
-        return wrapper;
-    }
-
-    public void setWrapper(TObject wrapper) {
-        this.wrapper = wrapper;
-    }
     private final Callable baseFunction;
     private final List<TObject> arguments;
 
@@ -55,12 +41,11 @@ public class TThread extends Thread implements Environment, TObject {
     protected TObject returnValue;
     protected int frameStackExitThreshold = 0;
 
-    private final Map<String, Member> members = new HashMap<>(Map.of(
-            "name", Member.of(Visibility.PUBLIC, false, "name", new NameMethod()),
-            "id", Member.of(Visibility.PUBLIC, false, "id", new IdMethod()),
-            "start", Member.of(Visibility.PUBLIC, false, "start", new StartMethod()),
-            "stop", Member.of(Visibility.PUBLIC, false, "stop", new StopMethod())
-    ));
+    /**
+     * A thread is an instance of the native class {@code Thread} of the tdk (std.tscript),
+     * see {@link com.tscript.runtime.tni.natfuncs.std.threading.ThreadClass}.
+     */
+    private final Members members = new Members();
 
     public TThread(TscriptVM vm, Callable callable, List<TObject> args, Function<TThread, Interpreter> interpreterSupplier) {
         this.vm = vm;
@@ -68,14 +53,24 @@ public class TThread extends Thread implements Environment, TObject {
         this.arguments = args;
 
         interpreter = interpreterSupplier.apply(this);
+
+        members.defineMethod(new NameMethod());
+        members.defineMethod(new IdMethod());
+        members.defineMethod(new StartMethod());
+        members.defineMethod(new StopMethod());
+    }
+
+    @Override
+    public Members nativeMembers() {
+        return members;
     }
 
     @Override
     public String getDisplayName() {
-        String threadName = Thread.currentThread().getName();
-        if (threadName.equals("main"))
-            threadName = "Main-Thread";
-        return threadName;
+        // the main thread of the VM runs on the Java thread that started the VM
+        if (vm.getMainThread() == this)
+            return "Main-Thread";
+        return getName();
     }
 
     @Override
@@ -426,17 +421,8 @@ public class TThread extends Thread implements Environment, TObject {
 
     @Override
     public Type getType() {
-        return TYPE;
-    }
-
-    @Override
-    public Iterable<Member> getMembers() {
-        return members.values();
-    }
-
-    @Override
-    public Member loadMember(String name) {
-        return members.get(name);
+        Type type = members.getType();
+        return type != null ? type : TYPE;
     }
 
     public VirtualFrame topVirtualFrame() {
@@ -455,7 +441,6 @@ public class TThread extends Thread implements Environment, TObject {
     private class NameMethod extends NativeFunction {
 
         NameMethod() {
-            super(NAME_DECL);
         }
 
         @Override
@@ -465,14 +450,13 @@ public class TThread extends Thread implements Environment, TObject {
 
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
-            return new TString(TThread.this.getName());
+            return new TString(TThread.this.getDisplayName());
         }
     }
 
     private class IdMethod extends NativeFunction {
 
         IdMethod() {
-            super(ID_DECL);
         }
 
         @Override
@@ -489,7 +473,6 @@ public class TThread extends Thread implements Environment, TObject {
     private class StartMethod extends NativeFunction {
 
         StartMethod() {
-            super(START_DECL);
         }
 
         @Override
@@ -508,7 +491,6 @@ public class TThread extends Thread implements Environment, TObject {
     private class StopMethod extends NativeFunction {
 
         StopMethod() {
-            super(STOP_DECL);
         }
 
         @Override

@@ -98,13 +98,8 @@ public class NativeDeclarationTest {
             print(Type.isOfType(1, Integer));
             try print(1, 2); catch var e do print(e);
 
-            # natives of the tdk, registered by its .tsrt files; the methods of the
-            # native thread object are declared in the prelude (internal.Thread)
-            native function Thread_spawn_native(func, daemon);
+            # natives of the tdk, registered by its .tsrt files
             native function isJavaType(type);
-            var thread = Thread_spawn_native(function() {}, false);
-            thread.start();
-            print(Type(thread.id()));
             print(isJavaType(1));
             """;
 
@@ -127,7 +122,6 @@ public class NativeDeclarationTest {
             true
             true
             too many arguments for function 'print'
-            <Type Real>
             false
             exit code: 0
             """;
