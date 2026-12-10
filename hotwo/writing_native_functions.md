@@ -102,3 +102,67 @@ greet();          # prints: hello world!
 ### Important
 The native api purely works <b>by name</b>. This means defining two different
 native functions with the same name won't work, not even across included project files.
+
+
+## Native Classes
+
+A class can be implemented in Java as a whole. The Tscript declaration names
+the native constructor, the native fields and the native methods; it may also
+contain non-native members:
+```javascript
+native class Counter {
+public:
+    native constructor(start = 0);
+    native var count;
+    native function increment(by = 1);
+
+    function twice() { increment(); increment(); }
+}
+```
+
+The Java implementation extends `com.tscript.runtime.tni.NativeClass`. Its
+`construct` method is the native constructor: it creates the instance, an object
+implementing `com.tscript.runtime.tni.NativeObject`, and defines the native fields
+and native methods of the instance. The parameters of the native constructor and
+of the native methods are taken from the Tscript declaration, like for native
+functions:
+```java
+public class CounterClass extends NativeClass {
+
+    public String getName() {
+        return "Counter"; // the name of the Tscript class
+    }
+
+    public NativeObject construct(Environment env, List<TObject> arguments) {
+        return new Counter(((TInteger) arguments.get(0)).getValue());
+    }
+}
+
+public class Counter implements NativeObject {
+
+    private final Members members = new Members();
+
+    Counter(int start) {
+        members.defineField("count", new TInteger(start));
+        members.defineMethod(new NativeFunction() {
+            public String getName() { return "increment"; }
+            public TObject evaluate(Environment env, List<TObject> arguments) {
+                int count = ((TInteger) members.getField("count")).getValue();
+                int by = ((TInteger) arguments.get(0)).getValue();
+                members.setField("count", new TInteger(count + by));
+                return Null.INSTANCE;
+            }
+        });
+    }
+
+    public Members nativeMembers() {
+        return members;
+    }
+}
+```
+The implementation is registered with `native com.example.CounterClass`. The
+runtime gives the native members the visibility of their declaration, adds the
+non-native members to the instance and reports an error if the implementation
+does not define a declared native field or method. Static native methods of
+native classes are native functions (registered by their name), their owner is
+the class.
