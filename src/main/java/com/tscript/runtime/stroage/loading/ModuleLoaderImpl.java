@@ -369,11 +369,12 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         }
 
         private String readString() throws ModuleLoadingException {
-            StringBuilder sb = new StringBuilder();
+            // strings are written as null terminated UTF-8
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
             byte b;
             while ((b = read()) != '\0')
-                sb.append((char) b);
-            return sb.toString();
+                bytes.write(b);
+            return bytes.toString(java.nio.charset.StandardCharsets.UTF_8);
         }
 
     }

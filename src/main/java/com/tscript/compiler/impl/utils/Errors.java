@@ -124,6 +124,26 @@ public class Errors {
         return new CompileException("invalid escape character", location, Phase.PARSING);
     }
 
+    public static CompileException invalidEscapeCharacter(Location location, char c) {
+        return new CompileException("invalid escape sequence '\\" + c + "' (valid are \\\\, \\\", \\/, \\b, \\f, \\n, \\r, \\t and \\uXXXX)", location, Phase.PARSING);
+    }
+
+    public static CompileException invalidUnicodeEscape(Location location) {
+        return new CompileException("invalid unicode escape sequence: '\\u' must be followed by four hexadecimal digits", location, Phase.PARSING);
+    }
+
+    public static CompileException unterminatedString(Location location) {
+        return new CompileException("string literal not terminated before the end of the line", location, Phase.PARSING);
+    }
+
+    public static CompileException missingExponentDigits(Location location) {
+        return new CompileException("missing digits in the exponent of a number", location, Phase.PARSING);
+    }
+
+    public static CompileException integerLiteralTooLarge(Location location) {
+        return new CompileException("integer literal too large (Integers have 32 bits; write a Real like 3000000000.0 instead)", location, Phase.PARSING);
+    }
+
     public static CompileException unexpectedToken(Location location, char c) {
         return new CompileException("unexpected token '" + c + "'", location, Phase.PARSING);
     }

@@ -23,7 +23,7 @@ import java.util.concurrent.Callable;
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
-        new CommandLine(new tscript()).execute(args);
+        System.exit(new CommandLine(new tscript()).execute(args));
     }
 
     @CommandLine.Option(names = {"-p", "--project"}, description = "project file to execute", paramLabel = "project file")

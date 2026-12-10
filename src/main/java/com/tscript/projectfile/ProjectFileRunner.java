@@ -12,6 +12,7 @@ import com.tscript.runtime.debugger.Debugger;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -36,37 +37,25 @@ public class ProjectFileRunner {
             deleteAll(projectFile.getInspectionPath());
 
             for (String sourcePath : projectFile.getSourcePaths()) {
-                Files.walk(Path.of(sourcePath)).forEach(path -> {
+                List<Path> files;
+                try (var stream = Files.walk(Path.of(sourcePath))) {
+                    files = stream.filter(path -> path.toFile().getName().endsWith(".tscript")).sorted().toList();
+                }
+                for (Path path : files) {
                     File file = path.toFile();
-                    if (!file.getName().endsWith(".tscript")) return;
-
                     try {
-                        InputStream in = new FileInputStream(file);
-                        File outFile = new File(projectFile.getFragmentPath() + File.separator + file.getName() + "c");
-                        outFile.getParentFile().mkdirs();
-                        outFile.createNewFile();
-                        OutputStream out = new FileOutputStream(outFile);
-                        compiler.run(in, out, new String[]{"--source", file.getAbsolutePath()});
-
-                        if (projectFile.getInspectionPath() != null) {
-                            outFile = new File(projectFile.getInspectionPath() + File.separator + file.getName() + "i");
-                            outFile.getParentFile().mkdirs();
-                            outFile.createNewFile();
-                            in = new FileInputStream(file);
-                            out = new FileOutputStream(outFile);
-                            inspector.run(in, out, new String[]{"--source", file.getAbsolutePath()});
-                        }
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
+                        compile(compiler, inspector, projectFile, file);
                     }
-                });
+                    catch (CompileException e) {
+                        reportCompileError(file, e);
+                        return COMPILE_ERROR_EXIT_CODE;
+                    }
+                }
             }
         }
-        catch (CompileException e){
-            throw e;
-        }
-        catch (Exception e) {
-            throw new AssertionError(e);
+        catch (IOException e) {
+            System.err.println("error: " + e.getMessage());
+            return COMPILE_ERROR_EXIT_CODE;
         }
 
         TscriptVM vm = VMFactory.newRunnableTscriptVM(projectFile.getRoots(), System.out, System.err);
@@ -79,7 +68,38 @@ public class ProjectFileRunner {
         return vm.execute(projectFile.getBootModule());
     }
 
-    private static void deleteAll(String dir) throws Exception {
+    /** The exit code of a program that could not be compiled. */
+    public static final int COMPILE_ERROR_EXIT_CODE = 1;
+
+    private static void compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file) throws IOException {
+        File outFile = new File(projectFile.getFragmentPath() + File.separator + file.getName() + "c");
+        outFile.getParentFile().mkdirs();
+        try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(outFile)) {
+            compiler.run(in, out, new String[]{"--source", file.getAbsolutePath()});
+        }
+
+        if (projectFile.getInspectionPath() != null) {
+            outFile = new File(projectFile.getInspectionPath() + File.separator + file.getName() + "i");
+            outFile.getParentFile().mkdirs();
+            try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(outFile)) {
+                inspector.run(in, out, new String[]{"--source", file.getAbsolutePath()});
+            }
+        }
+    }
+
+    /**
+     * Prints a compile error without a Java stack trace:
+     * <pre>
+     * compile error: can not find symbol 'x'
+     * in /path/to/main.tscript (line: 3)
+     * </pre>
+     */
+    public static void reportCompileError(File file, CompileException e) {
+        System.err.println("compile error: " + e.message);
+        System.err.println("in " + file.getAbsolutePath() + " (line: " + e.location.line() + ")");
+    }
+
+    private static void deleteAll(String dir) throws IOException {
         if (dir == null || !Files.isDirectory(Path.of(dir))) return;
         Files.list(Path.of(dir)).forEach(path -> {
             File file = path.toFile();

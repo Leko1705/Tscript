@@ -26,6 +26,8 @@ tasks.test {
 
 application {
     mainClass.set("com.tscript.cli.tscript")
+    // Tscript strings are unicode: print them as UTF-8 independent of the platform's locale
+    applicationDefaultJvmArgs = listOf("-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8")
 }
 
 tasks.jar {

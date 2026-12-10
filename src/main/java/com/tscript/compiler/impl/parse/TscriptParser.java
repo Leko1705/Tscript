@@ -697,6 +697,12 @@ public class TscriptParser implements Parser {
         else if (token.hasTag(FOR)){
             return parseForLoop();
         }
+        else if (token.hasTag(INCLUDE)){
+            error("'include' must be placed before all other declarations and statements of a file (after 'module' and imports)", token);
+        }
+        else if (token.hasTag(EXPORT, OPERATOR)){
+            error("'" + token.getLexeme() + "' is a reserved keyword", token);
+        }
         else if (token.hasTag(BREAK)){
             TCBreakTree breakTree = F.BreakTree(lexer.consume().getLocation());
             parseEOS();
@@ -820,7 +826,22 @@ public class TscriptParser implements Parser {
         return F.WhileDoTree(location, condition, body);
     }
 
-    private TCForLoopTree parseForLoop(){
+    private static boolean isIn(Token<TscriptTokenType> token){
+        return token.hasTag(IDENTIFIER) && "in".equals(token.getLexeme());
+    }
+
+    private int forLoopCounter = 0;
+
+    /**
+     * Parses the for loops
+     * <pre>
+     * for var x in iterable do ...   # declares the loop variable x
+     * for x in iterable do ...       # assigns to the existing variable x
+     * for iterable do ...            # without loop variable
+     * </pre>
+     * The second form is translated to {@code for var <hidden> in iterable do { x = <hidden>; ... }}.
+     */
+    private TCStatementTree parseForLoop(){
         Token<TscriptTokenType> loopToken = lexer.peek();
         final Location location = loopToken.getLocation();
 
@@ -829,6 +850,7 @@ public class TscriptParser implements Parser {
 
         TCVarDefTree runVar;
         TCExpressionTree iterable;
+        TCVariableTree assigned = null;
 
         if (token.hasTag(VAR)){
             lexer.consume();
@@ -837,28 +859,23 @@ public class TscriptParser implements Parser {
                 error("identifier expected", token);
             runVar = F.VarDefTree(token.getLocation(), token.getLexeme(), null);
             token = lexer.consume();
-            if (!token.hasTag(IN))
+            if (!isIn(token))
                 error("keyword 'in' expected", token);
             iterable = unwrap(parseExpression(), lexer.peek());
         }
         else {
-            TCExpressionTree first = unwrap(parseExpression(), token);
-            token = lexer.peek();
-            if (token.hasTag(IN)){
+            Token<TscriptTokenType> next = lexer.consume();
+            if (next.hasTag(IDENTIFIER) && isIn(lexer.peek())) {
+                // for x in iterable do
                 lexer.consume();
-                if (!(first instanceof VariableTree v)) {
-                    error("identifier or variable declaration expected", token);
-                    runVar = null;
-                    iterable = null;
-                }
-                else {
-                    iterable = unwrap(parseExpression(), lexer.peek());
-                    runVar = F.VarDefTree(v.getLocation(), v.getName(), null);
-                }
+                assigned = F.VariableTree(next.getLocation(), next.getLexeme());
+                iterable = unwrap(parseExpression(), lexer.peek());
+                runVar = F.VarDefTree(next.getLocation(), "for$" + next.getLexeme() + "$" + (forLoopCounter++), null);
             }
             else {
+                lexer.pushBack(next);
                 runVar = null;
-                iterable = first;
+                iterable = unwrap(parseExpression(), token);
             }
         }
 
@@ -867,6 +884,16 @@ public class TscriptParser implements Parser {
             error("missing keyword 'do'", token);
 
         TCStatementTree body = parseStatement();
+
+        if (assigned != null) {
+            Location varLocation = assigned.getLocation();
+            TCExpressionTree assign = F.AssignTree(varLocation, assigned,
+                    F.VariableTree(varLocation, runVar.getName()));
+            List<TCStatementTree> statements = new ArrayList<>();
+            statements.add(F.ExpressionStatementTree(varLocation, assign));
+            if (body != null) statements.add(body);
+            body = F.BlockTree(body != null ? body.getLocation() : varLocation, statements);
+        }
 
         return F.ForLoopTree(location, runVar, iterable, body);
     }
@@ -1059,29 +1086,54 @@ public class TscriptParser implements Parser {
 
     @Override
     public TCExpressionTree parseExpression() {
-        return parseExpression(parsePrimaryExpression(true), 0, true);
-
+        return parseExpression(0, true);
     }
 
-    private TCExpressionTree parseExpression(TCExpressionTree lhs, int minPrecedence, boolean allowRange){
+    /**
+     * Parses an expression whose binary operators all have at least the given precedence
+     * (precedence climbing, see {@link TscriptPrecedenceCalculator}).
+     * @param allowRange whether the range operator ':' may be used on this level
+     *                   (not allowed for the keys of dictionaries, {@code {key: value}})
+     * @return the expression or null if there is none
+     */
+    private TCExpressionTree parseExpression(int minPrecedence, boolean allowRange){
+        TCExpressionTree lhs = parseUnaryExpression(allowRange);
+        if (lhs == null) return null;
+        return parseBinaryRest(lhs, minPrecedence, allowRange);
+    }
+
+    private TCExpressionTree parseBinaryRest(TCExpressionTree lhs, int minPrecedence, boolean allowRange){
         Token<TscriptTokenType> lookahead = lexer.peek();
-
-        while (isBinaryOperator(lookahead) && precedenceOf(lookahead) >= minPrecedence){
+        while (isBinaryOperator(lookahead)
+                && precedenceOf(lookahead) >= minPrecedence
+                && (allowRange || !lookahead.hasTag(COLON))) {
             final Token<TscriptTokenType> op = lexer.consume();
-            TCExpressionTree rhs = unwrap(parsePrimaryExpression(true), op);
-            lookahead = lexer.peek();
-
-            while (isBinaryOperator(lookahead)
-                    && precedenceOf(lookahead) > precedenceOf(op)){
-                int offs = precedenceOf(lookahead) > precedenceOf(op) ? 1 : 0;
-                rhs = parseExpression(rhs, precedenceOf(op) + offs, allowRange);
-                lookahead = lexer.peek();
-            }
-
+            int precedence = precedenceOf(op);
+            int rhsPrecedence = TscriptPrecedenceCalculator.isRightAssociative(op) ? precedence : precedence + 1;
+            TCExpressionTree rhs = unwrap(parseExpression(rhsPrecedence, allowRange), op);
             lhs = TscriptPrecedenceCalculator.apply(F, op, lhs, rhs);
+            lookahead = lexer.peek();
         }
-
         return lhs;
+    }
+
+    /**
+     * Parses the unary operators, which bind weaker than some binary operators:
+     * {@code -2^2 == -(2^2)} and {@code not a == b} is {@code not (a == b)}.
+     */
+    private TCExpressionTree parseUnaryExpression(boolean allowRange){
+        Token<TscriptTokenType> token = lexer.peek();
+        if (token.hasTag(PLUS, MINUS)) {
+            lexer.consume();
+            TCExpressionTree operand = unwrap(parseExpression(TscriptPrecedenceCalculator.POW, allowRange), token);
+            return F.SignTree(token.getLocation(), token.hasTag(MINUS), operand);
+        }
+        if (token.hasTag(NOT)) {
+            lexer.consume();
+            TCExpressionTree operand = unwrap(parseExpression(TscriptPrecedenceCalculator.COMPARISON, allowRange), token);
+            return F.NotTree(token.getLocation(), operand);
+        }
+        return parsePrimaryExpression(allowRange);
     }
 
     private boolean isBinaryOperator(Token<TscriptTokenType> token){
@@ -1100,7 +1152,7 @@ public class TscriptParser implements Parser {
         if (token.hasTag(INTEGER)) {
             expNode = F.IntegerTree(lexer.consume().getLocation(), Integer.parseInt(token.getLexeme()));
         }
-        if (token.hasTag(FLOAT)) {
+        else if (token.hasTag(FLOAT)) {
             expNode = F.FloatTree(lexer.consume().getLocation(), Double.parseDouble(token.getLexeme()));
         }
         else if (token.hasTag(STRING)){
@@ -1127,10 +1179,6 @@ public class TscriptParser implements Parser {
         else if (token.hasTag(CURVED_OPEN)){
             expNode = parseDictionary();
         }
-        else if (token.hasTag(NOT)){
-            lexer.consume();
-            expNode = F.NotTree(token.getLocation(), unwrap(parsePrimaryExpression(true), token));
-        }
         else if (token.hasTag(SUPER)){
             lexer.consume();
             Token<TscriptTokenType> memberToken = lexer.peek();
@@ -1142,13 +1190,6 @@ public class TscriptParser implements Parser {
                 error("identifier expected", memberToken);
             expNode = F.SuperTree(token.getLocation(), memberToken.getLexeme());
             lexer.consume();
-        }
-        else if (token.hasTag(PLUS) || token.hasTag(MINUS)){
-            lexer.consume();
-
-            TCExpressionTree op = unwrap(parsePrimaryExpression(true), token);
-            boolean isNegation = token.getTag() == MINUS;
-            expNode = F.SignTree(token.getLocation(), isNegation, op);
         }
         else if (token.hasTag(TYPEOF)){
             lexer.consume();
@@ -1170,11 +1211,6 @@ public class TscriptParser implements Parser {
 
             if (token.hasTag(PARENTHESES_OPEN)) {
                 expNode = parseFunctionCall(expNode);
-                continue;
-            }
-
-            else if (token.hasTag(COLON) && allowRange) {
-                expNode = F.RangeTree(lexer.consume().getLocation(), expNode, unwrap(parseExpression(), token));
                 continue;
             }
 
@@ -1311,12 +1347,13 @@ public class TscriptParser implements Parser {
             do {
                 token = lexer.peek();
 
-                TCExpressionTree key = unwrap(parsePrimaryExpression(false), token);
+                // the key may not contain a range on its top level: ':' separates key and value
+                TCExpressionTree key = unwrap(parseExpression(0, false), token);
                 token = lexer.consume();
                 if (!token.hasTag(COLON))
                     error("missing ':'", token);
 
-                TCExpressionTree value = unwrap(parsePrimaryExpression(false), token);
+                TCExpressionTree value = unwrap(parseExpression(), token);
 
                 keys.add(key);
                 values.add(value);
