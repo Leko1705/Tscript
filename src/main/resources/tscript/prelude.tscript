@@ -189,7 +189,7 @@ native function exit(status = 0);
 native function alert(message);
 
 # Stops the program with an error if the condition is false.
-native function assert(condition, message);
+native function assert(condition, message = "");
 
 # Asks the user a yes/no question and returns the answer as Boolean.
 native function confirm(message);
@@ -206,7 +206,7 @@ native function exists(key);
 # Returns the names of all global variables and functions.
 native function listKeys();
 
-# Returns the local time as a Dictionary.
+# Returns the local time in milliseconds since the epoch (as Real).
 native function localtime();
 
 # Asks the user for a text input and returns it as String.

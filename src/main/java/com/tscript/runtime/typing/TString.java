@@ -175,14 +175,11 @@ public class TString extends PrimitiveObject<String>
                 return null;
             }
 
-            if (backwards.getValue()){
-                int lastIndex = getValue().lastIndexOf(str.getValue(), start.getValue());
-                return TBoolean.of(lastIndex != -1);
-            }
-            else {
-                int index = getValue().indexOf(str.getValue(), start.getValue());
-                return TBoolean.of(index != -1);
-            }
+            // the position of the search term, or null if it is not found (as in the reference implementation)
+            int index = backwards.getValue()
+                    ? getValue().lastIndexOf(str.getValue(), start.getValue())
+                    : getValue().indexOf(str.getValue(), start.getValue());
+            return index == -1 ? Null.INSTANCE : new TInteger(index);
         }
     }
 
@@ -295,12 +292,17 @@ public class TString extends PrimitiveObject<String>
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
 
-            if (!(arguments.get(0) instanceof TArray characters)) {
-                env.reportRuntimeError("required: Array; got:" + arguments.get(0).getType());
-                return null;
+            StringBuilder buf = new StringBuilder();
+
+            // a single character code or an array of character codes
+            if (arguments.get(0) instanceof TInteger code) {
+                return new TString(Character.toString((char) code.getValue().intValue()));
             }
 
-            StringBuilder buf = new StringBuilder();
+            if (!(arguments.get(0) instanceof TArray characters)) {
+                env.reportRuntimeError("required: Integer or Array of Integers; got: " + arguments.get(0).getType().getName());
+                return null;
+            }
 
             for (TObject obj : characters.getValue()){
                 if (!(obj instanceof TInteger unicode)) {

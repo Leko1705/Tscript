@@ -52,7 +52,7 @@ public enum Opcode {
     NEG(0), POS(0),
     GET_TYPE(0),
 
-    MAKE_ARRAY(1), MAKE_DICT(1), MAKE_RANGE(0),
+    MAKE_ARRAY(2), MAKE_DICT(2), MAKE_RANGE(0),
 
     GOTO(2),
     BRANCH_IF_TRUE(2), BRANCH_IF_FALSE(2),

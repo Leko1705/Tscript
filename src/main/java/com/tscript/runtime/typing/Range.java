@@ -171,7 +171,8 @@ public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements
 
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
-            return new TReal((double)getTo() - (double)getFrom());
+            // the number of values in the range (an empty range for end < begin)
+            return new TInteger((int) Math.max(0L, (long) getTo() - (long) getFrom()));
         }
     }
 }

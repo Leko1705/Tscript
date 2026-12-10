@@ -451,12 +451,12 @@ public class TscriptBytecode
 
     @Override
     public void writeMakeArray(MakeArray inst) {
-        write(Opcode.MAKE_ARRAY, (byte) inst.count);
+        write(Opcode.MAKE_ARRAY, Conversion.to2Bytes(inst.count));
     }
 
     @Override
     public void writeMakeDict(MakeDict inst) {
-        write(Opcode.MAKE_DICT, (byte) inst.count);
+        write(Opcode.MAKE_DICT, Conversion.to2Bytes(inst.count));
     }
 
     @Override

@@ -333,6 +333,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         while (listItr.hasPrevious()) {
             listItr.previous().accept(this, null);
         }
+        if (node.getContents().size() > 0xFFFF)
+            throw new com.tscript.compiler.source.utils.CompileException("too many items in array literal (at most 65535)", node.getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
         func.getInstructions().add(new MakeArray(node.getContents().size()));
         stackGrows();
         stackShrinks(node.getContents().size());
@@ -349,6 +351,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             valueItr.previous().accept(this, null);
         }
 
+        if (node.getKeys().size() > 0xFFFF)
+            throw new com.tscript.compiler.source.utils.CompileException("too many entries in dictionary literal (at most 65535)", node.getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
         func.getInstructions().add(new MakeDict(node.getKeys().size()));
         stackShrinks(node.getKeys().size() * 2 - 1);
 

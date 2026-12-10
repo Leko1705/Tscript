@@ -32,14 +32,17 @@ public class TReal extends PrimitiveObject<Double> {
                             return new TReal(integer.getValue().doubleValue());
                         }
 
+                        if (value instanceof TBoolean b){
+                            return new TReal(b.getValue() ? 1 : 0);
+                        }
+
                         if (value instanceof TString string){
-                            try {
-                                return new TReal(Double.parseDouble(string.getValue()));
-                            }
-                            catch (NumberFormatException e){
+                            Double parsed = NumberConversion.parseRealString(string.getValue());
+                            if (parsed == null) {
                                 env.reportRuntimeError("can not convert string '" + string.getValue() + "' to Real");
                                 return null;
                             }
+                            return new TReal(parsed);
                         }
 
                         env.reportRuntimeError("can not convert " + value.getDisplayName() + " to Real");

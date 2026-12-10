@@ -117,9 +117,9 @@ public class NativeDeclarationTest {
             true
             too many arguments for function 'greet'
             greet has not parameter 'nme'
-            true
-            true
-            false
+            3
+            3
+            null
 
             a-b
             [7,7]

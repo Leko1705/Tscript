@@ -789,7 +789,7 @@ public class Tracer extends InterpreterDecorator {
     }
 
     @Override
-    public void makeArray(byte size) {
+    public void makeArray(int size) {
         rec(() -> {
             List<IRValue> values = new ArrayList<>();
             for (int i = 0; i < size; i++) values.add(popValue());
@@ -799,7 +799,7 @@ public class Tracer extends InterpreterDecorator {
     }
 
     @Override
-    public void makeDict(byte size) {
+    public void makeDict(int size) {
         rec(() -> {
             List<IRValue> keys = new ArrayList<>();
             List<IRValue> values = new ArrayList<>();

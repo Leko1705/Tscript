@@ -204,12 +204,12 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void makeArray(byte size) {
+    public void makeArray(int size) {
         interpreter.makeArray(size);
     }
 
     @Override
-    public void makeDict(byte size) {
+    public void makeDict(int size) {
         interpreter.makeDict(size);
     }
 

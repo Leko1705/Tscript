@@ -380,7 +380,7 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void makeArray(byte size) {
+    public void makeArray(int size) {
         List<TObject> content = new ArrayList<>();
         for (; size > 0; size--) {
             content.add(thread.pop());
@@ -389,7 +389,7 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void makeDict(byte size) {
+    public void makeDict(int size) {
         Map<TObject, TObject> content = new LinkedHashMap<>();
         for (; size > 0; size--) {
             TObject value = thread.pop();

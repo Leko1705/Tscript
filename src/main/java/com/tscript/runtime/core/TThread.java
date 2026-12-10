@@ -277,8 +277,8 @@ public class TThread extends Thread implements Environment, TObject {
             case NEG -> interpreter.negate();
             case POS -> interpreter.posivate();
             case GET_TYPE -> interpreter.getType();
-            case MAKE_ARRAY -> interpreter.makeArray(instruction[1]);
-            case MAKE_DICT -> interpreter.makeDict(instruction[1]);
+            case MAKE_ARRAY -> interpreter.makeArray(Conversion.from2Bytes(instruction[1], instruction[2]));
+            case MAKE_DICT -> interpreter.makeDict(Conversion.from2Bytes(instruction[1], instruction[2]));
             case MAKE_RANGE -> interpreter.makeRange();
             case GOTO -> interpreter.jumpTo(instruction[1], instruction[2]);
             case BRANCH_IF_TRUE -> interpreter.branch(instruction[1], instruction[2], true);

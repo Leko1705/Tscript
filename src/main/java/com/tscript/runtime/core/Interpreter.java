@@ -81,9 +81,9 @@ public interface Interpreter extends Environment {
 
     void getType();
 
-    void makeArray(byte size);
+    void makeArray(int size);
 
-    void makeDict(byte size);
+    void makeDict(int size);
 
     void makeRange();
 
