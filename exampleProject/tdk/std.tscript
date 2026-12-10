@@ -19,7 +19,7 @@ class Thread {
         if Type(daemon) != Boolean then
             throw "IllegalTypeError for daemon: Boolean expected; got " + (typeof daemon);
         this.runnable = runnable;
-        nativeThread = Thread_spawn_native(runnable, daemon);
+        nativeThread = Thread_spawn_native(runnable, daemon, this);
     }
 
     function name(){
@@ -45,7 +45,7 @@ class Thread {
     static native function currentThread();
 
     private:
-    static native function Thread_spawn_native(func, daemon);
+    static native function Thread_spawn_native(func, daemon, wrapper = null);
 }
 
 

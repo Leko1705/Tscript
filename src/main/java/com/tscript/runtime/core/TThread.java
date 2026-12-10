@@ -29,6 +29,20 @@ public class TThread extends Thread implements Environment, TObject {
             .build();
 
     private final TscriptVM vm;
+
+    /**
+     * The Tscript object that represents this thread in programs (an instance of the tdk's
+     * {@code std.Thread}), or null if there is none (e.g. the main thread).
+     */
+    private volatile TObject wrapper;
+
+    public TObject getWrapper() {
+        return wrapper;
+    }
+
+    public void setWrapper(TObject wrapper) {
+        this.wrapper = wrapper;
+    }
     private final Callable baseFunction;
     private final List<TObject> arguments;
 

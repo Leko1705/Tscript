@@ -1,5 +1,7 @@
 package com.tscript.runtime.tni.natfuncs.std.threading;
 
+import com.tscript.runtime.typing.Null;
+
 import com.tscript.runtime.core.TThread;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
@@ -23,6 +25,9 @@ public final class ThreadSpawnNative extends NativeFunction {
                 .spawnThread((Function)arguments.get(0), List.of());
         if (arguments.get(1) == TBoolean.TRUE)
             thread.setDaemon(true);
+        // the std.Thread object, returned by Thread.currentThread() in the new thread
+        if (arguments.size() > 2 && arguments.get(2) != Null.INSTANCE)
+            thread.setWrapper(arguments.get(2));
         return thread;
     }
 }

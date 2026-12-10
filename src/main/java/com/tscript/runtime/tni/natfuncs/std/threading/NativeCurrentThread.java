@@ -15,6 +15,9 @@ public final class NativeCurrentThread extends NativeFunction {
 
     @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
-        return env.getCurrentThread();
+        // the std.Thread object of the thread, so that x == Thread.currentThread() holds in the
+        // thread x; threads without one (the main thread) are represented by the native thread
+        TObject wrapper = env.getCurrentThread().getWrapper();
+        return wrapper != null ? wrapper : env.getCurrentThread();
     }
 }
