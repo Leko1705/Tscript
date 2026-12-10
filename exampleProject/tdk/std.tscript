@@ -49,7 +49,7 @@ class BitStream {
         var x;
 
     # Creates the bit stream of an Integer or a copy of a BitStream.
-    public: constructor(value=0){
+    public: constructor(value: Integer | BitStream = 0){
         if Type(value) == Integer then x = value;
         else if Type(value) == BitStream then x = value.getValue();
         else throw "Integer, BitStream expected; got " + Type(value);
