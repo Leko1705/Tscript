@@ -65,6 +65,8 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
         if (element instanceof TscriptReferenceExpression || element instanceof TscriptSuperExpression) {
+            // web-tscript: an unquoted key is a string (colored by the web mode annotator)
+            if (com.tscript.intellij.web.TscriptWebModeSettings.isWebDictionaryKey(element)) return;
             annotateReference((TscriptPsiElement) element, holder);
             return;
         }

@@ -275,6 +275,20 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         }
     }
 
+    public void testUnquotedKeyWithoutVariableInWebMode() {
+        String code = "var x = {a: \"\"};";
+        // the key 'a' is a variable reference here: unknown without web mode
+        List<String> off = problems(code);
+        assertTrue(off.toString(), off.stream().anyMatch(p -> p.toLowerCase().contains("find symbol 'a'")));
+
+        TscriptWebModeSettings.getInstance(getProject()).setEnabled(true);
+        List<String> problems = problems(code);
+        assertFalse(problems.toString(), problems.stream().anyMatch(p -> p.toLowerCase().contains("find")));
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("is the string key \"a\"")));
+        assertTrue(keysAt(code, "a: ").contains(TscriptColors.WEB_DICTIONARY_KEY));
+        assertFalse(keysAt(code, "a: ").contains(TscriptColors.GLOBAL_VARIABLE));
+    }
+
     public void testWebModeIsOffByDefault() {
         assertNoProblem("const c = 0x10; enum E { A }", "web-tscript");
     }

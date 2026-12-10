@@ -26,6 +26,20 @@ public final class TscriptWebModeSettings implements PersistentStateComponent<Ts
         return project.getService(TscriptWebModeSettings.class);
     }
 
+    /**
+     * Whether the element is an unquoted dictionary key ({a: 1}) in web-tscript mode: there it is the
+     * string "a", not a reference to a variable (so it is neither resolved nor reported as unknown).
+     */
+    public static boolean isWebDictionaryKey(@org.jetbrains.annotations.Nullable com.intellij.psi.PsiElement element) {
+        if (!(element instanceof com.tscript.intellij.psi.TscriptReferenceExpression ref) || ref.getQualifier() != null) return false;
+        com.intellij.psi.PsiElement entry = element.getParent();
+        if (entry == null || entry.getNode().getElementType() != com.tscript.intellij.parser.TscriptElementTypes.DICT_ENTRY) return false;
+        com.intellij.psi.PsiElement key = entry.getFirstChild();
+        while (key != null && !com.tscript.intellij.parser.TscriptElementTypes.EXPRESSIONS.contains(key.getNode().getElementType()))
+            key = key.getNextSibling();
+        return key == element && isEnabled(element.getProject());
+    }
+
     public static boolean isEnabled(@NotNull Project project) {
         return getInstance(project).state.enabled;
     }

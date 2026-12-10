@@ -33,6 +33,7 @@ public class TscriptUnresolvedReferenceInspection extends LocalInspectionTool {
     }
 
     private static void check(PsiElement element, ProblemsHolder holder) {
+        if (com.tscript.intellij.web.TscriptWebModeSettings.isWebDictionaryKey(element)) return;
         PsiReference reference = element.getReference();
         if (reference == null || reference.isSoft() || reference.resolve() != null) return;
         String name = reference.getCanonicalText();

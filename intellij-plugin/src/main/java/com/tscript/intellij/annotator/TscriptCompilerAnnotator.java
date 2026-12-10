@@ -8,6 +8,7 @@ import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.PsiDocumentManager;
+import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.tscript.compiler.source.utils.CompileException;
@@ -173,6 +174,15 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         if (range.isEmpty() && length > 0) {
             range = start < length ? TextRange.from(start, 1) : TextRange.from(length - 1, 1);
         }
+        if (isAtWebDictionaryKey(file, range)) return;
         holder.newAnnotation(HighlightSeverity.ERROR, "Tscript compiler: " + result.message()).range(range).create();
+    }
+
+    /** In web-tscript mode an unquoted dictionary key is a string: the compiler's "can not find" does not apply. */
+    private static boolean isAtWebDictionaryKey(PsiFile file, TextRange range) {
+        PsiElement leaf = file.findElementAt(range.getStartOffset());
+        PsiElement ref = leaf == null ? null : leaf.getParent();
+        return ref != null && ref.getTextRange().contains(range)
+                && com.tscript.intellij.web.TscriptWebModeSettings.isWebDictionaryKey(ref);
     }
 }
