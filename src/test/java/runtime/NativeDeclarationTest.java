@@ -187,16 +187,6 @@ public class NativeDeclarationTest {
         Assertions.assertDoesNotThrow(() -> compile("native function f(a, b = 1);"));
     }
 
-    @Test
-    public void nativeClassesAreOnlyAllowedInThePrelude() {
-        CompileException e = Assertions.assertThrows(CompileException.class,
-                () -> compile("native class A { public: native constructor(x); }"));
-        Assertions.assertEquals("native classes can only be declared in the Tscript prelude", e.message);
-        e = Assertions.assertThrows(CompileException.class,
-                () -> compile("class A { public: native constructor(x); }"));
-        Assertions.assertEquals("native constructors can only be declared in the Tscript prelude", e.message);
-    }
-
     private static void compile(String program) {
         ToolFactory.createDefaultTscriptCompiler().run(
                 new ByteArrayInputStream(program.getBytes(StandardCharsets.UTF_8)), new ByteArrayOutputStream(), null);

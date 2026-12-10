@@ -8,7 +8,9 @@ import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.stroage.loading.ModuleLoader;
 import com.tscript.runtime.stroage.loading.ModuleLoadingException;
 import com.tscript.runtime.stroage.Pool;
+import com.tscript.runtime.tni.NativeClassType;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.NativeObject;
 import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
@@ -118,11 +120,14 @@ public class BaseInterpreter implements Interpreter {
         Module module = thread.topVirtualFrame().getModule();
         TypeArea typeArea = module.getTypeArea();
         int index = Conversion.from2Bytes(b1, b2);
-        VirtualType type = typeArea.loadType(thread, index);
+        Type loaded = typeArea.loadType(thread, index);
 
         if (thread.frameStack.isEmpty())
             // exception in static block occurred
             return;
+
+        // only classes with a super class are built (native classes have none)
+        VirtualType type = (VirtualType) loaded;
 
         TObject superType = thread.pop();
         if (type.superType == null){
@@ -294,16 +299,14 @@ public class BaseInterpreter implements Interpreter {
         String methodName = getUtf8Constant(b1, b2);
         TObject owner = thread.getFrame().getOwner();
 
-        if (!(owner instanceof VirtualObject vo)){
-            thread.reportRuntimeError(InternalRuntimeErrorMessages.noSuchAbstractImplementationFound(methodName));
-            return;
-        }
-
         Member member = null;
-        while (vo != null){
-            member = vo.loadMember(methodName);
+        TObject current = owner;
+        while (current != null){
+            member = current.loadMember(methodName);
             if (member != null) break;
-            vo = vo.subObject;
+            if (current instanceof VirtualObject vo) current = vo.subObject;
+            else if (current instanceof NativeObject no) current = no.nativeMembers().getSubObject();
+            else current = null;
         }
 
         if (member == null || member.get() == Null.INSTANCE){
@@ -554,13 +557,28 @@ public class BaseInterpreter implements Interpreter {
 
     @Override
     public void callSuper(byte argCount) {
-        VirtualObject owner = (VirtualObject) thread.getFrame().getOwner();
+        TObject frameOwner = thread.getFrame().getOwner();
+
+        if (frameOwner instanceof NativeClassType.Pending pending) {
+            // the constructor of a native class calls the native constructor: it creates the instance
+            List<TObject> args = new ArrayList<>();
+            for (int i = 0; i < argCount; i++) args.add(thread.pop());
+            NativeObject object = pending.type().construct(thread, args);
+            if (object == null) return;
+            ((VirtualFrame) thread.getFrame()).replaceOwner(object);
+            return;
+        }
+
+        VirtualObject owner = (VirtualObject) frameOwner;
 
         VirtualType type = owner.getType();
         Type superType = type.getSuperType();
 
         Function constructor = superType.getConstructor().dup();
-        constructor.setOwner(owner.getSuper());
+        if (superType instanceof NativeClassType nativeSuperType)
+            constructor.setOwner(new NativeClassType.Pending(nativeSuperType));
+        else
+            constructor.setOwner(owner.getSuper());
 
         List<TObject> args = new ArrayList<>();
         for (int i = 0; i < argCount; i++) args.add(thread.pop());
@@ -570,6 +588,9 @@ public class BaseInterpreter implements Interpreter {
             owner.superObject = superObject;
             if (superObject instanceof VirtualObject superVObj) {
                 superVObj.subObject = owner;
+            }
+            else if (superObject instanceof NativeObject nativeSuper) {
+                NativeClassType.linkSubObject(nativeSuper, owner);
             }
         }
     }
@@ -713,18 +734,25 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void extend(byte b1, byte b2) {
+    public void extend(byte b1, byte b2, byte flags) {
         TObject what = thread.pop();
         TObject top = thread.pop();
 
         String memberName = getUtf8Constant(b1, b2);
-        Member member = Member.of(Visibility.PRIVATE, true, memberName, what);
+        Visibility visibility = (flags & 1) != 0 ? Visibility.PUBLIC
+                : (flags & 2) != 0 ? Visibility.PROTECTED
+                : Visibility.PRIVATE;
+        boolean mutable = (flags & 8) != 0;
+        Member member = Member.of(visibility, mutable, memberName, what);
 
         try {
             top.addMember(member);
         }
         catch (UnsupportedOperationException ex){
             thread.reportRuntimeError("can not extend " + top.getType().getDisplayName());
+        }
+        catch (IllegalStateException ex){
+            thread.reportRuntimeError(ex.getMessage());
         }
     }
 

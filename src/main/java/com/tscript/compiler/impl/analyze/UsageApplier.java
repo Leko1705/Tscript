@@ -80,11 +80,15 @@ public class UsageApplier {
         }
 
         @Override
-        public Void visitLambda(TCTree.TCLambdaTree node, Scope unused) {
+        public Void visitLambda(TCTree.TCLambdaTree node, Scope scope) {
+            // the initializers of the closures are evaluated where the lambda is created
+            for (TCTree.TCClosureTree closure : node.closures)
+                scan(closure.initializer, scope);
             boolean prevInGlobalScope = inGlobalScope;
             inGlobalScope = false;
             boolean prevLocalUsePerformed = localUsePerformed;
-            super.visitLambda(node, node.scope);
+            scan(node.parameters, node.scope);
+            scan(node.body, node.scope);
             inGlobalScope = prevInGlobalScope;
             localUsePerformed = prevLocalUsePerformed;
             return null;

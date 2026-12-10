@@ -362,6 +362,7 @@ public class TscriptBytecode
     @Override
     public void writePutClosure(Extend inst) {
         write(Opcode.EXTEND, Conversion.to2Bytes(inst.address));
+        write(inst.flags());
     }
 
     @Override
@@ -564,7 +565,7 @@ public class TscriptBytecode
             write(Conversion.to2Bytes(compiledClass.getSuperIndex()));
         }
 
-        write(compiledClass.isAbstract() ? 1 : 0);
+        write((compiledClass.isAbstract() ? 1 : 0) | (compiledClass.isNative() ? 2 : 0));
 
         CompiledClass.Constructor constructor = compiledClass.getConstructor();
         if (constructor == null || constructor.index() == -1) {
@@ -596,7 +597,13 @@ public class TscriptBytecode
             int specs = visibility(member.visibility);
             if (member.isMutable)
                 specs |= 8;
+            if (member.isNative)
+                specs |= 16;
+            if (member.nativeIndex != -1)
+                specs |= 32;
             write(specs);
+            if (member.nativeIndex != -1)
+                write(Conversion.to2Bytes(member.nativeIndex));
         }
     }
 

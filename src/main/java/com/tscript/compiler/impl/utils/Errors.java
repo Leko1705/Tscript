@@ -20,12 +20,24 @@ public class Errors {
         return new CompileException("'" + name + "' already defined", location, Phase.CHECKING);
     }
 
-    public static CompileException nativeClassOutsideOfPrelude(Location location){
-        return new CompileException("native classes can only be declared in the Tscript prelude", location, Phase.CHECKING);
+    public static CompileException nativeClassCanNotExtend(Location location){
+        return new CompileException("native classes can not extend other classes", location, Phase.CHECKING);
     }
 
-    public static CompileException nativeConstructorOutsideOfPrelude(Location location){
-        return new CompileException("native constructors can only be declared in the Tscript prelude", location, Phase.CHECKING);
+    public static CompileException nativeConstructorOutsideOfNativeClass(Location location){
+        return new CompileException("native constructors are only allowed in native classes", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeFieldOutsideOfNativeClass(Location location){
+        return new CompileException("native fields are only allowed in native classes", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeFieldCanNotBeInitialized(Location location){
+        return new CompileException("native fields can not be initialized", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeClassConstructorMustCallSuper(Location location){
+        return new CompileException("the constructor of a native class must call the native constructor with ': super(...)'", location, Phase.CHECKING);
     }
 
     public static CompileException canNotAccessOuterLocal(String name, Location location){

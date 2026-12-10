@@ -18,6 +18,13 @@ public class CompClass implements CompiledClass {
     public final List<Member> instanceMembers = new ArrayList<>();
     public final List<Member> staticMembers = new ArrayList<>();
 
+    public boolean isNative;
+
+    @Override
+    public boolean isNative() {
+        return isNative;
+    }
+
     public CompClass(String name, int index, boolean isAbstract) {
         this.name = name;
         this.index = index;

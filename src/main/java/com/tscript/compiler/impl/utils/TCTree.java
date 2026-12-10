@@ -331,6 +331,9 @@ public abstract class TCTree implements Tree {
 
         public final TCBlockTree body;
 
+        /** Whether the constructor calls the super constructor explicitly ({@code : super(...)}). */
+        public boolean explicitSuperCall;
+
         public FunctionScope scope;
 
         public TCConstructorTree(Location location, TCModifiersTree modifiers,

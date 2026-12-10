@@ -1393,9 +1393,9 @@ public class Tracer extends InterpreterDecorator {
 
 
     @Override
-    public void extend(byte b1, byte b2) {
+    public void extend(byte b1, byte b2, byte flags) {
         unsupported("EXTEND");
-        super.extend(b1, b2);
+        super.extend(b1, b2, flags);
     }
 
 }

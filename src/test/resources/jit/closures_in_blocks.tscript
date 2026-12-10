@@ -1,0 +1,14 @@
+# closures capture variables of the scope where the lambda is created,
+# also local variables of blocks on the top level
+var total = 0;
+for var i in 0:200 do {
+    var d = i * 2;
+    var g = function[d, e = d + 1](x) { return d + e + x; };
+    total += g(i);
+}
+print(total);
+{
+    var d = 7;
+    var g = function[d](x) { return d + x; };
+    print(g(1));
+}

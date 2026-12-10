@@ -274,6 +274,13 @@ public class TscriptParser implements Parser {
                         constructor = parseNativeConstructor(nativeToken.getLocation(), visibility);
                         defTree = constructor;
                     }
+                    else if (lexer.peek().hasTag(VAR, CONST)) {
+                        boolean isConst = lexer.peek().hasTag(CONST);
+                        if (isStatic)
+                            error("native fields can not be static", lexer.peek());
+                        if (isConst) defTree = parseVarDec(visibility, Modifier.NATIVE, Modifier.CONSTANT);
+                        else defTree = parseVarDec(visibility, Modifier.NATIVE);
+                    }
                     else if (isOverridden) defTree = parseNativeFunction(nativeToken.getLocation(), visibility, Modifier.NATIVE, Modifier.OVERRIDDEN);
                     else if (isStatic) defTree = parseNativeFunction(nativeToken.getLocation(), visibility, Modifier.NATIVE, Modifier.STATIC);
                     else defTree = parseNativeFunction(nativeToken.getLocation(), visibility, Modifier.NATIVE);
@@ -464,6 +471,7 @@ public class TscriptParser implements Parser {
 
         token = lexer.peek();
 
+        boolean explicitSuperCall = token.hasTag(COLON);
         if (token.hasTag(COLON)){
             lexer.consume();
             token = lexer.consume();
@@ -497,7 +505,9 @@ public class TscriptParser implements Parser {
 
         TCBlockTree body = parseBlock();
 
-        return F.ConstructorTree(location, F.ModifiersTree(location, Set.of(modifiers)), parameters, superArgs, body);
+        TCConstructorTree constructor = F.ConstructorTree(location, F.ModifiersTree(location, Set.of(modifiers)), parameters, superArgs, body);
+        constructor.explicitSuperCall = explicitSuperCall;
+        return constructor;
     }
 
     private boolean isVisibility(TscriptTokenType type){

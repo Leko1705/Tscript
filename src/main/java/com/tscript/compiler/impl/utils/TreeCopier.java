@@ -96,12 +96,14 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCConstructorTree visitConstructor(TCConstructorTree node, Void unused) {
-        return F.ConstructorTree(
+        TCConstructorTree copy = F.ConstructorTree(
                 node.getLocation(),
                 copy(node.modifiers),
                 copy(node.parameters),
                 copy(node.superArgs),
                 copy(node.body));
+        copy.explicitSuperCall = node.explicitSuperCall;
+        return copy;
     }
 
     @Override

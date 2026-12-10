@@ -197,8 +197,10 @@ public final class Prelude {
                         throw invalid(member, "method '" + typeName + "." + method.name + "' must be declared native");
                     put(parameters, typeName + "." + method.name, toParameters(method.parameters), member);
                 }
-                else if (member instanceof TCVarDefsTree) {
+                else if (member instanceof TCVarDefsTree fields) {
                     // attributes created by the runtime, documented in the prelude
+                    if (!fields.modifiers.flags.contains(Modifier.NATIVE))
+                        throw invalid(member, "attributes of '" + typeName + "' must be declared native");
                 }
                 else if (member != null) {
                     throw invalid(member, "native classes may only contain native functions, a native constructor and attributes");

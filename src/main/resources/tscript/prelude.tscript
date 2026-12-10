@@ -412,43 +412,43 @@ namespace canvas {
     # The event of "canvas.resize".
     native class ResizeEvent {
     public:
-        var width;
-        var height;
+        native var width;
+        native var height;
     }
 
     # The event of "canvas.mousemove".
     native class MouseMoveEvent {
     public:
-        var x;
-        var y;
-        var buttons;
-        var shift;
-        var control;
-        var alt;
-        var meta;
+        native var x;
+        native var y;
+        native var buttons;
+        native var shift;
+        native var control;
+        native var alt;
+        native var meta;
     }
 
     # The event of "canvas.mousedown" and "canvas.mouseup".
     native class MouseButtonEvent {
     public:
-        var x;
-        var y;
-        var button;
-        var buttons;
-        var shift;
-        var control;
-        var alt;
-        var meta;
+        native var x;
+        native var y;
+        native var button;
+        native var buttons;
+        native var shift;
+        native var control;
+        native var alt;
+        native var meta;
     }
 
     # The event of "canvas.keydown" and "canvas.keyup".
     native class KeyboardEvent {
     public:
-        var key;
-        var shift;
-        var control;
-        var alt;
-        var meta;
+        native var key;
+        native var shift;
+        native var control;
+        native var alt;
+        native var meta;
     }
 }
 

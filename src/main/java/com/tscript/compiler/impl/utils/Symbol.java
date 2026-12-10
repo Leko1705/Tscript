@@ -65,6 +65,10 @@ public abstract class Symbol implements Cloneable {
         return modifiers.contains(Modifier.PUBLIC);
     }
 
+    public boolean isNative() {
+        return modifiers.contains(Modifier.NATIVE);
+    }
+
 
     @Override
     public Symbol clone() {
@@ -101,10 +105,6 @@ public abstract class Symbol implements Cloneable {
         public FunctionSymbol(String name, Set<Modifier> modifiers, Scope owner, int addr, Location location) {
             super(Kind.FUNCTION, name, modifiers, owner, addr, location);
             this.subScope = new Scope.FunctionScope(owner);
-        }
-
-        public boolean isNative(){
-            return modifiers.contains(Modifier.NATIVE);
         }
 
         public boolean isAbstract(){

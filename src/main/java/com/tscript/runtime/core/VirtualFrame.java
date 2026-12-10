@@ -11,7 +11,7 @@ import java.util.Objects;
 public class VirtualFrame implements Frame {
 
     private final VirtualFunction.VirtualMetadata metadata;
-    private final TObject owner;
+    private TObject owner;
 
     public int ip = 0, sp = 0;
 
@@ -60,6 +60,14 @@ public class VirtualFrame implements Frame {
     @Override
     public TObject getOwner() {
         return owner;
+    }
+
+    /**
+     * Replaces the owner: the constructor of a native class starts with a placeholder as its
+     * owner, the instance is created by the native constructor (its super call).
+     */
+    public void replaceOwner(TObject owner) {
+        this.owner = Objects.requireNonNull(owner);
     }
 
     @Override

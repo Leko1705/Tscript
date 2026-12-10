@@ -5,6 +5,7 @@ import com.tscript.runtime.stroage.Module;
 import com.tscript.runtime.stroage.LocalVariable;
 import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.Pool;
+import com.tscript.runtime.tni.NativeClassType;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
 import com.tscript.runtime.utils.Tuple;
@@ -12,6 +13,7 @@ import com.tscript.runtime.utils.Tuple;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 
 public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
@@ -100,7 +102,7 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
             metadata.module = moduleProxy;
         }
 
-        LoadedTypeArea typeArea = loadTypes(reader, functionArea, canonicalPath);
+        LoadedTypeArea typeArea = loadTypes(reader, functionArea, canonicalPath, moduleProxy);
         NativeDeclaration[] natives = loadNatives(reader);
         String sourceFile = reader.readString();
 
@@ -250,7 +252,7 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         return instructions;
     }
 
-    private LoadedTypeArea loadTypes(LazyReader reader, LoadedFunctionArea functionArea, String moduleCanonicalPath) throws ModuleLoadingException {
+    private LoadedTypeArea loadTypes(LazyReader reader, LoadedFunctionArea functionArea, String moduleCanonicalPath, ModuleProxy module) throws ModuleLoadingException {
         int typeAmount = Conversion.from2Bytes(reader.read(), reader.read());
         LoadedTypeArea area = new LoadedTypeArea(typeAmount);
 
@@ -268,7 +270,9 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
                 superIndex = Conversion.from2Bytes(reader.read(), reader.read());
             inheritors[id] = superIndex;
 
-            boolean isAbstract = reader.read() == 1;
+            int classFlags = reader.read();
+            boolean isAbstract = (classFlags & 1) != 0;
+            boolean isNative = (classFlags & 2) != 0;
 
             Function constructor = null;
             Visibility constructorVisibility = Visibility.PUBLIC;
@@ -285,17 +289,28 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
             Member[] staticMembers = readMembers(reader, staticMemberAmount);
 
             int instanceMemberAmount = Conversion.from2Bytes(reader.read(), reader.read());
-            Member[] instanceMembers = readMembers(reader, instanceMemberAmount);
+            List<NativeClassType.NativeMember> nativeMembers = new ArrayList<>();
+            Member[] instanceMembers = readMembers(reader, instanceMemberAmount, nativeMembers);
 
-            area.virtualTypes[id] = new VirtualType(name, isAbstract, constructor, constructorVisibility, staticMembers, instanceMembers, moduleCanonicalPath);
+            if (isNative) {
+                String[] layout = new String[instanceMembers.length];
+                for (int k = 0; k < layout.length; k++) layout[k] = instanceMembers[k].getName();
+                NativeClassType type = new NativeClassType(name, isAbstract, constructor, constructorVisibility,
+                        staticMembers, layout, nativeMembers.toArray(new NativeClassType.NativeMember[0]), moduleCanonicalPath);
+                type.setModule(module);
+                area.virtualTypes[id] = type;
+            }
+            else {
+                area.virtualTypes[id] = new VirtualType(name, isAbstract, constructor, constructorVisibility, staticMembers, instanceMembers, moduleCanonicalPath);
+            }
             area.unloadedStaticBlocks[id] = staticBlock;
         }
 
         for (int id = 0; id < typeAmount; id++) {
             int ref = inheritors[id];
             if (ref == -1) continue;
-            VirtualType type = area.virtualTypes[id];
-            VirtualType superType = area.virtualTypes[ref];
+            VirtualType type = (VirtualType) area.virtualTypes[id];
+            Type superType = area.virtualTypes[ref];
             type.setSuperType(superType);
             type.notifySuperTypeInitialized();
         }
@@ -310,6 +325,14 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
     }
 
     private Member[] readMembers(LazyReader reader, int amount) throws ModuleLoadingException {
+        return readMembers(reader, amount, null);
+    }
+
+    /**
+     * @param nativeMembers receives the native members (of native classes): fields (specs bit 16)
+     *                      and methods (bit 32, followed by the index of their native declaration)
+     */
+    private Member[] readMembers(LazyReader reader, int amount, List<NativeClassType.NativeMember> nativeMembers) throws ModuleLoadingException {
         Member[] members = new Member[amount];
         for (int j = 0; j < amount; j++) {
             String memberName = reader.readString();
@@ -317,6 +340,11 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
 
             Visibility visibility = getVisibility(specs);
             boolean isMutable = isMutable(specs);
+            int nativeIndex = -1;
+            if ((specs & 32) != 0)
+                nativeIndex = Conversion.from2Bytes(reader.read(), reader.read());
+            if ((specs & (16 | 32)) != 0 && nativeMembers != null)
+                nativeMembers.add(new NativeClassType.NativeMember(memberName, visibility, isMutable, nativeIndex));
 
             members[j] = Member.of(visibility, isMutable, memberName, Null.INSTANCE);
         }
@@ -331,7 +359,7 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
     }
 
     private boolean isMutable(byte specs){
-        return (specs >> 3) == 1;
+        return ((specs >> 3) & 1) == 1;
     }
 
     private static class LazyReader {

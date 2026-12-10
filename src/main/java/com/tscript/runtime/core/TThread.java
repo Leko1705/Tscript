@@ -314,7 +314,7 @@ public class TThread extends Thread implements Environment, TObject {
             case USE_MEMBERS -> interpreter.useMembers();
             case LOAD_NAME -> interpreter.loadName(instruction[1], instruction[2]);
             case DUP -> interpreter.dup();
-            case EXTEND -> interpreter.extend(instruction[1], instruction[2]);
+            case EXTEND -> interpreter.extend(instruction[1], instruction[2], instruction[3]);
             default -> throw new ExecutionException("unsupported opcode: " + opcode);
         }
     }

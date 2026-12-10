@@ -1,5 +1,6 @@
 package com.tscript.projectfile;
 
+import com.tscript.runtime.tni.NativeClass;
 import com.tscript.runtime.tni.NativeFunction;
 
 import java.io.File;
@@ -32,8 +33,16 @@ public class ProjectFile {
                         if (split.length != 2) throw new Exception();
                         String included = split[1];
                         Class<?> clazz = Class.forName(included);
+                        if (NativeClass.class.isAssignableFrom(clazz)) {
+                            NativeClass nativeClass = (NativeClass) clazz.getConstructor().newInstance();
+                            if (projectFile.nativeClasses.containsKey(nativeClass.getName())) {
+                                throw new Exception("native class '" + nativeClass.getName() + "' already loaded");
+                            }
+                            projectFile.nativeClasses.put(nativeClass.getName(), nativeClass);
+                            continue;
+                        }
                         if (!NativeFunction.class.isAssignableFrom(clazz)) {
-                            throw new Exception("included class " + included + " is not a native function");
+                            throw new Exception("included class " + included + " is neither a native function nor a native class");
                         }
                         NativeFunction nativeFunction = (NativeFunction) clazz.getConstructor().newInstance();
                         if (projectFile.natives.containsKey(nativeFunction.getName())) {
@@ -168,11 +177,19 @@ public class ProjectFile {
             }
             actual.natives.put(entry.getKey(), entry.getValue());
         }
+        for (Map.Entry<String, NativeClass> entry : merged.nativeClasses.entrySet()) {
+            if (actual.nativeClasses.containsKey(entry.getKey())){
+                throw new Exception("native class '" + entry.getKey() + "' already loaded");
+            }
+            actual.nativeClasses.put(entry.getKey(), entry.getValue());
+        }
     }
 
 
 
     private final Map<String, NativeFunction> natives = new HashMap<>();
+
+    private final Map<String, NativeClass> nativeClasses = new HashMap<>();
 
     private final Set<String> sourcePaths = new HashSet<>();
 
@@ -198,6 +215,14 @@ public class ProjectFile {
 
     public NativeFunction getNative(String name) {
         return natives.get(name);
+    }
+
+    /**
+     * @param name the name of a native class, as declared in Tscript ({@code native class Name})
+     * @return its Java implementation or null
+     */
+    public NativeClass getNativeClass(String name) {
+        return nativeClasses.get(name);
     }
 
     public File[] getRoots() {

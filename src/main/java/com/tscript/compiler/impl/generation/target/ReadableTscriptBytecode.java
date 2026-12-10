@@ -262,7 +262,7 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
 
     @Override
     public void writePutClosure(Extend inst) {
-        writeInst("EXTEND " + inst.address);
+        writeInst("EXTEND " + inst.address + " " + inst.visibility.name().toLowerCase() + (inst.mutable ? " mutable" : ""));
     }
 
     @Override

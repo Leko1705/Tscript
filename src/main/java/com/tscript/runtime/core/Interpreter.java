@@ -127,7 +127,7 @@ public interface Interpreter extends Environment {
 
     void dup();
 
-    void extend(byte b1, byte b2);
+    void extend(byte b1, byte b2, byte flags);
 
     /**
      * Called when an error is reported that no frame of the thread catches, before the

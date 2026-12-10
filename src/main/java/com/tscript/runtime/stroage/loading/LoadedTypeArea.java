@@ -11,17 +11,17 @@ import java.util.List;
 
 class LoadedTypeArea implements TypeArea {
 
-    protected final VirtualType[] virtualTypes;
+    protected final Type[] virtualTypes;
     protected final Function[] unloadedStaticBlocks;
 
     LoadedTypeArea(int size) {
-        this.virtualTypes = new VirtualType[size];
+        this.virtualTypes = new Type[size];
         this.unloadedStaticBlocks = new Function[size];
     }
 
     @Override
-    public synchronized VirtualType loadType(TThread thread, int index) {
-        VirtualType type = virtualTypes[index];
+    public synchronized Type loadType(TThread thread, int index) {
+        Type type = virtualTypes[index];
 
         if (unloadedStaticBlocks[index] != null) {
             Function staticBlock = unloadedStaticBlocks[index];

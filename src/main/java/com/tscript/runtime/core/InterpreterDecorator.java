@@ -319,8 +319,8 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void extend(byte b1, byte b2) {
-        interpreter.extend(b1, b2);
+    public void extend(byte b1, byte b2, byte flags) {
+        interpreter.extend(b1, b2, flags);
     }
 
 }
