@@ -878,7 +878,7 @@ public class TscriptParser implements Parser {
             TypeHint typeHint = parseOptionalTypeHint();
 
             Token<TscriptTokenType> next = lexer.peek();
-            if (!next.hasTag(SEMI)) {
+            if (!next.hasTag(SEMI) && !next.hasTag(COMMA)) {
                 next = lexer.consume();
                 if (!next.hasTag(EQ_ASSIGN))
                     error("'=' expected", next);

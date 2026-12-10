@@ -80,6 +80,26 @@ public class OperatorAndTypeHintTest {
     }
 
     @Test
+    public void uninitializedVariablesInLists() throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", """
+                var a, b = 2, c: Integer;
+                class Shape { }
+                class Rectangle : Shape {
+                private:
+                    var w, h;
+                public:
+                    constructor(w, h) { this.w = w; this.h = h; }
+                    function area() { return w * h; }
+                }
+                function f() { var x, y = 4; return [x, y]; }
+                print([a, b, c]);
+                print(Rectangle(2, 3).area());
+                print(f());
+                """));
+        Assertions.assertEquals("[null,2,null]\n6\n[null,4]\nexit code: 0\n", output);
+    }
+
+    @Test
     public void typeHintsAreKeptInTheTree() {
         TCTree.TCRootTree root = TscriptParser.getDefaultSetup(new ByteArrayInputStream(
                 "function f(x: Integer | Any, y: a.B | Null): Real | Integer {}".getBytes(StandardCharsets.UTF_8))).parseProgram();

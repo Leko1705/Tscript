@@ -289,6 +289,21 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         assertFalse(keysAt(code, "a: ").contains(TscriptColors.GLOBAL_VARIABLE));
     }
 
+    public void testUninitializedVariablesInLists() {
+        List<String> problems = problems("""
+                var a, b = 2;
+                class Shape { }
+                class Rectangle : Shape {
+                private:
+                    var w, h;
+                public:
+                    function area() { return w * h; }
+                }
+                print(a);
+                """);
+        assertEmpty(problems.stream().filter(p -> !p.contains("never")  && !p.contains("unused") && !p.contains("Unused")).toList());
+    }
+
     public void testWebModeIsOffByDefault() {
         assertNoProblem("const c = 0x10; enum E { A }", "web-tscript");
     }
