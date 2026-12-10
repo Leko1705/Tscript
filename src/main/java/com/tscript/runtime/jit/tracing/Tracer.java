@@ -1398,4 +1398,10 @@ public class Tracer extends InterpreterDecorator {
         super.extend(b1, b2, flags);
     }
 
+    @Override
+    public void pushObject() {
+        unsupported("PUSH_OBJECT");
+        super.pushObject();
+    }
+
 }

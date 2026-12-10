@@ -727,6 +727,25 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
+    public void pushObject() {
+        thread.push(completeObject(thread.getFrame().getOwner()));
+    }
+
+    /**
+     * The complete object of a part of an object: instances of classes that extend other classes
+     * consist of one object per class (see {@link VirtualType#newInstance()}), 'this' always
+     * refers to the object of the most derived class.
+     */
+    public static TObject completeObject(TObject object) {
+        while (true) {
+            TObject sub = object instanceof VirtualObject v ? v.subObject
+                    : object instanceof NativeObject n ? n.nativeMembers().getSubObject() : null;
+            if (sub == null) return object;
+            object = sub;
+        }
+    }
+
+    @Override
     public void dup() {
         TObject top = thread.pop();
         thread.push(top);

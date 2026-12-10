@@ -238,7 +238,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitThis(TCThisTree node, Void unused) {
-        func.getInstructions().add(new PushThis());
+        // 'this' is the complete object, also in the code of a super class
+        func.getInstructions().add(node.ownPart ? new PushThis() : new PushObject());
         stackGrows();
         return null;
     }

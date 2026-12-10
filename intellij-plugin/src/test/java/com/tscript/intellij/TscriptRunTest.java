@@ -14,13 +14,19 @@ import java.io.File;
 
 public class TscriptRunTest extends BasePlatformTestCase {
 
-    /** Runs the example project of the repository with the bundled runtime. */
+    /** Runs a project (with an included file) with the bundled runtime. */
     public void testRunExampleProject() throws Exception {
-        File root = TscriptTestUtil.repositoryRoot();
+        // a project of its own: the example project of the repository changes (it is a graphical game now)
+        File root = java.nio.file.Files.createTempDirectory("tscript-run").toFile();
+        File src = new File(root, "src");
+        assertTrue(src.mkdirs());
+        java.nio.file.Files.writeString(new File(src, "main.tscript").toPath(), "include \"lib.tscript\";\nprint(add(2, 3));\n");
+        java.nio.file.Files.writeString(new File(src, "lib.tscript").toPath(), "function add(a, b) { return a + b; }\n");
+        java.nio.file.Files.writeString(new File(root, "project.tsrt").toPath(), "src src\nout out\nrun main\n");
         RunnerAndConfigurationSettings settings = RunManager.getInstance(getProject())
                 .createConfiguration("example", TscriptRunConfigurationType.getInstance().getFactory());
         TscriptRunConfiguration configuration = (TscriptRunConfiguration) settings.getConfiguration();
-        configuration.setProjectFile("exampleProject/project.tsrt");
+        configuration.setProjectFile("project.tsrt");
         configuration.setWorkingDirectory(root.getAbsolutePath());
         configuration.checkConfiguration();
 

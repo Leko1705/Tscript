@@ -148,23 +148,15 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
                 case POOL_TYPE_NULL -> builder.put(id, new PoolBuilder.NullEntry());
                 case POOL_TYPE_RANGE -> builder.put(id, new PoolBuilder.RangeEntry(reader.read(), reader.read(), reader.read(), reader.read()));
                 case POOL_TYPE_ARRAY -> {
-                    int length = reader.read();
-                    byte[] references = new byte[length*2];
-                    for (int j = 0; j < length; j += 2) {
-                        references[j] = reader.read();
-                        references[j + 1] = reader.read();
-                    }
+                    int length = Conversion.from2Bytes(reader.read(), reader.read());
+                    byte[] references = new byte[length * 2];
+                    for (int j = 0; j < references.length; j++) references[j] = reader.read();
                     builder.put(id, new PoolBuilder.ArrayEntry(references));
                 }
                 case POOL_TYPE_DICTIONARY -> {
-                    int length = reader.read();
-                    byte[] references = new byte[length*4];
-                    for (int j = 0; j < length; j += 4) {
-                        references[j] = reader.read();
-                        references[j + 1] = reader.read();
-                        references[j + 2] = reader.read();
-                        references[j + 3] = reader.read();
-                    }
+                    int length = Conversion.from2Bytes(reader.read(), reader.read());
+                    byte[] references = new byte[length * 4];
+                    for (int j = 0; j < references.length; j++) references[j] = reader.read();
                     builder.put(id, new PoolBuilder.DictionaryEntry(references));
                 }
                 case POOL_TYPE_UTF8 -> builder.put(id, new PoolBuilder.UTF8Entry(reader.readString()));

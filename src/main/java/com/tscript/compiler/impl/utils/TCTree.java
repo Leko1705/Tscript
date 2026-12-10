@@ -1131,6 +1131,13 @@ public abstract class TCTree implements Tree {
     }
 
     public static class TCThisTree extends TCExpressionTree implements ThisTree {
+
+        /**
+         * Whether this is the object of the class of the code only (generated code: a constructor
+         * returns it to the constructor of its subclass), not the complete object 'this' refers to.
+         */
+        public boolean ownPart = false;
+
         public TCThisTree(Location location) {
             super(location);
         }

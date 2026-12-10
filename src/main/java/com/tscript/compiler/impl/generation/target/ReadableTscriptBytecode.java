@@ -416,6 +416,11 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     }
 
     @Override
+    public void writePushObject(PushObject inst) {
+        writeInst("PUSH_OBJECT");
+    }
+
+    @Override
     public void writeReturn(Return inst) {
         writeInst("RETURN");
     }

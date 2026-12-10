@@ -73,6 +73,7 @@ public enum Opcode {
     USE_MEMBERS(0),
     LOAD_NAME(2),
     DUP(0),
+    PUSH_OBJECT(0),
 
     ;Opcode(int argc){
         this.b = (byte) this.ordinal();

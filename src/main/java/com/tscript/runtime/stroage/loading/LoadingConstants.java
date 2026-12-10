@@ -8,7 +8,7 @@ public interface LoadingConstants {
      * The oldest supported major bytecode version. Version 3 added the native table
      * (natives declare their parameters in Tscript; LOAD_NATIVE indexes the table).
      */
-    int MIN_MAJOR_VERSION = 5;
+    int MIN_MAJOR_VERSION = 6;
 
     int
             POOL_TYPE_INT = 0,

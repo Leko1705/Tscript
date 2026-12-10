@@ -52,9 +52,38 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         // syntax errors are already reported by the IDE parser
         if (PsiTreeUtil.hasErrorElements(file)) return null;
         var virtualFile = file.getOriginalFile().getVirtualFile();
-        String path = virtualFile == null || !virtualFile.isInLocalFileSystem() ? null : virtualFile.getPath();
-        return new Input(file.getText(), path, isCheckstyleEnabled((TscriptFile) file),
-                ((TscriptFile) file).getIncludes().isEmpty() ? java.util.Map.of() : unsavedTscriptFiles());
+        TscriptFile tscriptFile = (TscriptFile) file;
+        boolean includes = !tscriptFile.getIncludes().isEmpty();
+        // files of other file systems (e.g. in memory) keep their path only to resolve includes
+        String path = virtualFile == null || !virtualFile.isInLocalFileSystem() && !includes ? null : virtualFile.getPath();
+        java.util.Map<java.nio.file.Path, String> sources = java.util.Map.of();
+        if (includes) {
+            sources = unsavedTscriptFiles();
+            collectIncludedFiles(tscriptFile, sources, new java.util.HashSet<>());
+        }
+        return new Input(file.getText(), path, isCheckstyleEnabled(tscriptFile), sources);
+    }
+
+    /**
+     * The texts of the files the file includes (directly or indirectly) as the IDE resolves them:
+     * the compiler reads them from here, so it sees the same files as the editor (also files that
+     * are not saved or not on disk).
+     */
+    private static void collectIncludedFiles(TscriptFile file, java.util.Map<java.nio.file.Path, String> sources,
+                                             java.util.Set<TscriptFile> visited) {
+        if (!visited.add(file)) return;
+        for (var include : file.getIncludes()) {
+            TscriptFile included = include.resolveFile();
+            if (included == null || included.getVirtualFile() == null) continue;
+            try {
+                sources.putIfAbsent(java.nio.file.Path.of(included.getVirtualFile().getPath()).toAbsolutePath().normalize(),
+                        included.getText());
+            }
+            catch (java.nio.file.InvalidPathException ignored) {
+                continue;
+            }
+            collectIncludedFiles(included, sources, visited);
+        }
     }
 
     /**

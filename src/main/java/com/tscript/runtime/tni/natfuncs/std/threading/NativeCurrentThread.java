@@ -28,12 +28,6 @@ public final class NativeCurrentThread extends NativeFunction {
         // constructor (the main thread) become instances when they are asked for
         if (getOwner() instanceof NativeClassType type && !type.adopt(thread, thread))
             return null;
-        TObject object = thread;
-        while (true) {
-            TObject sub = object instanceof NativeObject n ? n.nativeMembers().getSubObject()
-                    : object instanceof VirtualObject v ? v.subObject : null;
-            if (sub == null) return object;
-            object = sub;
-        }
+        return com.tscript.runtime.core.BaseInterpreter.completeObject(thread);
     }
 }

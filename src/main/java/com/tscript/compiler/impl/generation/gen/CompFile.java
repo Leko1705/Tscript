@@ -39,7 +39,7 @@ public class CompFile implements CompiledFile {
         // major version 3: modules contain a native table, LOAD_NATIVE indexes into it
         // major version 4: debug info (local variable tables, source file)
         // major version 5: EXTEND has a flags operand, native classes
-        return new Version(0, 5);
+        return new Version(0, 6);
     }
 
     @Override

@@ -176,12 +176,17 @@ public class TscriptBytecode
 
     @Override
     public void writeRange(RangeEntry entry) {
-        write(entry.getIndex(), entry.getTag(), entry.get().get(0).byteValue(), entry.get().get(1).byteValue());
+        // references to the pool entries of begin and end (2 bytes each)
+        write(entry.getIndex(), entry.getTag());
+        write(Conversion.to2Bytes(entry.get().get(0)));
+        write(Conversion.to2Bytes(entry.get().get(1)));
     }
 
     @Override
     public void writeArray(ArrayEntry entry) {
-        write(entry.get().size());
+        // the number of items (2 bytes), then a reference (2 bytes) to the pool entry of each item
+        write(entry.getIndex(), entry.getTag());
+        write(Conversion.to2Bytes(entry.get().size()));
         for (Integer ref : entry.get()) {
             write(Conversion.to2Bytes(ref));
         }
@@ -189,7 +194,9 @@ public class TscriptBytecode
 
     @Override
     public void writeDictionary(DictionaryEntry entry) {
-        write(entry.get().size());
+        // the number of items (2 bytes), then references (2 bytes each) to the key and value of each item
+        write(entry.getIndex(), entry.getTag());
+        write(Conversion.to2Bytes(entry.get().size() / 2));
         for (Integer ref : entry.get()) {
             write(Conversion.to2Bytes(ref));
         }
@@ -513,6 +520,11 @@ public class TscriptBytecode
     @Override
     public void writePushThis(PushThis inst) {
         write(Opcode.PUSH_THIS);
+    }
+
+    @Override
+    public void writePushObject(PushObject inst) {
+        write(Opcode.PUSH_OBJECT);
     }
 
     @Override

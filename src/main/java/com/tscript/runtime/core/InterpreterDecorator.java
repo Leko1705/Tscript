@@ -314,6 +314,11 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
+    public void pushObject() {
+        interpreter.pushObject();
+    }
+
+    @Override
     public void dup() {
         interpreter.dup();
     }
