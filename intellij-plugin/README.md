@@ -62,6 +62,27 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   `.tsrt` file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
 
+**Types, operator functions and web-tscript**
+- Type hints (`function f(x: Integer | Null): String`, `var v: std.Thread`) are parsed, highlighted
+  and resolved; `Any` allows every type. Only the IDE analyzes them (the compiler ignores them).
+- The result types of functions without hint are inferred from their return statements (a function
+  that can end without `return` returns `Null`, e.g. `Integer | Null`); unknown types are `Any`.
+  Quick documentation and Ctrl+hover show the inferred result types, highlighted like the editor.
+- *Type mismatch* inspection: arguments that do not match the hint of their parameter, arguments
+  whose type lacks a member the called function uses on the parameter (`task.run()`), returned
+  and assigned values that do not match hints
+- Operator functions (`operator function __str__()`) have their own color at their definitions and
+  calls (as dunder methods in PyCharm); only the top level functions of the prelude get the
+  builtin color (`print`, but not `math.sqrt`)
+- `include "file";`: completion of the keyword and of the Tscript files in the string; included files
+  are read from the unsaved editor contents, and files including a changed file are checked again
+- *Code | web-tscript Mode* marks the features the reference implementation (web-tscript) does not
+  support (imports, native declarations, enums, switch, constants, type hints, ...). Unquoted
+  dictionary keys (`{a: 1}`, the string "a" in web-tscript) are colored like named arguments and
+  reported (*Settings | Languages & Frameworks | Tscript*). The mode only affects the editor.
+- A module with `function __main__()` gets a run icon next to it; its top level statements and the
+  initializers of its global variables are marked, since they are not executed
+
 **Graphics, documentation and export**
 - The *Tscript Graphics* tool window shows the canvas and the turtle of the running program; mouse,
   keyboard and resize events of the canvas are sent to the program (the run configuration passes

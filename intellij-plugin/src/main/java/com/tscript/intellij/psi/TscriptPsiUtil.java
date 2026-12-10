@@ -80,6 +80,8 @@ public final class TscriptPsiUtil {
         StringBuilder sb = new StringBuilder();
         if (parameter.isConstant()) sb.append("const ");
         sb.append(parameter.getName());
+        TscriptTypeHint hint = parameter.getTypeHint();
+        if (hint != null) sb.append(": ").append(hint.getPresentableText());
         PsiElement defaultValue = parameter.getDefaultValue();
         if (defaultValue != null) sb.append(" = ").append(defaultValue.getText());
         return sb.toString();

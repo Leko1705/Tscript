@@ -34,6 +34,8 @@ public interface TscriptElementTypes {
     IElementType PARAMETER = new TscriptElementType("PARAMETER");
     IElementType CLOSURE_LIST = new TscriptElementType("CLOSURE_LIST");
     IElementType CLOSURE = new TscriptElementType("CLOSURE");
+    /** A type hint ': Integer | Null' of a parameter, variable or function result. */
+    IElementType TYPE_HINT = new TscriptElementType("TYPE_HINT");
 
     // statements
     IElementType BLOCK = new TscriptElementType("BLOCK");

@@ -272,10 +272,11 @@ public final class TscriptResolveUtil {
                     || target instanceof TscriptFile) {
                 return target;
             }
-            if (target instanceof TscriptVariable variable && !variable.isLoopVariable() && !variable.isCatchVariable()) {
-                return inferContainer(variable.getInitializer(), depth + 1);
+            if (target instanceof TscriptVariable variable && !variable.isLoopVariable() && !variable.isCatchVariable()
+                    && variable.getTypeHint() == null) {
+                PsiElement container = inferContainer(variable.getInitializer(), depth + 1);
+                if (container != null) return container;
             }
-            return null;
         }
         if (expression instanceof TscriptCallExpression call) {
             PsiElement callee = call.getCallee();
@@ -283,7 +284,14 @@ public final class TscriptResolveUtil {
                 return cls;
             }
         }
-        return null;
+        // type hints and inferred result types (a union with null, e.g. 'String | Null', counts as String)
+        var inferred = com.tscript.intellij.types.TscriptTypeInference.typeOf(expression);
+        TscriptTypeDeclaration single = inferred.single();
+        if (single == null && inferred.getAlternatives().size() == 2) {
+            TscriptTypeDeclaration nullType = com.tscript.intellij.types.TscriptTypeInference.builtin(expression, "Null").single();
+            if (nullType != null && inferred.contains(nullType)) single = inferred.without(nullType).single();
+        }
+        return single;
     }
 
     private static @Nullable PsiElement builtinType(PsiElement context, String name) {

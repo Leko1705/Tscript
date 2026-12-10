@@ -36,6 +36,7 @@ public final class TscriptPsiFactory {
         if (type == NAMED_ARGUMENT) return new TscriptNamedArgument(node);
         if (type == USE_ITEM) return new TscriptUseItem(node);
         if (type == INCLUDE_STMT) return new TscriptIncludeStatement(node);
+        if (type == TYPE_HINT) return new TscriptTypeHint(node);
         return new TscriptPsiElement(node);
     }
 }

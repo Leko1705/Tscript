@@ -36,6 +36,12 @@ public class TscriptUnresolvedReferenceInspection extends LocalInspectionTool {
         PsiReference reference = element.getReference();
         if (reference == null || reference.isSoft() || reference.resolve() != null) return;
         String name = reference.getCanonicalText();
+        if (TscriptTypeHint.isInTypeHint(element)) {
+            // 'Any' is no declared type; other types of hints may be loaded at runtime
+            if (TscriptTypeHint.ANY.equals(name) && ((TscriptReferenceExpression) element).getQualifier() == null) return;
+            holder.registerProblem(element, "Unknown type '" + name + "'", ProblemHighlightType.WEAK_WARNING, reference.getRangeInElement());
+            return;
+        }
         String message;
         // member accesses are resolved at runtime: the compiler accepts them, so they are only warnings
         ProblemHighlightType type = ProblemHighlightType.LIKE_UNKNOWN_SYMBOL;

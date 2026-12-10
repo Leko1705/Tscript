@@ -1,0 +1,259 @@
+package com.tscript.intellij;
+
+import com.intellij.codeInsight.daemon.impl.HighlightInfo;
+import com.intellij.codeInsight.lookup.LookupElement;
+import com.intellij.lang.annotation.HighlightSeverity;
+import com.intellij.openapi.editor.colors.TextAttributesKey;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiErrorElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.tscript.intellij.docs.TscriptDocumentationProvider;
+import com.tscript.intellij.highlighting.TscriptColors;
+import com.tscript.intellij.inspections.TscriptTypeCheckInspection;
+import com.tscript.intellij.inspections.TscriptUnresolvedReferenceInspection;
+import com.tscript.intellij.psi.*;
+import com.tscript.intellij.types.TscriptTypeInference;
+import com.tscript.intellij.web.TscriptWebModeSettings;
+
+import java.util.List;
+
+/** Type hints and the type analysis, operator functions, include completion, web-tscript mode and __main__. */
+public class TscriptTypesAndModesTest extends BasePlatformTestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        myFixture.enableInspections(new TscriptTypeCheckInspection(), new TscriptUnresolvedReferenceInspection());
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            TscriptWebModeSettings.getInstance(getProject()).setEnabled(false);
+        }
+        finally {
+            super.tearDown();
+        }
+    }
+
+    private List<String> problems(String text) {
+        myFixture.configureByText("test.tscript", text);
+        return myFixture.doHighlighting().stream()
+                .filter(info -> info.getSeverity().compareTo(HighlightSeverity.WEAK_WARNING) >= 0)
+                .map(HighlightInfo::getDescription).filter(d -> d != null).toList();
+    }
+
+    private void assertProblem(String text, String expected) {
+        List<String> problems = problems(text);
+        assertTrue("expected '" + expected + "' in " + problems, problems.stream().anyMatch(p -> p.contains(expected)));
+    }
+
+    private void assertNoProblem(String text, String unexpected) {
+        List<String> problems = problems(text);
+        assertFalse("unexpected '" + unexpected + "' in " + problems, problems.stream().anyMatch(p -> p.contains(unexpected)));
+    }
+
+    private TscriptFunctionDeclaration function(String text, String name) {
+        PsiFile file = myFixture.configureByText("test.tscript", text);
+        assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement.class));
+        for (TscriptFunctionDeclaration f : PsiTreeUtil.findChildrenOfType(file, TscriptFunctionDeclaration.class)) {
+            if (name.equals(f.getName())) return f;
+        }
+        throw new AssertionError(name);
+    }
+
+    // ---------------------------------------------------------------- syntax
+
+    public void testTypeHintsParse() {
+        PsiFile file = myFixture.configureByText("test.tscript", """
+                class A {
+                public:
+                    var v: Integer | Null;
+                    native function n(x: String): Boolean;
+                    operator function __str__(): String { return "A"; }
+                }
+                function f(x: Integer | std.Thread | null, y: Any = 1): Real | Integer { return 1; }
+                var g = function[c: Integer = 1](x: Integer): Integer { return x; };
+                native class C {
+                public:
+                    native var count;
+                    native constructor(start = 0);
+                }
+                """);
+        assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement.class));
+        TscriptFunctionDeclaration f = PsiTreeUtil.findChildrenOfType(file, TscriptFunctionDeclaration.class).stream()
+                .filter(fn -> "f".equals(fn.getName())).findFirst().orElseThrow();
+        assertEquals("Integer | std.Thread | null", f.getParameters().get(0).getTypeHint().getPresentableText());
+        assertEquals("Real | Integer", f.getReturnTypeHint().getPresentableText());
+        assertNull(f.getParameters().get(1).getTypeHint() == null ? "missing" : null);
+    }
+
+    // ---------------------------------------------------------------- inference
+
+    public void testInferredResultTypes() {
+        String code = """
+                function a(x: Integer) { if x > 0 then return x; }
+                function b() { return "s"; }
+                function c(x) { return x; }
+                function d() { }
+                function e(x: Integer) { if x > 0 then return 1; else return 2.5; }
+                function f() { return b().size(); }
+                class P { }
+                function g() { return P(); }
+                function h(x: Integer) { return x / 2; }
+                """;
+        assertEquals("Integer | Null", TscriptTypeInference.inferredResultText(function(code, "a")));
+        assertEquals("String", TscriptTypeInference.inferredResultText(function(code, "b")));
+        assertEquals("Any", TscriptTypeInference.inferredResultText(function(code, "c")));
+        assertEquals("Null", TscriptTypeInference.inferredResultText(function(code, "d")));
+        assertEquals("Integer | Real", TscriptTypeInference.inferredResultText(function(code, "e")));
+        assertEquals("Integer", TscriptTypeInference.inferredResultText(function(code, "f")));
+        assertEquals("P", TscriptTypeInference.inferredResultText(function(code, "g")));
+        assertEquals("Real", TscriptTypeInference.inferredResultText(function(code, "h")));
+    }
+
+    public void testArgumentTypeMismatch() {
+        assertProblem("function f(x: Integer) {} f(\"a\");", "Expected type 'Integer' for parameter 'x', got 'String'");
+        assertNoProblem("function f(x: Real | Null) {} f(1); f(null); f(2.5);", "Expected type");
+        assertNoProblem("function f(x: Integer) {} function g(y) { f(y); }", "Expected type");
+    }
+
+    public void testMembersUsedOnParameters() {
+        assertProblem("""
+                class A { public: function run() {} }
+                class B { }
+                function start(task) { task.run(); }
+                start(A());
+                start(B());
+                """, "Type 'B' has no member 'run' (used on parameter 'task' of 'start')");
+        assertNoProblem("""
+                class A { public: function run() {} }
+                class C : A { }
+                function start(task) { task.run(); }
+                start(C());
+                """, "has no member");
+    }
+
+    public void testResultAndVariableHints() {
+        assertProblem("function f(): Integer { return \"x\"; }", "Expected result type 'Integer', got 'String'");
+        assertProblem("var v: String = 3;", "Expected type 'String', got 'Integer'");
+        assertProblem("var v: String = \"a\"; v = 3;", "Expected type 'String', got 'Integer'");
+        assertNoProblem("var v: Any = 3; var w: Integer | Null = null;", "Expected");
+    }
+
+    public void testHintsHelpResolvingMembers() {
+        assertNoProblem("""
+                class A { public: function run() {} }
+                function f(a: A | Null) { a.run(); }
+                """, "Can not find");
+        assertProblem("""
+                class A { public: function run() {} }
+                function f(a: A) { a.walk(); }
+                """, "Can not find member 'walk'");
+        assertNoProblem("function f(x: Any) {}", "Unknown type");
+        assertProblem("function f(x: Unknown) {}", "Unknown type 'Unknown'");
+    }
+
+    public void testInferredTypeInDocumentation() {
+        TscriptFunctionDeclaration f = function("function size(s: String) { return s.size(); }", "size");
+        String doc = new TscriptDocumentationProvider().generateDoc(f, null);
+        String text = doc.replaceAll("<[^>]+>", "").replace("&#32;", " ");
+        assertTrue(text, text.contains("function size(s: String): Integer"));
+    }
+
+    // ---------------------------------------------------------------- colors
+
+    private TextAttributesKey keyAt(String text, String marker) {
+        myFixture.configureByText("test.tscript", text);
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        int offset = myFixture.getEditor().getDocument().getText().indexOf(marker);
+        return infos.stream().filter(i -> i.startOffset == offset && i.forcedTextAttributesKey != null)
+                .map(i -> i.forcedTextAttributesKey).findFirst().orElse(null);
+    }
+
+    private List<TextAttributesKey> keysAt(String text, String marker) {
+        myFixture.configureByText("test.tscript", text);
+        List<HighlightInfo> infos = myFixture.doHighlighting();
+        int offset = myFixture.getEditor().getDocument().getText().indexOf(marker);
+        return infos.stream().filter(i -> i.startOffset == offset && i.forcedTextAttributesKey != null)
+                .map(i -> i.forcedTextAttributesKey).toList();
+    }
+
+    public void testOperatorFunctionsAreColored() {
+        String code = "class A { public: operator function __str__() { return \"\"; } }\nvar s = A().__str__();";
+        assertEquals(TscriptColors.OPERATOR_FUNCTION, keyAt(code, "__str__()"));
+        assertEquals(TscriptColors.OPERATOR_FUNCTION, keyAt(code, "__str__();"));
+    }
+
+    public void testOnlyTopLevelPreludeFunctionsAreBuiltins() {
+        assertEquals(TscriptColors.BUILTIN_FUNCTION, keyAt("print(1);", "print"));
+        assertNotSame(TscriptColors.BUILTIN_FUNCTION, keyAt("var x = math.sqrt(2);", "sqrt"));
+    }
+
+    // ---------------------------------------------------------------- include
+
+    public void testIncludeCompletion() {
+        myFixture.addFileToProject("lib/util.tscript", "function helper() {}");
+        myFixture.configureByText("main.tscript", "include \"li<caret>\";");
+        LookupElement[] elements = myFixture.completeBasic();
+        if (elements != null) {
+            assertTrue(java.util.Arrays.stream(elements).anyMatch(e -> e.getLookupString().equals("lib/util.tscript")));
+        }
+        else {
+            assertTrue(myFixture.getEditor().getDocument().getText(), myFixture.getEditor().getDocument().getText().contains("lib/util.tscript"));
+        }
+    }
+
+    public void testIncludeKeywordIsCompleted() {
+        myFixture.configureByText("main.tscript", "inc<caret>");
+        myFixture.completeBasic();
+        List<String> strings = myFixture.getLookupElementStrings();
+        assertTrue(String.valueOf(strings), strings == null || strings.contains("include"));
+        if (strings == null) assertTrue(myFixture.getEditor().getDocument().getText().startsWith("include"));
+    }
+
+    // ---------------------------------------------------------------- web mode
+
+    public void testWebModeMarksUnsupportedFeatures() {
+        TscriptWebModeSettings.getInstance(getProject()).setEnabled(true);
+        List<String> problems = problems("""
+                const c = 0x10;
+                enum E { A }
+                function f(x: Integer) { return x << 1; }
+                var d = {a: 1, "b": 2};
+                """);
+        for (String expected : List.of("constants", "binary, octal and hexadecimal literals", "enums", "type hints",
+                "shift operators", "is the string key \"a\"")) {
+            assertTrue("expected '" + expected + "' in " + problems, problems.stream().anyMatch(p -> p.contains(expected)));
+        }
+        assertTrue(keysAt("var a = 1; var d = {a: 1};", "a: 1").contains(TscriptColors.WEB_DICTIONARY_KEY));
+
+        TscriptWebModeSettings.getInstance(getProject()).setWarnUnquotedKeys(false);
+        try {
+            assertNoProblem("var a = 1; var d = {a: 1};", "string key");
+        }
+        finally {
+            TscriptWebModeSettings.getInstance(getProject()).setWarnUnquotedKeys(true);
+        }
+    }
+
+    public void testWebModeIsOffByDefault() {
+        assertNoProblem("const c = 0x10; enum E { A }", "web-tscript");
+    }
+
+    // ---------------------------------------------------------------- __main__
+
+    public void testStatementsBesideMainAreNotExecuted() {
+        List<String> problems = problems("""
+                var g = 5;
+                var h;
+                print("top");
+                function __main__() { print(g); }
+                """);
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("The initializer is not executed")));
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("The statement is not executed")));
+        assertNoProblem("var g = 5; print(g);", "not executed");
+    }
+}

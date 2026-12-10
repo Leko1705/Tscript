@@ -36,7 +36,10 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
      * @param path the path of the file (for included files and the module name), or null
      * @param checkstyle whether the project file enables the style checks ({@code checkstyle on})
      */
-    public record Input(String text, String path, boolean checkstyle) {
+    public record Input(String text, String path, boolean checkstyle, java.util.Map<java.nio.file.Path, String> unsaved) {
+        public Input(String text, String path, boolean checkstyle) {
+            this(text, path, checkstyle, java.util.Map.of());
+        }
     }
 
     public record Result(String message, int startOffset, int endOffset, int line) {
@@ -49,7 +52,27 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         if (PsiTreeUtil.hasErrorElements(file)) return null;
         var virtualFile = file.getOriginalFile().getVirtualFile();
         String path = virtualFile == null || !virtualFile.isInLocalFileSystem() ? null : virtualFile.getPath();
-        return new Input(file.getText(), path, isCheckstyleEnabled((TscriptFile) file));
+        return new Input(file.getText(), path, isCheckstyleEnabled((TscriptFile) file),
+                ((TscriptFile) file).getIncludes().isEmpty() ? java.util.Map.of() : unsavedTscriptFiles());
+    }
+
+    /**
+     * The texts of the Tscript files with unsaved changes: the compiler reads included files
+     * from them (otherwise symbols of an included file that was not saved yet are unknown).
+     */
+    private static java.util.Map<java.nio.file.Path, String> unsavedTscriptFiles() {
+        java.util.Map<java.nio.file.Path, String> result = new java.util.HashMap<>();
+        var documentManager = com.intellij.openapi.fileEditor.FileDocumentManager.getInstance();
+        for (Document document : documentManager.getUnsavedDocuments()) {
+            var file = documentManager.getFile(document);
+            if (file == null || !file.isInLocalFileSystem() || !"tscript".equalsIgnoreCase(file.getExtension())) continue;
+            try {
+                result.put(java.nio.file.Path.of(file.getPath()).toAbsolutePath().normalize(), document.getText());
+            }
+            catch (java.nio.file.InvalidPathException ignored) {
+            }
+        }
+        return result;
     }
 
     @Override
@@ -65,7 +88,10 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
                     args.add(input.path());
                 }
                 if (input.checkstyle()) args.add("--checkstyle");
-                new TscriptCompiler().run(new ByteArrayInputStream(bytes), OutputStream.nullOutputStream(), args.toArray(new String[0]));
+                com.tscript.compiler.impl.parse.IncludeResolver.withSources(input.unsaved()::get, () -> {
+                    new TscriptCompiler().run(new ByteArrayInputStream(bytes), OutputStream.nullOutputStream(), args.toArray(new String[0]));
+                    return null;
+                });
             }
             return null;
         }

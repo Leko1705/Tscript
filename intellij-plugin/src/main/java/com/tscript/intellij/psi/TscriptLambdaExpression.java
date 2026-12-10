@@ -13,6 +13,11 @@ public class TscriptLambdaExpression extends TscriptPsiElement implements Tscrip
         super(node);
     }
 
+    /** The type hint of the result ({@code function f(): Integer}) or null. */
+    public @Nullable TscriptTypeHint getReturnTypeHint() {
+        return TscriptTypeHint.of(this);
+    }
+
     @Override
     public @Nullable TscriptParameterList getParameterList() {
         for (TscriptParameterList list : childrenOfType(TscriptParameterList.class)) {

@@ -17,6 +17,11 @@ public class TscriptParameter extends TscriptNamedElementImpl {
         super(node);
     }
 
+    /** The type hint ({@code x: Integer}) or null. */
+    public @Nullable TscriptTypeHint getTypeHint() {
+        return TscriptTypeHint.of(this);
+    }
+
     public boolean isClosure() {
         return getElementType() == TscriptElementTypes.CLOSURE;
     }

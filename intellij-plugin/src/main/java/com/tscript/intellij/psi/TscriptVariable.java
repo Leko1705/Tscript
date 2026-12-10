@@ -20,6 +20,11 @@ public class TscriptVariable extends TscriptNamedElementImpl {
         super(node);
     }
 
+    /** The type hint ({@code x: Integer}) or null. */
+    public @Nullable TscriptTypeHint getTypeHint() {
+        return TscriptTypeHint.of(this);
+    }
+
     public boolean isConstant() {
         PsiElement parent = getParent();
         if (parent != null && parent.getNode().getElementType() == TscriptElementTypes.VAR_DECL_STMT) {

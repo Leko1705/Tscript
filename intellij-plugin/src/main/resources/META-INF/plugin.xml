@@ -22,6 +22,8 @@
       <li>Canvas and turtle graphics of running programs in the <i>Tscript Graphics</i> tool window, with mouse and keyboard events</li>
       <li>A language reference and the library documentation in the <i>Tscript Documentation</i> tool window</li>
       <li>Export of programs as runnable JARs; optional style checks (<code>checkstyle on</code>)</li>
+      <li>Type hints with an IDE type analysis: inferred result types, type mismatch and missing member warnings</li>
+      <li>A web-tscript mode (Code menu) that marks the features the reference implementation does not support</li>
     </ul>
     ]]></description>
 
@@ -69,6 +71,9 @@
         <localInspection language="Tscript" shortName="TscriptUnresolvedReference" displayName="Unresolved reference"
                          groupName="Tscript" enabledByDefault="true" level="ERROR"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnresolvedReferenceInspection"/>
+        <localInspection language="Tscript" shortName="TscriptTypeCheck" displayName="Type mismatch (type hints and inferred types)"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptTypeCheckInspection"/>
         <localInspection language="Tscript" shortName="TscriptUnusedVariable" displayName="Unused local variable"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnusedVariableInspection"/>
@@ -112,6 +117,11 @@
         <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
         <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
         <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
+        <postStartupActivity implementation="com.tscript.intellij.annotator.TscriptIncludeTracker"/>
+        <annotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptMainFunctionAnnotator"/>
+        <annotator language="Tscript" implementationClass="com.tscript.intellij.web.TscriptWebModeAnnotator"/>
+        <projectConfigurable parentId="language" instance="com.tscript.intellij.web.TscriptWebModeConfigurable"
+                             id="com.tscript.settings" displayName="Tscript"/>
 
         <notificationGroup id="Tscript" displayType="BALLOON"/>
 
@@ -136,6 +146,11 @@
     <actions>
         <action id="Tscript.NewFile" class="com.tscript.intellij.actions.CreateTscriptFileAction">
             <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFromTemplate"/>
+        </action>
+        <action id="Tscript.ToggleWebMode" class="com.tscript.intellij.web.ToggleWebTscriptModeAction"
+                text="web-tscript Mode"
+                description="Marks the features the reference implementation (web-tscript) does not support (only in the editor)">
+            <add-to-group group-id="CodeMenu" anchor="last"/>
         </action>
         <action id="Tscript.ExportRunnableJar" class="com.tscript.intellij.export.ExportRunnableJarAction"
                 text="Export Tscript Program as Runnable JAR..."

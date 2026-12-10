@@ -115,6 +115,8 @@ public interface TscriptTokenTypes {
     IElementType COMMA = new TscriptTokenType(",");
     IElementType SEMI = new TscriptTokenType(";");
     IElementType COLON = new TscriptTokenType(":");
+    /** Separates the alternatives of a type hint: {@code x: Integer | Null}. */
+    IElementType BAR = new TscriptTokenType("|");
 
     TokenSet COMMENTS = TokenSet.create(LINE_COMMENT, BLOCK_COMMENT);
     TokenSet WHITESPACES = TokenSet.create(WHITE_SPACE);
@@ -168,7 +170,7 @@ public interface TscriptTokenTypes {
             IElementType[] all = {EQ_ASSIGN, ADD_ASSIGN, SUB_ASSIGN, MUL_ASSIGN, DIV_ASSIGN, IDIV_ASSIGN, MOD_ASSIGN,
                     POW_ASSIGN, SHIFT_AL_ASSIGN, SHIFT_AR_ASSIGN, SHIFT_LR_ASSIGN, PLUS, MINUS, MUL, DIV, IDIV, MOD, POW,
                     SHIFT_AL, SHIFT_AR, SHIFT_LR, EQUALS, NOT_EQUALS, LESS, GREATER, LESS_EQ, GREATER_EQ,
-                    LBRACE, RBRACE, LBRACKET, RBRACKET, LPAREN, RPAREN, DOT, COMMA, SEMI, COLON};
+                    LBRACE, RBRACE, LBRACKET, RBRACKET, LPAREN, RPAREN, DOT, COMMA, SEMI, COLON, BAR};
             for (IElementType type : all) {
                 map.put(type.getDebugName(), type);
             }

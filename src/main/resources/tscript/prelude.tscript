@@ -18,6 +18,8 @@
  *  - Native classes may declare attributes with 'native var' (e.g. the attributes of
  *    event objects); they only document the attributes the runtime creates.
  *  - Default values must be literals (numbers, strings, booleans or null).
+ *  - Type hints of results (': Integer') are documentation and inform the type analysis
+ *    of IDEs; the runtime ignores them.
  *
  * The compiler, the runtime and the IntelliJ plugin all read this file.
  *
@@ -35,16 +37,16 @@ public:
 
     # static function superclass(type) returns a type object representing the direct super
     # class of the given type, or null if the it does not have a super class.
-    static native function superclass(type);
+    static native function superclass(type): Type | Null;
 
     # static function isOfType(value, type) tests whether value is of type type or a
     # derived class. This test is equivalent to Type.isDerivedFrom(Type(value), type).
-    static native function isOfType(value, type);
+    static native function isOfType(value, type): Boolean;
 
     # static function isDerivedFrom(subclass, superclass) tests whether subclass inherits
     # superclass as a direct or indirect base (including the case that the types
     # coincide).
-    static native function isDerivedFrom(subclass, superclass);
+    static native function isDerivedFrom(subclass, superclass): Boolean;
 }
 
 # The Null type has only a single value, the null literal. This value is immutable. It
@@ -89,20 +91,20 @@ public:
 
     # isFinite() test whether the value is finite. This is the case if it is neither
     # infinite nor NaN.
-    native function isFinite();
+    native function isFinite(): Boolean;
 
     # isInfinite() test whether the value is infinite. This is the case if it equals
     # positive or negative infinity.
-    native function isInfinite();
+    native function isInfinite(): Boolean;
 
     # isNan() test whether the value is not-a-number.
-    native function isNan();
+    native function isNan(): Boolean;
 
     # static nan() returns not-a-number.
-    static native function nan();
+    static native function nan(): Real;
 
     # static inf() returns positive infinity.
-    static native function inf();
+    static native function inf(): Real;
 }
 
 # The type Boolean represents the two logical values, denoted by the literals true and
@@ -126,14 +128,14 @@ public:
 
     # The function size() returns the size of the string, which is the number of
     # characters in the sequence.
-    native function size();
+    native function size(): Integer;
 
     # The function find(searchterm, start=0, backward=false) searches for the string
     # searchterm inside the string. If backward is false then it returns the first
     # position not smaller than start where it encounters searchterm inside the string, or
     # null if it is not found. If backward is true then the last position no larger than
     # start where searchterm is found inside the string is returned.
-    native function find(searchterm, start = 0, backward = false);
+    native function find(searchterm, start = 0, backward = false): Integer | Null;
 
     # The function split(separator) splits the string into substrings, separated by the
     # separator string. It returns the substrings as an array. In case of two consecutive
@@ -143,23 +145,23 @@ public:
     #     var s = "hello,A,,B,";
     #     var a = s.split(",");
     #     # a = ["hello", "A", "", "B", ""]
-    native function split(separator);
+    native function split(separator): Array;
 
     # The function toUpperCase() returns the string in only upper case characters.
-    native function toUpperCase();
+    native function toUpperCase(): String;
 
     # The function toLowerCase() returns the string in only lower case characters.
-    native function toLowerCase();
+    native function toLowerCase(): String;
 
     # The function replace(pattern, replacement) returns the string, but replaced all
     # occurences of the string pattern with the string replacement.
-    native function replace(pattern, replacement);
+    native function replace(pattern, replacement): String;
 
     # The static function fromUnicode(characters) converts a single integer or an array of
     # integers into a string the character codes of which coincide with the integers.
     #
     #     print(String.fromUnicode([50, 8364])); # prints "2\u20ac"
-    static native function fromUnicode(characters);
+    static native function fromUnicode(characters): String;
 
     # The static function join(array, separator = "") creates a string from an array of
     # strings, separated by the (optional) separator. To this end, the entries of the
@@ -171,7 +173,7 @@ public:
     # Another example is the composition of a path from components:
     #
     #     print(String.join(["documents", "computer", "bill.pdf"], "/")); # prints "documents/computer/bill.pdf"
-    static native function join(array, separator = "");
+    static native function join(array, separator = ""): String;
 }
 
 # The Function type represents function declarations, member function declarations
@@ -194,15 +196,15 @@ public:
     native constructor(begin, end);
 
     # function begin() returns the begin of the range.
-    native function begin();
+    native function begin(): Integer;
 
     # function end() returns the end of the range.
-    native function end();
+    native function end(): Integer;
 
     # function size() returns the size of the range. In order to avoid overflow for very
     # large ranges the return value is of type Real, although it is always a non-negative
     # integer.
-    native function size();
+    native function size(): Real;
 }
 
 # The type Array is a container capable of holding multiple values, called items of
@@ -226,7 +228,7 @@ public:
     native function pop();
 
     # The function size() returns the size of the array, which is the number of items.
-    native function size();
+    native function size(): Integer;
 
     # The function insert(position, item) inserts a new item at a given position. The
     # index must be non-negative and it must not exceed the array size.
@@ -238,11 +240,11 @@ public:
 
     # The function keys() returns the range 0:size(). Its main purpose is compatibility
     # with Dictionary.keys.
-    native function keys();
+    native function keys(): Range;
 
     # The function values() returns the array itself. Its main purpose is compatibility
     # with Dictionary.values.
-    native function values();
+    native function values(): Array;
 
     # The function sort(comparator=null) sorts the array in-place. Sorting is stable,
     # i.e., the order of equivalent items is preserved. If comparator equals null then the
@@ -258,11 +260,11 @@ public:
 
     # The function slice(start, end) returns the content of the given range in the array.
     # Negative positions count from the end of the array.
-    native function slice(start, end);
+    native function slice(start, end): Array;
 
     # static function concat(first, second) concatenates two arrays. It returns the
     # concatenated array.
-    static native function concat(first, second);
+    static native function concat(first, second): Array;
 }
 
 # The type Dictionary is a container capable of holding multiple values, called items
@@ -278,13 +280,13 @@ public:
 
     # The function size() returns the size of the dictionary, which is the number of
     # items.
-    native function size();
+    native function size(): Integer;
 
     # The function remove(key) removes the item with the given key.
     native function remove(key);
 
     # The function has(key) tests whether key is the key of an item.
-    native function has(key);
+    native function has(key): Boolean;
 
     # The function keys() returns an array of strings holding all keys of the dictionary.
     # This method provides an easy way of iterating over all items of a dictionary:
@@ -292,22 +294,22 @@ public:
     #     var d = {a: 6, b: "foo", c: true};
     #     for var key in d.keys() do
     #         print(key + ": " + d[key]);
-    native function keys();
+    native function keys(): Array;
 
     # The function values() returns an array holding all values of the dictionary. The
     # order of the values is the same as the order of keys returned by function keys().
-    native function values();
+    native function values(): Array;
 
     # static function merge(first, second) merges two dictionaries, i.e., it joins the
     # key/value pairs from both dictionaries into a single dictionary. If a key appears in
     # both dictionaries then the value from the second one prevails. The function returns
     # the merged dictionary.
-    static native function merge(first, second);
+    static native function merge(first, second): Dictionary;
 }
 
 # The function print(text) outputs its argument as a new line into the message area.
 # For this purpose, the argument is converted to a string.
-native function print(text = "");
+native function print(text = ""): Null;
 
 # Terminates the program with the given status code.
 native function exit(status = 0);
@@ -315,7 +317,7 @@ native function exit(status = 0);
 # The function alert(text) opens a modal message box presenting the text to the user.
 # For this purpose, the argument is converted to a string. The program continues after
 # the user has closed the message box.
-native function alert(message);
+native function alert(message): Null;
 
 # The function assert(condition, message) tests whether condition evaluates to false.
 # In that case it stops the program and emits message as an error message. This
@@ -323,7 +325,7 @@ native function alert(message);
 # Ideally, an assertion should never fail, and if it does then it indicates a bug.
 # Assertions should not be used to check user input or other error conditions. An
 # exception should be thrown in that case.
-native function assert(condition, message = "");
+native function assert(condition, message = ""): Null;
 
 # The function confirm(text) opens a modal message box presenting the text to the
 # user. For this purpose, the argument is converted to a string. The user can either
@@ -335,7 +337,7 @@ native function assert(condition, message = "");
 #     var confirmed = confirm("Print Hello World?");
 #
 #     if confirmed then print("Hello World");         # if user confirms, the program prints "Hello World", else nothing
-native function confirm(message);
+native function confirm(message): Boolean;
 
 # The function deepcopy(value) creates a deep copy of a container. If the container
 # holds other containers as values then they are deep copied, too. The copied data
@@ -367,15 +369,15 @@ native function error(message);
 # The function exists(key) returns true if a value was stored with the given key, and
 # false otherwise. This is analogous to checking whether a file exists in the file
 # system.
-native function exists(key);
+native function exists(key): Boolean;
 
 # The function listKeys() returns an array containing the keys to all stored values.
-native function listKeys();
+native function listKeys(): Array;
 
 # The function localtime() returns the number of milliseconds since midnight
 # 01.01.1970 as a real. The value refers to local time, i.e., taking the local time
 # zone and daylight saving time into account.
-native function localtime();
+native function localtime(): Real;
 
 # The function prompt(text) opens a modal message box presenting the text to the user.
 # For this purpose, the argument is converted to a string. The user can input a string
@@ -388,7 +390,7 @@ native function localtime();
 #
 #     if not s == null then print(s);                                       # prints the input given by the user
 #     else print("process was terminated by user");                         # if process is terminated without input given, it tells the user
-native function prompt(message, defaultValue = "");
+native function prompt(message, defaultValue = ""): String | Null;
 
 # The function same(first, second) tests whether its arguments refer to the same
 # object.
@@ -404,11 +406,11 @@ native function prompt(message, defaultValue = "");
 #     print(same(a, c));      # prints false;
 #     print(same(a, d));      # prints false;
 #     print(same(a, 1));      # prints false;
-native function same(first, second);
+native function same(first, second): Boolean;
 
 # The function time() returns the number of milliseconds since midnight 01.01.1970 UTC
 # as a real.
-native function time();
+native function time(): Real;
 
 # The function version() returns a dictionary describing the current TScript version.
 # The returned dictionary holds the following fields:
@@ -428,10 +430,10 @@ native function time();
 # - year: year of the release date
 #
 # - full: human-readable version string
-native function version();
+native function version(): Dictionary;
 
 # The function wait(ms) delays program execution for ms milliseconds.
-native function wait(ms);
+native function wait(ms): Null;
 
 # The function setEventHandler(event, handler) sets an event handler for a named
 # event. The handler is a callback function that is called with an event parameter
@@ -454,7 +456,7 @@ native function wait(ms);
 #
 # When events take more than 20 milliseconds to complete, the "timer" event only gets
 # called once for this timespan.
-native function setEventHandler(event, handler);
+native function setEventHandler(event, handler): Null;
 
 # The function enterEventMode() puts the program into event handling mode. The
 # function returns only after calling quitEventMode from within an event handler. The
@@ -488,7 +490,7 @@ native function load(key);
 # be an Array or Dictionary holding JSON values. JSON values must not form cycles: an
 # Array or Dictionary value may not be nested, i.e., be contained as an item inside
 # itself or one of its sub-items.
-native function save(key, value);
+native function save(key, value): Null;
 
 
 # The namespace math contains a number of functions computing powers, logarithms,
@@ -497,17 +499,17 @@ native function save(key, value);
 # functions work with radians.
 namespace math {
     # The function math.pi() returns the constant pi.
-    native function pi();
+    native function pi(): Real;
     # The function math.e() returns Euler's constant e.
-    native function e();
+    native function e(): Real;
     # The function math.abs(x) returns the absolute value of its argument. For an integer
     # argument the result is of type integer. The function overflows only for the value
     # -2147483648.
     native function abs(x);
     # The function math.sqrt(x) returns the square root of its argument.
-    native function sqrt(x);
+    native function sqrt(x): Real;
     # The function math.cbrt(x) returns the cubic root of its argument.
-    native function cbrt(x);
+    native function cbrt(x): Real;
     # The function math.floor(x) returns the argument rounded down, i.e., the closest
     # integer not larger than x. Although the return value is an integer, it is of type
     # Real to avoid integer overflow.
@@ -521,46 +523,46 @@ namespace math {
     # avoid integer overflow.
     native function ceil(x);
     # The function math.sin(x) returns the sine of its argument in radians.
-    native function sin(x);
+    native function sin(x): Real;
     # The function math.cos(x) returns the cosine of its argument in radians.
-    native function cos(x);
+    native function cos(x): Real;
     # The function math.tan(x) returns the tangent of its argument in radians.
-    native function tan(x);
+    native function tan(x): Real;
     # The function math.sinh(x) returns the hyperbolic sine of its argument.
-    native function sinh(x);
+    native function sinh(x): Real;
     # The function math.cosh(x) returns the hyperbolic cosine of its argument.
-    native function cosh(x);
+    native function cosh(x): Real;
     # The function math.tanh(x) returns the hyperbolic tangent of its argument.
-    native function tanh(x);
+    native function tanh(x): Real;
     # The function math.asin(x) returns the inverse sine of its argument. The return value
     # is an angle in radians.
-    native function asin(x);
+    native function asin(x): Real;
     # The function math.acos(x) returns the inverse cosine of its argument. The return
     # value is an angle in radians.
-    native function acos(x);
+    native function acos(x): Real;
     # The function math.atan(x) returns the inverse tangent of its argument. The return
     # value is an angle in radians.
-    native function atan(x);
+    native function atan(x): Real;
     # The function math.atan2(y, x) returns the inverse tangent of y/x. This is the angle
     # between the vectors (x, y) and (1, 0) in radians.
-    native function atan2(y, x);
+    native function atan2(y, x): Real;
     # The function math.asinh(x) returns the inverse hyperbolic sine of its argument.
-    native function asinh(x);
+    native function asinh(x): Real;
     # The function math.acosh(x) returns the inverse hyperbolic cosine of its argument.
-    native function acosh(x);
+    native function acosh(x): Real;
     # The function math.atanh(x) returns the inverse hyperbolic tangent of its argument.
-    native function atanh(x);
+    native function atanh(x): Real;
     # The function math.exp(x) returns the exponential function of its argument.
-    native function exp(x);
+    native function exp(x): Real;
     # The function math.log(x) returns the natural logarithm of its argument.
-    native function log(x);
+    native function log(x): Real;
     # The function math.log2(x) returns the logarithm with base 2 of its argument.
-    native function log2(x);
+    native function log2(x): Real;
     # The function math.log10(x) returns the logarithm with base 10 of its argument.
-    native function log10(x);
+    native function log10(x): Real;
     # The function math.pow(b, e) returns the e-th power of b. It is an alternative to
     # operator ^ that always works with data type Real.
-    native function pow(base, exponent);
+    native function pow(base, exponent): Real;
     # The function math.sign(x) returns the sign of its argument, encoded as -1, 0, or +1.
     # The return type is an integer if the argument is, otherwise it is real.
     native function sign(x);
@@ -577,7 +579,7 @@ namespace math {
     native function max(a, b);
     # The function math.random() returns a real number drawn from the uniform distribution
     # on the half-open unit interval [0, 1[.
-    native function random();
+    native function random(): Real;
 }
 
 # The functions in this section control the "turtle", an imaginary robot equipped with
@@ -613,9 +615,9 @@ namespace turtle {
 # than turtle graphics. The canvas provides user-triggered mouse and keyboard events.
 namespace canvas {
     # The function width() returns the current width of the canvas in pixels.
-    native function width();
+    native function width(): Integer;
     # The function height() returns the current height of the canvas in pixels.
-    native function height();
+    native function height(): Integer;
     # The function setLineWidth(width) sets the line width. The parameter width must be a
     # positive number.
     native function setLineWidth(width);
@@ -726,12 +728,12 @@ namespace canvas {
         # the width of a bitmap is to set it as the current drawing target, then call
         # canvas.width(), and finally reset the old drawing target. This method avoids the
         # complication of that procedure.
-        native function width();
+        native function width(): Integer;
         # The method returns the height of the bitmap in pixels. An alternative way of querying
         # the height of a bitmap is to set it as the current drawing target, then call
         # canvas.height(), and finally reset the old drawing target. This method avoids the
         # complication of that procedure.
-        native function height();
+        native function height(): Integer;
     }
 
     # The event of "canvas.resize".
@@ -828,6 +830,6 @@ namespace audio {
         native function stopLoop();
         # The function looping() returns true if the sound loop is currently running, and
         # otherwise false.
-        native function looping();
+        native function looping(): Boolean;
     }
 }

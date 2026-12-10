@@ -65,10 +65,10 @@ public class TscriptParser implements PsiParser {
     }
 
     private static final TokenSet DEFINITION_START = TokenSet.create(FUNCTION, NATIVE, CLASS, ENUM, ABSTRACT, NAMESPACE);
-    private static final TokenSet MEMBER_MODIFIERS = TokenSet.create(STATIC, OVERRIDDEN);
+    private static final TokenSet MEMBER_MODIFIERS = TokenSet.create(STATIC, OVERRIDDEN, OPERATOR);
     private static final TokenSet LITERALS = TokenSet.create(INTEGER, FLOAT, STRING, TRUE, FALSE, NULL);
     private static final TokenSet PREFIX_OPERATORS = TokenSet.create(NOT, PLUS, MINUS, TYPEOF);
-    private static final TokenSet RESERVED = TokenSet.create(EXPORT, OPERATOR);
+    private static final TokenSet RESERVED = TokenSet.create(EXPORT);
 
     private static final class Impl {
 
@@ -277,6 +277,7 @@ public class TscriptParser implements PsiParser {
                 if (at(CLASS)) parseClassRest(m);
                 else if (at(FUNCTION)) parseFunctionRest(m, t == NATIVE);
                 else if (member && t == NATIVE && at(CONSTRUCTOR)) parseConstructorRest(m, true);
+                else if (member && t == NATIVE && (at(VAR) || at(CONST))) parseVarDeclRest(m);
                 else {
                     b.error("'function' expected");
                     m.done(FUNCTION_DECL);
@@ -313,6 +314,7 @@ public class TscriptParser implements PsiParser {
             expect(IDENTIFIER, "Function name");
             if (at(LPAREN)) {
                 parseParameterList(LPAREN, RPAREN, PARAMETER, PARAMETER_LIST);
+                parseOptionalTypeHint();
                 if (at(LBRACE)) parseBlock();
                 else expectSemi();
             }
@@ -348,11 +350,31 @@ public class TscriptParser implements PsiParser {
                 return false;
             }
             b.advanceLexer();
+            parseOptionalTypeHint();
             if (consume(EQ_ASSIGN)) {
                 if (!parseExpression()) b.error("Expression expected");
             }
             m.done(type);
             return true;
+        }
+
+        /** Parses an optional type hint ': Integer | std.Thread | null'. */
+        private void parseOptionalTypeHint() {
+            if (!at(COLON)) return;
+            PsiBuilder.Marker hint = b.mark();
+            b.advanceLexer();
+            do {
+                if (at(NULL)) {
+                    PsiBuilder.Marker literal = b.mark();
+                    b.advanceLexer();
+                    literal.done(LITERAL_EXPR);
+                }
+                else if (!parseQualifiedReference()) {
+                    b.error("Type name expected");
+                    break;
+                }
+            } while (consume(BAR));
+            hint.done(TYPE_HINT);
         }
 
         /** At 'class'. */
@@ -472,6 +494,7 @@ public class TscriptParser implements PsiParser {
                 }
                 PsiBuilder.Marker def = b.mark();
                 b.advanceLexer();
+                parseOptionalTypeHint();
                 if (consume(EQ_ASSIGN)) {
                     if (!parseExpression()) b.error("Expression expected");
                 }
@@ -558,6 +581,10 @@ public class TscriptParser implements PsiParser {
             else if (RESERVED.contains(t)) {
                 m.drop();
                 errorAdvance("'" + b.getTokenText() + "' is a reserved keyword");
+            }
+            else if (t == OPERATOR) {
+                m.drop();
+                errorAdvance("Operator functions are only allowed in classes");
             }
             else if (t == LBRACE) {
                 m.drop();
@@ -821,6 +848,7 @@ public class TscriptParser implements PsiParser {
                 if (at(LBRACKET)) parseParameterList(LBRACKET, RBRACKET, CLOSURE, CLOSURE_LIST);
                 if (at(LPAREN)) parseParameterList(LPAREN, RPAREN, PARAMETER, PARAMETER_LIST);
                 else b.error("'(' expected");
+                parseOptionalTypeHint();
                 if (at(LBRACE)) parseBlock();
                 else b.error("'{' expected");
                 m.done(LAMBDA_EXPR);

@@ -29,7 +29,14 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
     @Override
     public @Nullable String getQuickNavigateInfo(PsiElement element, PsiElement originalElement) {
         if (!(element instanceof TscriptNamedElement named)) return null;
-        return StringUtil.escapeXmlEntities(signature(named)) + location(named);
+        String loc = location(named);
+        return TscriptSignature.of(named, inferredResult(named)).html(element.getProject())
+                + (loc.isEmpty() ? "" : "<br>" + StringUtil.escapeXmlEntities(loc.trim()));
+    }
+
+    /** The result type the IDE infers for functions without result hint (null if unknown). */
+    static @Nullable String inferredResult(@NotNull PsiElement element) {
+        return com.tscript.intellij.types.TscriptTypeInference.inferredResultText(element);
     }
 
     @Override
@@ -38,8 +45,8 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         StringBuilder sb = new StringBuilder();
         sb.append(DocumentationMarkup.DEFINITION_START);
         String loc = location(named);
-        if (!loc.isEmpty()) sb.append("<small>").append(loc.trim()).append("</small><br>");
-        sb.append(StringUtil.escapeXmlEntities(signature(named)));
+        if (!loc.isEmpty()) sb.append("<small>").append(StringUtil.escapeXmlEntities(loc.trim())).append("</small><br>");
+        sb.append(TscriptSignature.of(named, inferredResult(named)).html(element.getProject()));
         sb.append(DocumentationMarkup.DEFINITION_END);
 
         String comment = findComment(named);
@@ -81,6 +88,10 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
 
     /** A declaration like {@code public static function foo(a, b = 1)}. */
     public static @NotNull String signature(@NotNull TscriptNamedElement element) {
+        return TscriptSignature.of(element, null).text();
+    }
+
+    private static @NotNull String oldSignature(@NotNull TscriptNamedElement element) {
         StringBuilder sb = new StringBuilder();
         TscriptVisibility visibility = TscriptMember.getContainingType(element) instanceof TscriptClassDeclaration
                 ? TscriptMember.getVisibility(element) : null;
@@ -135,14 +146,54 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
                 break;
             }
             else if (prev instanceof PsiComment comment) {
-                lines.add(comment.getText().substring(1).trim());
+                // '# text': one space after '#' is no part of the text (code examples are indented further)
+                String text = comment.getText().substring(1).stripTrailing();
+                lines.add(text.startsWith(" ") ? text.substring(1) : text);
             }
             else break;
             prev = prev.getPrevSibling();
         }
         if (lines.isEmpty()) return null;
         Collections.reverse(lines);
-        return StringUtil.escapeXmlEntities(String.join("\n", lines)).replace("\n", "<br>");
+        return renderLineComment(element.getProject(), lines);
+    }
+
+    /**
+     * '#' comment lines as HTML: lines indented by four spaces are Tscript code examples
+     * (highlighted code blocks), empty lines separate paragraphs.
+     */
+    static @NotNull String renderLineComment(@NotNull com.intellij.openapi.project.Project project, @NotNull List<String> lines) {
+        StringBuilder sb = new StringBuilder();
+        StringBuilder code = new StringBuilder();
+        StringBuilder paragraph = new StringBuilder();
+        Runnable flushParagraph = () -> {
+            if (paragraph.isEmpty()) return;
+            sb.append("<p>").append(paragraph.toString().trim()).append("</p>");
+            paragraph.setLength(0);
+        };
+        Runnable flushCode = () -> {
+            if (code.isEmpty()) return;
+            com.intellij.lang.documentation.QuickDocHighlightingHelper.appendStyledCodeBlock(sb, project, TscriptLanguage.INSTANCE, code.toString().stripTrailing());
+            code.setLength(0);
+        };
+        for (String line : lines) {
+            if (line.startsWith("    ") && !line.isBlank()) {
+                flushParagraph.run();
+                code.append(line.substring(4)).append('\n');
+            }
+            else if (line.isBlank()) {
+                flushParagraph.run();
+                if (!code.isEmpty()) code.append('\n');
+            }
+            else {
+                flushCode.run();
+                if (!paragraph.isEmpty()) paragraph.append(line.startsWith("- ") ? "<br>" : " ");
+                paragraph.append(StringUtil.escapeXmlEntities(line.trim()));
+            }
+        }
+        flushParagraph.run();
+        flushCode.run();
+        return sb.toString();
     }
 
     /** The markdown of a block comment as HTML (code blocks are highlighted as Tscript). */

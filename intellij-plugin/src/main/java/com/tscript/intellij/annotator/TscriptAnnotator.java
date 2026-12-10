@@ -111,18 +111,20 @@ public class TscriptAnnotator implements Annotator {
     }
 
     /** The color of a declaration's own name: unlike usages, static method declarations are not italic. */
-    static @Nullable TextAttributesKey declarationColorOf(PsiElement declaration) {
+    public static @Nullable TextAttributesKey declarationColorOf(PsiElement declaration) {
         if (declaration instanceof TscriptFunctionDeclaration function && function.isMethod() && function.isStatic()) {
             return TscriptColors.STATIC_METHOD_DECLARATION;
         }
         return colorOf(declaration, false);
     }
 
-    static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {
+    public static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {
         if (target == null) return null;
         boolean builtin = TscriptBuiltins.isBuiltinsFile(target.getContainingFile());
         if (target instanceof TscriptFunctionDeclaration function) {
-            if (builtin && !function.isMethod()) return TscriptColors.BUILTIN_FUNCTION;
+            if (isOperatorFunctionName(function.getName())) return TscriptColors.OPERATOR_FUNCTION;
+            // only the functions on the top level of the prelude are builtins (print, but not math.sqrt)
+            if (builtin && function.getParent() instanceof PsiFile) return TscriptColors.BUILTIN_FUNCTION;
             if (function.isMethod()) {
                 if (function.isStatic()) return TscriptColors.STATIC_METHOD;
                 return called ? TscriptColors.METHOD_CALL : TscriptColors.METHOD_DECLARATION;
@@ -161,7 +163,17 @@ public class TscriptAnnotator implements Annotator {
         PsiElement nameElement = element instanceof TscriptReferenceExpression r ? r.getReferenceNameElement()
                 : ((TscriptSuperExpression) element).getReferenceNameElement();
         boolean called = element.getParent() instanceof TscriptCallExpression call && call.getCallee() == element;
-        highlight(holder, nameElement, colorOf(target, called));
+        TextAttributesKey color = colorOf(target, called);
+        // operator functions are colored also where they can not be resolved (x.__str__() with an unknown x)
+        if (target == null && nameElement != null && isOperatorFunctionName(nameElement.getText())) color = TscriptColors.OPERATOR_FUNCTION;
+        if (target == null && nameElement != null && TscriptTypeHint.ANY.equals(nameElement.getText()) && TscriptTypeHint.isInTypeHint(element))
+            color = TscriptColors.BUILTIN_TYPE;
+        highlight(holder, nameElement, color);
+    }
+
+    /** Names of operator functions (and other "dunder" names): __str__. */
+    public static boolean isOperatorFunctionName(@Nullable String name) {
+        return name != null && name.length() > 4 && name.startsWith("__") && name.endsWith("__");
     }
 
     private static void annotateString(PsiElement element, AnnotationHolder holder) {

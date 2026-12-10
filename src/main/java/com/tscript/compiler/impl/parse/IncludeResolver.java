@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Resolves the {@code include "file";} directives of the reference implementation: the
@@ -27,6 +29,26 @@ import java.util.Set;
  * working directory if the source file is unknown).
  */
 public final class IncludeResolver {
+
+    /**
+     * Supplies the text of included files instead of the file system, e.g. the unsaved
+     * editor contents of an IDE (null: read the file). Set for the current thread by
+     * {@link #withSources(Function, Supplier)}.
+     */
+    private static final ThreadLocal<Function<Path, String>> SOURCES = new ThreadLocal<>();
+
+    /** Runs the action (a compilation) with the given texts of included files. */
+    public static <T> T withSources(Function<Path, String> sources, Supplier<T> action) {
+        Function<Path, String> previous = SOURCES.get();
+        SOURCES.set(sources);
+        try {
+            return action.get();
+        }
+        finally {
+            if (previous == null) SOURCES.remove();
+            else SOURCES.set(previous);
+        }
+    }
 
     private final TreeMaker F = new TreeMaker();
     private final Set<Path> included = new HashSet<>();
@@ -62,11 +84,15 @@ public final class IncludeResolver {
         for (TCRootTree.Include include : tree.includes) {
             Path path = directory.resolve(include.file()).toAbsolutePath().normalize();
             if (!included.add(path)) continue;
-            if (!Files.isRegularFile(path))
+            Function<Path, String> sources = SOURCES.get();
+            String text = sources == null ? null : sources.apply(path);
+            if (text == null && !Files.isRegularFile(path))
                 throw new CompileException("included file '" + include.file() + "' not found", include.location(), Phase.PARSING, displayName);
 
             TCRootTree includedTree;
-            try (InputStream in = Files.newInputStream(path)) {
+            try (InputStream in = text != null
+                    ? new java.io.ByteArrayInputStream(text.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    : Files.newInputStream(path)) {
                 includedTree = TscriptParser.getDefaultSetup(in).parseProgram();
             }
             catch (CompileException e) {
