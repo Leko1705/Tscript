@@ -987,6 +987,12 @@ public abstract class TCTree implements Tree {
 
         public GlobalScope scope;
 
+        /** The files included with {@code include "file";}, in the order of the directives. */
+        public List<Include> includes = List.of();
+
+        /** An {@code include "file";} directive. */
+        public record Include(String file, Location location) {}
+
         public TCRootTree(Location location, String moduleName,
                           List<? extends TCTree> imports,
                           List<? extends TCDefinitionTree> definitions,

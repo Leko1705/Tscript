@@ -8,11 +8,19 @@ public class CompileException extends RuntimeException {
     public final Location location;
     public final Phase phase;
 
+    /** The file the error is located in if it is not the compiled file itself (an included file), else null. */
+    public final String file;
+
     public CompileException(String msg, Location location, Phase phase){
-        super(format(msg, location));
+        this(msg, location, phase, null);
+    }
+
+    public CompileException(String msg, Location location, Phase phase, String file){
+        super(format(msg, location) + (file != null ? " in " + file : ""));
         this.message = msg;
         this.location = location;
         this.phase = phase;
+        this.file = file;
     }
 
     private static String format(String msg, Location location){

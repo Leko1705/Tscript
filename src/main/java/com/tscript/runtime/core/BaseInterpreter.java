@@ -607,7 +607,8 @@ public class BaseInterpreter implements Interpreter {
     private void storeMember(String name, TObject value){
         VirtualFrame frame = thread.topVirtualFrame();
         boolean success = frame.storeName(name, value);
-        if (!success){
+        if (!success && frame.loadName(name) != value){
+            // using the same entity twice is tolerated, as in the reference implementation
             thread.reportRuntimeError(InternalRuntimeErrorMessages.nameAlreadyExists(name));
         }
     }

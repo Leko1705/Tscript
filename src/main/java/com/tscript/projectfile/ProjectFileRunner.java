@@ -96,7 +96,8 @@ public class ProjectFileRunner {
      */
     public static void reportCompileError(File file, CompileException e) {
         System.err.println("compile error: " + e.message);
-        System.err.println("in " + file.getAbsolutePath() + " (line: " + e.location.line() + ")");
+        String path = e.file != null ? e.file : file.getAbsolutePath();
+        System.err.println("in " + path + " (line: " + e.location.line() + ")");
     }
 
     private static void deleteAll(String dir) throws IOException {

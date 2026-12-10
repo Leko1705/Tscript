@@ -57,23 +57,31 @@ public class TscriptParser implements Parser {
         }
 
         List<? extends TCTree> imports = parseImports();
+        List<TCRootTree.Include> includes = parseIncludes();
 
         token = lexer.peek();
         while (!token.hasTag(EOF)) {
-
-            TCStatementTree stmt = parseStatement();
-
-            if (stmt instanceof TCDefinitionTree def){
-                definitions.add(def);
-            }
-            else if (stmt != null) {
-                statements.add(stmt);
-            }
-
+            parseStatementInto(statements, definitions);
             token = lexer.peek();
         }
 
-        return F.RootTree(null, moduleName, imports, definitions, statements);
+        TCRootTree root = F.RootTree(null, moduleName, imports, definitions, statements);
+        root.includes = includes;
+        return root;
+    }
+
+    /** Parses the {@code include "file";} directives, which follow the module declaration and the imports. */
+    private List<TCRootTree.Include> parseIncludes(){
+        List<TCRootTree.Include> includes = new ArrayList<>();
+        while (lexer.peek().hasTag(INCLUDE)) {
+            Token<TscriptTokenType> include = lexer.consume();
+            Token<TscriptTokenType> file = lexer.consume();
+            if (!file.hasTag(STRING))
+                error("file name expected after 'include', e.g. include \"utils.tscript\";", file);
+            parseEOS();
+            includes.add(new TCRootTree.Include(file.getLexeme(), include.getLocation()));
+        }
+        return includes;
     }
 
     private List<? extends TCTree> parseImports(){
@@ -664,8 +672,41 @@ public class TscriptParser implements Parser {
         return F.ParameterTree(location, name, F.ModifiersTree(location, modifiers), initializer);
     }
 
+    /**
+     * Statements that were parsed together with the last statement, e.g. the further
+     * names of {@code use a, b;}. They follow the last statement in the same scope.
+     */
+    private final Deque<TCStatementTree> pendingStatements = new ArrayDeque<>();
+
+    /**
+     * Parses a statement where only a single statement is allowed (e.g. the body of an if):
+     * pending statements are put into a block together with the statement.
+     */
     @Override
     public TCStatementTree parseStatement() {
+        TCStatementTree stmt = parseStatementOfList();
+        if (pendingStatements.isEmpty()) return stmt;
+        List<TCStatementTree> statements = new ArrayList<>();
+        statements.add(stmt);
+        statements.addAll(pendingStatements);
+        pendingStatements.clear();
+        return F.BlockTree(stmt.getLocation(), statements);
+    }
+
+    /** Parses statements of a statement list (a block or the top level) and adds them to the given list. */
+    private void parseStatementInto(List<TCStatementTree> statements, List<TCDefinitionTree> definitions) {
+        TCStatementTree stmt = parseStatementOfList();
+        List<TCStatementTree> parsed = new ArrayList<>();
+        if (stmt != null) parsed.add(stmt);
+        parsed.addAll(pendingStatements);
+        pendingStatements.clear();
+        for (TCStatementTree s : parsed) {
+            if (definitions != null && s instanceof TCDefinitionTree def) definitions.add(def);
+            else statements.add(s);
+        }
+    }
+
+    private TCStatementTree parseStatementOfList() {
         TCDefinitionTree candidate = parseDefinition();
         if (candidate != null) return candidate;
 
@@ -725,11 +766,8 @@ public class TscriptParser implements Parser {
         else if (token.hasTag(TRY)){
             return parseTryCatch();
         }
-        else if (token.hasTag(USE)) {
-            return parseUse();
-        }
-        else if (token.hasTag(FROM)) {
-            return parseFromUse();
+        else if (token.hasTag(USE, FROM)) {
+            return parseUseDirective();
         }
         else {
             TCExpressionTree exp = parseExpression();
@@ -946,30 +984,84 @@ public class TscriptParser implements Parser {
         return F.TryCatchTree(location, tryBody, exVarDef, catchBody);
     }
 
-    private TCUseTree parseUse() {
-        Token<TscriptTokenType> token = lexer.consume();
-        TCExpressionTree exp = unwrap(parseExpression(), token);
-        TCUseTree useTree = F.UseTree(token.getLocation(), exp, null);
-        parseEOS();
-        return useTree;
+    /**
+     * Parses a use directive as in the reference implementation:
+     * <pre>
+     * use a.b, c.d as e, namespace f;
+     * from x use b, d as e, namespace f;
+     * </pre>
+     * {@code use a.b} makes {@code a.b} accessible as {@code b}, {@code as} gives it another name,
+     * and {@code namespace f} makes all members of {@code f} accessible.
+     * Every name becomes a use tree; all but the first are returned with {@link #pendingStatements}.
+     */
+    private TCUseTree parseUseDirective() {
+        Token<TscriptTokenType> first = lexer.consume();
+        TCExpressionTree from = null;
+        if (first.hasTag(FROM)) {
+            from = unwrap(parseExpression(), lexer.peek());
+            checkUsedName(from, first);
+            Token<TscriptTokenType> token = lexer.consume();
+            if (!token.hasTag(USE))
+                error("missing keyword 'use'", token);
+        }
+
+        List<TCUseTree> uses = new ArrayList<>();
+        while (true) {
+            Token<TscriptTokenType> token = lexer.peek();
+            boolean namespace = token.hasTag(NAMESPACE);
+            if (namespace) lexer.consume();
+
+            Token<TscriptTokenType> start = lexer.peek();
+            TCExpressionTree used = unwrap(parsePrimaryExpression(false), start);
+            checkUsedName(used, start);
+            String name = lastName(used);
+            if (from != null) used = rebase(used, from);
+
+            token = lexer.peek();
+            if (token.hasTag(IDENTIFIER) && "as".equals(token.getLexeme())) {
+                lexer.consume();
+                if (namespace)
+                    error("a namespace can not be renamed with 'as'", token);
+                token = lexer.consume();
+                if (!token.hasTag(IDENTIFIER))
+                    error("identifier expected after 'as'", token);
+                name = token.getLexeme();
+            }
+
+            uses.add(F.UseTree(start.getLocation(), used, namespace ? null : name));
+
+            token = lexer.peek();
+            if (token.hasTag(COMMA)) {
+                lexer.consume();
+                continue;
+            }
+            parseEOS();
+            break;
+        }
+
+        for (int i = 1; i < uses.size(); i++)
+            pendingStatements.add(uses.get(i));
+        return uses.get(0);
     }
 
-    private TCUseTree parseFromUse() {
-        Location location = lexer.consume().getLocation();
-        TCExpressionTree from = parseExpression();
-        Token<TscriptTokenType> token = lexer.consume();
-        if (!token.hasTag(USE))
-            error("missing keyword 'use'", token);
+    private void checkUsedName(TCExpressionTree expression, Token<TscriptTokenType> token) {
+        TCExpressionTree e = expression;
+        while (e instanceof TCMemberAccessTree access) e = access.expression;
+        if (!(e instanceof TCVariableTree))
+            error("name expected in use directive (e.g. 'use a.b;')", token);
+    }
 
-        List<String> useChain = parseAccessChain();
-        Iterator<String> itr = useChain.iterator();
+    private static String lastName(TCExpressionTree expression) {
+        if (expression instanceof TCMemberAccessTree access) return access.memberName;
+        return ((TCVariableTree) expression).name;
+    }
 
-        do {
-            from = F.MemberAccessTree(location, from, itr.next());
-        } while (itr.hasNext());
-
-        parseEOS();
-        return F.UseTree(location, from, useChain.get(useChain.size() - 1));
+    /** Puts the name chain {@code a.b} below {@code from}: {@code from.a.b}. */
+    private TCExpressionTree rebase(TCExpressionTree expression, TCExpressionTree from) {
+        if (expression instanceof TCMemberAccessTree access)
+            return F.MemberAccessTree(access.getLocation(), rebase(access.expression, from), access.memberName);
+        TCVariableTree variable = (TCVariableTree) expression;
+        return F.MemberAccessTree(variable.getLocation(), from, variable.name);
     }
 
     private TCImportTree parseImport(){
@@ -1068,11 +1160,8 @@ public class TscriptParser implements Parser {
             error("missing '{'", token);
 
         token = lexer.peek();
-        while (!token.hasTag(SEMI, CURVED_CLOSED)) {
-            TCStatementTree stmtNode = parseStatement();
-            if (stmtNode != null)
-                statements.add(stmtNode);
-
+        while (!token.hasTag(SEMI, CURVED_CLOSED, EOF)) {
+            parseStatementInto(statements, null);
             token = lexer.peek();
         }
 
