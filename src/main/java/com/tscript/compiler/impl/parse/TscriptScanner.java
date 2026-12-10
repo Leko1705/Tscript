@@ -150,7 +150,7 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     private Token<TscriptTokenType> scanSpecial(){
         char c = peekChar();
         return switch (c){
-            case '[', ']', '(', ')', '{', '}', ';', ',', ':' -> {
+            case '[', ']', '(', ')', '{', '}', ';', ',', ':', '|' -> {
                 consumeChar();
                 String lexeme = Character.toString(c);
                 yield new SimpleToken<>(createLocation(), lexeme, TscriptTokenType.fromLexeme(lexeme));

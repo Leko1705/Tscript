@@ -20,6 +20,20 @@ public class Errors {
         return new CompileException("'" + name + "' already defined", location, Phase.CHECKING);
     }
 
+    public static CompileException operatorFunctionCanNotBeStatic(Location location){
+        return new CompileException("operator functions can not be static", location, Phase.CHECKING);
+    }
+
+    public static CompileException unknownOperatorFunction(String name, java.util.Collection<String> known, Location location){
+        return new CompileException("'" + name + "' is no operator function (operator functions: "
+                + String.join(", ", new java.util.TreeSet<>(known)) + ")", location, Phase.CHECKING);
+    }
+
+    public static CompileException invalidOperatorSignature(String name, int parameterCount, Location location){
+        return new CompileException("operator function '" + name + "' must have "
+                + (parameterCount == 0 ? "no parameters" : parameterCount + " parameters"), location, Phase.CHECKING);
+    }
+
     public static CompileException nativeClassCanNotExtend(Location location){
         return new CompileException("native classes can not extend other classes", location, Phase.CHECKING);
     }

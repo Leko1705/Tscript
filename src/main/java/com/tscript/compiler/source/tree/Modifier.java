@@ -22,6 +22,9 @@ public enum Modifier {
 
     ABSTRACT("abstract"),
 
+    /** An operator function, e.g. {@code operator function __str__()}. */
+    OPERATOR("operator"),
+
     CONSTANT("const");
 
 

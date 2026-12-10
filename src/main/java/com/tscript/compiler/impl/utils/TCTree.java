@@ -608,6 +608,9 @@ public abstract class TCTree implements Tree {
 
     public static class TCFunctionTree extends TCDefinitionTree implements FunctionTree {
 
+        /** The type hint of the result ({@code function f(): Integer}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint returnHint;
+
         public final List<? extends TCParameterTree> parameters;
 
         public final TCBlockTree body;
@@ -766,6 +769,9 @@ public abstract class TCTree implements Tree {
 
     public static class TCLambdaTree extends TCExpressionTree implements LambdaTree {
 
+        /** The type hint of the result ({@code function(x): Integer { ... }}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint returnHint;
+
         public final List<? extends TCClosureTree> closures;
 
         public final List<? extends TCParameterTree> parameters;
@@ -908,6 +914,9 @@ public abstract class TCTree implements Tree {
     }
 
     public static class TCParameterTree extends TCDefinitionTree implements ParameterTree {
+
+        /** The type hint of the parameter ({@code x: Integer}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint typeHint;
 
         public final TCExpressionTree defaultValue;
 
@@ -1247,6 +1256,9 @@ public abstract class TCTree implements Tree {
     }
 
     public static class TCVarDefTree extends TCNameInitTree implements VarDefTree {
+
+        /** The type hint of the variable ({@code var x: Integer}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint typeHint;
 
         public VarSymbol sym;
 

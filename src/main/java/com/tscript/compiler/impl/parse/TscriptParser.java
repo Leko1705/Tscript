@@ -207,6 +207,7 @@ public class TscriptParser implements Parser {
         Modifier visibility = null;
         boolean isStatic = false;
         boolean isOverridden = false;
+        boolean isOperator = false;
         List<TCTree> members = new ArrayList<>();
         TCTree defTree = null;
 
@@ -227,6 +228,15 @@ public class TscriptParser implements Parser {
                     isStatic = true;
                     lexer.consume();
                     token = lexer.peek();
+                    continue;
+                }
+                else if (token.hasTag(OPERATOR)){
+                    isOperator = true;
+                    lexer.consume();
+                    Token<TscriptTokenType> next = lexer.peek();
+                    if (!next.hasTag(FUNCTION, NATIVE, ABSTRACT))
+                        error("'operator' is only allowed for functions", next);
+                    token = next;
                     continue;
                 }
                 else if (token.hasTag(OVERRIDDEN)){
@@ -307,10 +317,20 @@ public class TscriptParser implements Parser {
                     error("class member definition expected", token);
                 }
 
+                if (isOperator && defTree != null) {
+                    if (defTree instanceof TCFunctionTree function)
+                        defTree = withOperatorModifier(function);
+                    else
+                        error("'operator' is only allowed for functions", token);
+                }
+
                 members.add(defTree);
 
-                if (defTree != null)
+                if (defTree != null) {
                     isStatic = false;
+                    isOverridden = false;
+                    isOperator = false;
+                }
                 defTree = null;
 
                 token = lexer.peek();
@@ -339,7 +359,7 @@ public class TscriptParser implements Parser {
      *         constructor(n){
      *             name = n;
      *         }
-     *         function __str__(){
+     *         operator function __str__(){
      *             return name;
      *         }
      *     }
@@ -425,7 +445,7 @@ public class TscriptParser implements Parser {
 
         TCFunctionTree toString = F.FunctionTree(
                 location,
-                F.ModifiersTree(location, Set.of()),
+                F.ModifiersTree(location, Set.of(Modifier.PUBLIC, Modifier.OPERATOR)),
                 "__str__",
                 List.of(),
                 F.BlockTree(location, List.of(
@@ -570,6 +590,7 @@ public class TscriptParser implements Parser {
         if (token.hasTag(EOF) || !token.hasTag(PARENTHESES_CLOSED))
             error("missing ')'", token);
 
+        TypeHint returnHint = parseOptionalTypeHint();
         TCBlockTree body = parseBlock();
 
         TCReturnTree returnNode = F.ReturnTree(location, F.NullTree(location));
@@ -577,7 +598,9 @@ public class TscriptParser implements Parser {
         statements.add(returnNode);
         body = F.BlockTree(body.getLocation(), statements);
 
-        return F.FunctionTree(location, F.ModifiersTree(location, Set.of(modifiers)), name, parameters, body);
+        TCFunctionTree function = F.FunctionTree(location, F.ModifiersTree(location, Set.of(modifiers)), name, parameters, body);
+        function.returnHint = returnHint;
+        return function;
     }
 
     private TCFunctionTree parseDeclaredFunction(Modifier... modifiers){
@@ -612,9 +635,12 @@ public class TscriptParser implements Parser {
 
         String name = token.getLexeme();
         List<TCParameterTree> parameters = parseParameterList();
+        TypeHint returnHint = parseOptionalTypeHint();
         parseEOS();
 
-        return F.FunctionTree(location, F.ModifiersTree(location, Set.of(modifiers)), name, parameters, null);
+        TCFunctionTree function = F.FunctionTree(location, F.ModifiersTree(location, Set.of(modifiers)), name, parameters, null);
+        function.returnHint = returnHint;
+        return function;
     }
 
     /**
@@ -673,13 +699,52 @@ public class TscriptParser implements Parser {
         String name = token.getLexeme();
         TCExpressionTree initializer = null;
 
+        TypeHint typeHint = parseOptionalTypeHint();
+
         token = lexer.peek();
         if (token.hasTag(EQ_ASSIGN)){
             token = lexer.consume();
             initializer = unwrap(parseExpression(), token);
         }
 
-        return F.ParameterTree(location, name, F.ModifiersTree(location, modifiers), initializer);
+        TCParameterTree parameter = F.ParameterTree(location, name, F.ModifiersTree(location, modifiers), initializer);
+        parameter.typeHint = typeHint;
+        return parameter;
+    }
+
+    private TCFunctionTree withOperatorModifier(TCFunctionTree function){
+        Set<Modifier> modifiers = new HashSet<>(function.modifiers.flags);
+        modifiers.add(Modifier.OPERATOR);
+        TCFunctionTree result = F.FunctionTree(function.location,
+                F.ModifiersTree(function.modifiers.location, modifiers), function.name, function.parameters, function.body);
+        result.returnHint = function.returnHint;
+        return result;
+    }
+
+    /**
+     * Parses {@code : Type | other.Type} if the next token is a colon.
+     * @return the type hint or null
+     */
+    private TypeHint parseOptionalTypeHint(){
+        if (!lexer.peek().hasTag(COLON)) return null;
+        Location location = lexer.consume().getLocation();
+        List<List<String>> alternatives = new ArrayList<>();
+        do {
+            Token<TscriptTokenType> token = lexer.peek();
+            if (token.hasTag(NULL)) {
+                lexer.consume();
+                alternatives.add(List.of("Null"));
+            }
+            else if (token.hasTag(IDENTIFIER)) {
+                alternatives.add(parseAccessChain());
+            }
+            else {
+                error("type name expected", token);
+            }
+            if (!lexer.peek().hasTag(BAR)) break;
+            lexer.consume();
+        } while (true);
+        return new TypeHint(location, alternatives);
     }
 
     /**
@@ -751,7 +816,10 @@ public class TscriptParser implements Parser {
         else if (token.hasTag(INCLUDE)){
             error("'include' must be placed before all other declarations and statements of a file (after 'module' and imports)", token);
         }
-        else if (token.hasTag(EXPORT, OPERATOR)){
+        else if (token.hasTag(OPERATOR)){
+            error("operator functions are only allowed in classes", token);
+        }
+        else if (token.hasTag(EXPORT)){
             error("'" + token.getLexeme() + "' is a reserved keyword", token);
         }
         else if (token.hasTag(BREAK)){
@@ -807,6 +875,7 @@ public class TscriptParser implements Parser {
             Location varLocation = ident.getLocation();
             String name = ident.getLexeme();
             TCExpressionTree initializer = null;
+            TypeHint typeHint = parseOptionalTypeHint();
 
             Token<TscriptTokenType> next = lexer.peek();
             if (!next.hasTag(SEMI)) {
@@ -817,6 +886,7 @@ public class TscriptParser implements Parser {
             }
 
             TCVarDefTree varDefTree = F.VarDefTree(varLocation, name, initializer);
+            varDefTree.typeHint = typeHint;
             varDefs.add(varDefTree);
 
         } while (lexer.peek().hasTag(COMMA));
@@ -1395,6 +1465,7 @@ public class TscriptParser implements Parser {
         if (token.hasTag(EOF) || !token.hasTag(PARENTHESES_CLOSED))
             error("missing ')'", token);
 
+        TypeHint returnHint = parseOptionalTypeHint();
         TCBlockTree block = parseBlock();
 
         TCReturnTree returnNode = F.ReturnTree(location, F.NullTree(location));
@@ -1402,7 +1473,9 @@ public class TscriptParser implements Parser {
         List<TCStatementTree> statements = new ArrayList<>(block.statements);
         statements.add(returnNode);
 
-        return F.LambdaTree(location, closures, parameters, F.BlockTree(block.getLocation(), statements));
+        TCLambdaTree lambda = F.LambdaTree(location, closures, parameters, F.BlockTree(block.getLocation(), statements));
+        lambda.returnHint = returnHint;
+        return lambda;
     }
 
     private TCArrayTree parseArray() {

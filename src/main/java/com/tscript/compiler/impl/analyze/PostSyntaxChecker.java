@@ -8,6 +8,11 @@ import java.util.Set;
 
 public class PostSyntaxChecker {
 
+    /** The operator functions with the number of their parameters. */
+    public static final java.util.Map<String, Integer> OPERATOR_FUNCTIONS = java.util.Map.of(
+            "__str__", 0
+    );
+
     public static void check(Tree tree){
         tree.accept(new Checker());
     }
@@ -32,6 +37,17 @@ public class PostSyntaxChecker {
 
             if (modifiers.contains(Modifier.ABSTRACT) && modifiers.contains(Modifier.PRIVATE)) {
                 throw Errors.canNotUsePrivateOnAbstract(node.getLocation());
+            }
+
+            if (modifiers.contains(Modifier.OPERATOR)) {
+                if (modifiers.contains(Modifier.STATIC))
+                    throw Errors.operatorFunctionCanNotBeStatic(node.getLocation());
+                Integer parameterCount = OPERATOR_FUNCTIONS.get(node.getName());
+                if (parameterCount == null)
+                    throw Errors.unknownOperatorFunction(node.getName(), OPERATOR_FUNCTIONS.keySet(), node.getLocation());
+                // abstract functions are declared without parameter list
+                if (!modifiers.contains(Modifier.ABSTRACT) && node.getParameters().size() != parameterCount)
+                    throw Errors.invalidOperatorSignature(node.getName(), parameterCount, node.getLocation());
             }
 
             if (node.getBody() != null)

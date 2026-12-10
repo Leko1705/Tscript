@@ -90,6 +90,7 @@ public enum TscriptTokenType {
     COMMA(","),
     SEMI(";"),
     COLON(":"),
+    BAR("|"),
     PLUS_PLUS("++"),
     MINUS_MINUS("--"),
     MODULE("module"),
