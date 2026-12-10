@@ -100,7 +100,7 @@ public abstract class NativeFunction extends Function implements Cloneable {
         thread.frameStack.push(frame);
         TObject result = evaluate(thread, params);
         if (result == null) return null;
-        thread.frameStack.pop();
+        thread.frameStack.pollFirst();
         return result;
     }
 
