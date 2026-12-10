@@ -49,7 +49,11 @@ public final class TscriptBuiltins {
      */
     public static boolean isBuiltinsFile(@Nullable PsiFile file) {
         if (file == null) return false;
-        VirtualFile virtualFile = file.getOriginalFile().getVirtualFile();
+        return isBuiltinsFile(file.getOriginalFile().getVirtualFile());
+    }
+
+    /** Whether the file is the prelude (the declarations of the builtins). */
+    public static boolean isBuiltinsFile(@Nullable VirtualFile virtualFile) {
         if (virtualFile == null) return false;
         return virtualFile.getUserData(BUILTINS_KEY) != null || virtualFile.getPath().endsWith("/" + Prelude.RESOURCE);
     }

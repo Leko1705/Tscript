@@ -20,7 +20,7 @@ import java.util.*;
  * Warnings of the type analysis (the compiler ignores type hints):
  * <ul>
  *     <li>arguments whose type does not match the type hint of the parameter,</li>
- *     <li>arguments whose type lacks a member the called function uses on the parameter,</li>
+ *     <li>arguments whose type lacks a member the called function uses on a parameter without type hint,</li>
  *     <li>returned values that do not match the result hint of the function and</li>
  *     <li>values assigned to variables with a type hint they do not match.</li>
  * </ul>
@@ -74,7 +74,8 @@ public class TscriptTypeCheckInspection extends LocalInspectionTool {
                 continue;
             }
 
-            // members the function uses on the parameter
+            // members the function uses on the parameter (only without hint: a hint is the declared contract)
+            if (parameter.getTypeHint() != null) continue;
             for (String member : TscriptTypeInference.membersUsedOn(parameter)) {
                 for (TscriptTypeDeclaration alternative : actual.getAlternatives()) {
                     if (!TscriptTypeInference.hasMember(alternative, member)) {

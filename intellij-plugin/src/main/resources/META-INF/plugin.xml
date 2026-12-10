@@ -118,6 +118,7 @@
         <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
         <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
         <postStartupActivity implementation="com.tscript.intellij.annotator.TscriptIncludeTracker"/>
+        <editorFactoryListener implementation="com.tscript.intellij.docs.TscriptPreludeDocRenderer"/>
         <annotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptMainFunctionAnnotator"/>
         <annotator language="Tscript" implementationClass="com.tscript.intellij.web.TscriptWebModeAnnotator"/>
         <projectConfigurable parentId="language" instance="com.tscript.intellij.web.TscriptWebModeConfigurable"

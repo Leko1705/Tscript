@@ -136,6 +136,42 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
                 """, "has no member");
     }
 
+    public void testBuiltinParameterHints() {
+        assertProblem("math.sqrt(\"x\");", "Expected type 'Integer | Real' for parameter 'x', got 'String'");
+        assertProblem("var a = [1]; a.insert(\"0\", 2);", "Expected type 'Integer' for parameter 'position', got 'String'");
+        assertNoProblem("math.sqrt(2); math.sqrt(2.5); print([1]); var a = [3, 1]; a.sort(); a.push(\"x\");", "Expected type");
+    }
+
+    public void testPreludeDocumentationIsBlockCommentsRenderedByDefault() {
+        com.tscript.intellij.psi.TscriptFile prelude = com.tscript.intellij.resolve.TscriptBuiltins.getFile(getProject());
+        assertNotNull(prelude);
+        assertFalse(prelude.getText().lines().anyMatch(line -> line.strip().startsWith("# ")));
+        var comments = com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(prelude, com.tscript.intellij.psi.TscriptDocComment.class);
+        assertTrue(comments.size() > 100);
+
+        myFixture.openFileInEditor(prelude.getVirtualFile());
+        var editor = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(getProject()).getSelectedTextEditor();
+        assertNotNull(editor);
+        new com.tscript.intellij.docs.TscriptPreludeDocRenderer().editorCreated(
+                new com.intellij.openapi.editor.event.EditorFactoryEvent(com.intellij.openapi.editor.EditorFactory.getInstance(), editor));
+        assertTrue(com.intellij.codeInsight.documentation.render.DocRenderManager.isDocRenderingEnabled(editor));
+    }
+
+    public void testHintedParametersAreCheckedOnlyByTheirHint() {
+        String code = """
+                class Bits {
+                public:
+                    constructor(value: Integer | Bits = 0) { value.getValue(); }
+                    function getValue() { return 1; }
+                }
+                Bits(5);
+                Bits(Bits());
+                """;
+        assertNoProblem(code, "has no member");
+        assertNoProblem(code, "Expected type");
+        assertProblem(code + "Bits(\"x\");", "Expected type 'Integer | Bits' for parameter 'value', got 'String'");
+    }
+
     public void testResultAndVariableHints() {
         assertProblem("function f(): Integer { return \"x\"; }", "Expected result type 'Integer', got 'String'");
         assertProblem("var v: String = 3;", "Expected type 'String', got 'Integer'");

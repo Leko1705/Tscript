@@ -18,8 +18,10 @@
  *  - Native classes may declare attributes with 'native var' (e.g. the attributes of
  *    event objects); they only document the attributes the runtime creates.
  *  - Default values must be literals (numbers, strings, booleans or null).
- *  - Type hints of results (': Integer') are documentation and inform the type analysis
- *    of IDEs; the runtime ignores them.
+ *  - Type hints of parameters and results (': Integer') are documentation and inform the
+ *    type analysis of IDEs; the runtime ignores them. 'Any' marks values of any type.
+ *  - Documentation comments are block comments (opened by '#*') with markdown text; code
+ *    examples are indented by four spaces.
  *
  * The compiler, the runtime and the IntelliJ plugin all read this file.
  *
@@ -28,808 +30,1030 @@
  * MIT License.
  *#
 
-# The values of type Type represent types, i.e., built-in types and classes. They are
-# immutable. A type value can be constructed from any value.
+#*
+ * The values of type Type represent types, i.e., built-in types and classes. They are
+ * immutable. A type value can be constructed from any value.
+ *#
 native class Type {
 public:
-    # The constructor(value) creates a new type object. It describes the type of value.
-    native constructor(value);
+    #* The constructor(value) creates a new type object. It describes the type of value. *#
+    native constructor(value: Any);
 
-    # static function superclass(type) returns a type object representing the direct super
-    # class of the given type, or null if the it does not have a super class.
-    static native function superclass(type): Type | Null;
+    #*
+     * static function superclass(type) returns a type object representing the direct super
+     * class of the given type, or null if the it does not have a super class.
+     *#
+    static native function superclass(type: Type): Type | Null;
 
-    # static function isOfType(value, type) tests whether value is of type type or a
-    # derived class. This test is equivalent to Type.isDerivedFrom(Type(value), type).
-    static native function isOfType(value, type): Boolean;
+    #*
+     * static function isOfType(value, type) tests whether value is of type type or a
+     * derived class. This test is equivalent to Type.isDerivedFrom(Type(value), type).
+     *#
+    static native function isOfType(value: Any, type: Type): Boolean;
 
-    # static function isDerivedFrom(subclass, superclass) tests whether subclass inherits
-    # superclass as a direct or indirect base (including the case that the types
-    # coincide).
-    static native function isDerivedFrom(subclass, superclass): Boolean;
+    #*
+     * static function isDerivedFrom(subclass, superclass) tests whether subclass inherits
+     * superclass as a direct or indirect base (including the case that the types
+     * coincide).
+     *#
+    static native function isDerivedFrom(subclass: Type, superclass: Type): Boolean;
 }
 
-# The Null type has only a single value, the null literal. This value is immutable. It
-# does not offer any operations. While it is clear that null cannot represent much
-# useful information, is has a twofold role: first of all, it acts as a default
-# initializer for all variables, and second, it is a canonical marker for an
-# exceptional state, like an error condition or marking a process as incomplete. For
-# example, a function that is expected to return an integer may use a return value of
-# null to indicate that it was not able to complete its task (for whatever reason).
+#*
+ * The Null type has only a single value, the null literal. This value is immutable. It
+ * does not offer any operations. While it is clear that null cannot represent much
+ * useful information, is has a twofold role: first of all, it acts as a default
+ * initializer for all variables, and second, it is a canonical marker for an
+ * exceptional state, like an error condition or marking a process as incomplete. For
+ * example, a function that is expected to return an integer may use a return value of
+ * null to indicate that it was not able to complete its task (for whatever reason).
+ *#
 native class Null {
 public:
-    # The constructor() creates a null value.
+    #* The constructor() creates a null value. *#
     native constructor();
 }
 
-# There exist 2^32 values of type Integer, namely the whole numbers in the range
-# -2147483648 = -2^31 to 2147483647 = 2^31-1. Non-negative integers can be represented
-# directly as integer literals. The values are immutable.
+#*
+ * There exist 2^32 values of type Integer, namely the whole numbers in the range
+ * -2147483648 = -2^31 to 2147483647 = 2^31-1. Non-negative integers can be represented
+ * directly as integer literals. The values are immutable.
+ *#
 native class Integer {
 public:
-    # constructor(value) converts the value to an integer. For integers this amounts to
-    # copying, reals are rounded down, and strings are parsed as decimal numbers. The
-    # result is subject to integer overflow. Other types as well as the special Real
-    # values infinity and not-a-number raise an error.
-    native constructor(value);
+    #*
+     * constructor(value) converts the value to an integer. For integers this amounts to
+     * copying, reals are rounded down, and strings are parsed as decimal numbers. The
+     * result is subject to integer overflow. Other types as well as the special Real
+     * values infinity and not-a-number raise an error.
+     *#
+    native constructor(value: Any);
 }
 
-# The type Real represents floating point numbers according to the IEEE 754 standard.
-# This number format offers an excessive range and a precision of about 15-16 decimal
-# digits. Although the precision is more than sufficient for most tasks, one should be
-# aware of its limitations like rounding errors, which can result in catastrophic
-# cancellation. These aspects have been discussed in detail in this classic article.
-# Positive reals can be represented directly as real literals. The values are
-# immutable.
+#*
+ * The type Real represents floating point numbers according to the IEEE 754 standard.
+ * This number format offers an excessive range and a precision of about 15-16 decimal
+ * digits. Although the precision is more than sufficient for most tasks, one should be
+ * aware of its limitations like rounding errors, which can result in catastrophic
+ * cancellation. These aspects have been discussed in detail in this classic article.
+ * Positive reals can be represented directly as real literals. The values are
+ * immutable.
+ *#
 native class Real {
 public:
-    # constructor(value) converts the value to a real. For reals this amounts to copying,
-    # integers are converted, and strings are parsed as decimal numbers. The result is
-    # subject to roundoff errors. All other types and all error conditions result in not-
-    # a-number.
-    native constructor(value);
+    #*
+     * constructor(value) converts the value to a real. For reals this amounts to copying,
+     * integers are converted, and strings are parsed as decimal numbers. The result is
+     * subject to roundoff errors. All other types and all error conditions result in not-
+     * a-number.
+     *#
+    native constructor(value: Any);
 
-    # isFinite() test whether the value is finite. This is the case if it is neither
-    # infinite nor NaN.
+    #*
+     * isFinite() test whether the value is finite. This is the case if it is neither
+     * infinite nor NaN.
+     *#
     native function isFinite(): Boolean;
 
-    # isInfinite() test whether the value is infinite. This is the case if it equals
-    # positive or negative infinity.
+    #*
+     * isInfinite() test whether the value is infinite. This is the case if it equals
+     * positive or negative infinity.
+     *#
     native function isInfinite(): Boolean;
 
-    # isNan() test whether the value is not-a-number.
+    #* isNan() test whether the value is not-a-number. *#
     native function isNan(): Boolean;
 
-    # static nan() returns not-a-number.
+    #* static nan() returns not-a-number. *#
     static native function nan(): Real;
 
-    # static inf() returns positive infinity.
+    #* static inf() returns positive infinity. *#
     static native function inf(): Real;
 }
 
-# The type Boolean represents the two logical values, denoted by the literals true and
-# false. They are immutable.
+#*
+ * The type Boolean represents the two logical values, denoted by the literals true and
+ * false. They are immutable.
+ *#
 native class Boolean {
 public:
-    # The constructor(value) creates a copy of a boolean value.
-    native constructor(value);
+    #* The constructor(value) creates a copy of a boolean value. *#
+    native constructor(value: Any);
 }
 
-# The type String represents text. A string is a sequence of characters of arbitrary
-# length, also known as the size of the string. Although strings can contain any
-# Unicode code point in the range U+0000 to U+FFFF, string literals allow to encode
-# all characters with plain ASCII. Despite their sequence nature, strings are
-# immutable. Hence when the need for modifying a string arises then a new string must
-# be constructed.
+#*
+ * The type String represents text. A string is a sequence of characters of arbitrary
+ * length, also known as the size of the string. Although strings can contain any
+ * Unicode code point in the range U+0000 to U+FFFF, string literals allow to encode
+ * all characters with plain ASCII. Despite their sequence nature, strings are
+ * immutable. Hence when the need for modifying a string arises then a new string must
+ * be constructed.
+ *#
 native class String {
 public:
-    # constructor(value) converts the value to a string.
-    native constructor(value = "");
+    #* constructor(value) converts the value to a string. *#
+    native constructor(value: Any = "");
 
-    # The function size() returns the size of the string, which is the number of
-    # characters in the sequence.
+    #*
+     * The function size() returns the size of the string, which is the number of
+     * characters in the sequence.
+     *#
     native function size(): Integer;
 
-    # The function find(searchterm, start=0, backward=false) searches for the string
-    # searchterm inside the string. If backward is false then it returns the first
-    # position not smaller than start where it encounters searchterm inside the string, or
-    # null if it is not found. If backward is true then the last position no larger than
-    # start where searchterm is found inside the string is returned.
-    native function find(searchterm, start = 0, backward = false): Integer | Null;
+    #*
+     * The function find(searchterm, start=0, backward=false) searches for the string
+     * searchterm inside the string. If backward is false then it returns the first
+     * position not smaller than start where it encounters searchterm inside the string, or
+     * null if it is not found. If backward is true then the last position no larger than
+     * start where searchterm is found inside the string is returned.
+     *#
+    native function find(searchterm: String, start: Integer = 0, backward: Boolean = false): Integer | Null;
 
-    # The function split(separator) splits the string into substrings, separated by the
-    # separator string. It returns the substrings as an array. In case of two consecutive
-    # separators or a separator at the beginning or end of the string the resulting
-    # substring is empty. Example:
-    #
-    #     var s = "hello,A,,B,";
-    #     var a = s.split(",");
-    #     # a = ["hello", "A", "", "B", ""]
-    native function split(separator): Array;
+    #*
+     * The function split(separator) splits the string into substrings, separated by the
+     * separator string. It returns the substrings as an array. In case of two consecutive
+     * separators or a separator at the beginning or end of the string the resulting
+     * substring is empty. Example:
+     *
+     *     var s = "hello,A,,B,";
+     *     var a = s.split(",");
+     *     # a = ["hello", "A", "", "B", ""]
+     *#
+    native function split(separator: String): Array;
 
-    # The function toUpperCase() returns the string in only upper case characters.
+    #* The function toUpperCase() returns the string in only upper case characters. *#
     native function toUpperCase(): String;
 
-    # The function toLowerCase() returns the string in only lower case characters.
+    #* The function toLowerCase() returns the string in only lower case characters. *#
     native function toLowerCase(): String;
 
-    # The function replace(pattern, replacement) returns the string, but replaced all
-    # occurences of the string pattern with the string replacement.
-    native function replace(pattern, replacement): String;
+    #*
+     * The function replace(pattern, replacement) returns the string, but replaced all
+     * occurences of the string pattern with the string replacement.
+     *#
+    native function replace(pattern: String, replacement: String): String;
 
-    # The static function fromUnicode(characters) converts a single integer or an array of
-    # integers into a string the character codes of which coincide with the integers.
-    #
-    #     print(String.fromUnicode([50, 8364])); # prints "2\u20ac"
-    static native function fromUnicode(characters): String;
+    #*
+     * The static function fromUnicode(characters) converts a single integer or an array of
+     * integers into a string the character codes of which coincide with the integers.
+     *
+     *     print(String.fromUnicode([50, 8364])); # prints "2\u20ac"
+     *#
+    static native function fromUnicode(characters: Integer | Array): String;
 
-    # The static function join(array, separator = "") creates a string from an array of
-    # strings, separated by the (optional) separator. To this end, the entries of the
-    # array and the separator are converted to strings at need. A typical example is to
-    # compose a sentence from words (with a single space as a separator):
-    #
-    #     print(String.join(["Hello", "World"], " ")); # prints "Hello World"
-    #
-    # Another example is the composition of a path from components:
-    #
-    #     print(String.join(["documents", "computer", "bill.pdf"], "/")); # prints "documents/computer/bill.pdf"
-    static native function join(array, separator = ""): String;
+    #*
+     * The static function join(array, separator = "") creates a string from an array of
+     * strings, separated by the (optional) separator. To this end, the entries of the
+     * array and the separator are converted to strings at need. A typical example is to
+     * compose a sentence from words (with a single space as a separator):
+     *
+     *     print(String.join(["Hello", "World"], " ")); # prints "Hello World"
+     *
+     * Another example is the composition of a path from components:
+     *
+     *     print(String.join(["documents", "computer", "bill.pdf"], "/")); # prints "documents/computer/bill.pdf"
+     *#
+    static native function join(array: Array, separator: String = ""): String;
 }
 
-# The Function type represents function declarations, member function declarations
-# applied to an object, and anonymous functions, possibly with enclosed parameters.
-# This summarizes all blocks of code that can be called or invoked by providing
-# parameters in parentheses. Functions are immutable. The only operation they provide
-# is the call operator.
+#*
+ * The Function type represents function declarations, member function declarations
+ * applied to an object, and anonymous functions, possibly with enclosed parameters.
+ * This summarizes all blocks of code that can be called or invoked by providing
+ * parameters in parentheses. Functions are immutable. The only operation they provide
+ * is the call operator.
+ *#
 native class Function {
 public:
-    # The constructor(value) creates a copy of a function value.
-    native constructor(value);
+    #* The constructor(value) creates a copy of a function value. *#
+    native constructor(value: Any);
 }
 
-# The Range type represents a range of integers. It is defined by two integers, begin
-# and end. They define the half-open range
+#*
+ * The Range type represents a range of integers. It is defined by two integers, begin
+ * and end. They define the half-open range
+ *#
 native class Range {
 public:
-    # The constructor(begin, end) creates a new range from begin to end. Both arguments
-    # must be integers, or reals representing integer values.
-    native constructor(begin, end);
+    #*
+     * The constructor(begin, end) creates a new range from begin to end. Both arguments
+     * must be integers, or reals representing integer values.
+     *#
+    native constructor(begin: Integer | Real, end: Integer | Real);
 
-    # function begin() returns the begin of the range.
+    #* function begin() returns the begin of the range. *#
     native function begin(): Integer;
 
-    # function end() returns the end of the range.
+    #* function end() returns the end of the range. *#
     native function end(): Integer;
 
-    # function size() returns the size of the range. In order to avoid overflow for very
-    # large ranges the return value is of type Real, although it is always a non-negative
-    # integer.
+    #*
+     * function size() returns the size of the range. In order to avoid overflow for very
+     * large ranges the return value is of type Real, although it is always a non-negative
+     * integer.
+     *#
     native function size(): Real;
 }
 
-# The type Array is a container capable of holding multiple values, called items of
-# the array. Items are arranged in a sequence. They are accessed by integer-valued
-# indices. Arrays are mutable: items can be inserted, deleted, and overwritten. Arrays
-# can be created as literals. These literals can contain arbitrary expressions (not
-# necessarily literals), which evaluate to the items.
+#*
+ * The type Array is a container capable of holding multiple values, called items of
+ * the array. Items are arranged in a sequence. They are accessed by integer-valued
+ * indices. Arrays are mutable: items can be inserted, deleted, and overwritten. Arrays
+ * can be created as literals. These literals can contain arbitrary expressions (not
+ * necessarily literals), which evaluate to the items.
+ *#
 native class Array {
 public:
-    # constructor(size_or_other=0, value=null) creates a new array. If size_or_other is an
-    # integer then the array contains size_or_other copies of value. If size_or_other is
-    # an array then the array is copied. if size_or_other is a range then an array is
-    # created that contains the elements are the range as items.
-    native constructor(size_or_other = 0, value = null);
+    #*
+     * constructor(size_or_other=0, value=null) creates a new array. If size_or_other is an
+     * integer then the array contains size_or_other copies of value. If size_or_other is
+     * an array then the array is copied. if size_or_other is a range then an array is
+     * created that contains the elements are the range as items.
+     *#
+    native constructor(size_or_other: Integer | Array | Range = 0, value: Any = null);
 
-    # The function push(item) appends the given item to the array.
-    native function push(item);
+    #* The function push(item) appends the given item to the array. *#
+    native function push(item: Any): Null;
 
-    # The function pop() removes and returns the last item from the array. When applied to
-    # the empty array it raises an error.
-    native function pop();
+    #*
+     * The function pop() removes and returns the last item from the array. When applied to
+     * the empty array it raises an error.
+     *#
+    native function pop(): Any;
 
-    # The function size() returns the size of the array, which is the number of items.
+    #* The function size() returns the size of the array, which is the number of items. *#
     native function size(): Integer;
 
-    # The function insert(position, item) inserts a new item at a given position. The
-    # index must be non-negative and it must not exceed the array size.
-    native function insert(position, item);
+    #*
+     * The function insert(position, item) inserts a new item at a given position. The
+     * index must be non-negative and it must not exceed the array size.
+     *#
+    native function insert(position: Integer, item: Any): Null;
 
-    # The function remove(range) removes the indicated range of items from the array. If
-    # range is an integer, then it is interpreted as range:range+1.
-    native function remove(range);
+    #*
+     * The function remove(range) removes the indicated range of items from the array. If
+     * range is an integer, then it is interpreted as range:range+1.
+     *#
+    native function remove(range: Integer | Range): Null;
 
-    # The function keys() returns the range 0:size(). Its main purpose is compatibility
-    # with Dictionary.keys.
+    #*
+     * The function keys() returns the range 0:size(). Its main purpose is compatibility
+     * with Dictionary.keys.
+     *#
     native function keys(): Range;
 
-    # The function values() returns the array itself. Its main purpose is compatibility
-    # with Dictionary.values.
+    #*
+     * The function values() returns the array itself. Its main purpose is compatibility
+     * with Dictionary.values.
+     *#
     native function values(): Array;
 
-    # The function sort(comparator=null) sorts the array in-place. Sorting is stable,
-    # i.e., the order of equivalent items is preserved. If comparator equals null then the
-    # built-in order relation is used for sorting, which means that all items in the array
-    # must be ordered. Otherwise comparator is assumed to be a function of two arguments
-    # (denoted lhs and rhs) that returns a numeric value. A negative return value means
-    # that lhs should appear before rhs, a positive return value means lhs should appear
-    # after rhs, and zero indicates that the order does not matter, i.e., lhs and rhs are
-    # equivalent with respect to the order relation. The compare function is assumed to
-    # induce a strict weak order relation. If this assumption is not fulfilled then there
-    # is no guarantee that the function will manage to sort the array.
-    native function sort(comparator = null);
+    #*
+     * The function sort(comparator=null) sorts the array in-place. Sorting is stable,
+     * i.e., the order of equivalent items is preserved. If comparator equals null then the
+     * built-in order relation is used for sorting, which means that all items in the array
+     * must be ordered. Otherwise comparator is assumed to be a function of two arguments
+     * (denoted lhs and rhs) that returns a numeric value. A negative return value means
+     * that lhs should appear before rhs, a positive return value means lhs should appear
+     * after rhs, and zero indicates that the order does not matter, i.e., lhs and rhs are
+     * equivalent with respect to the order relation. The compare function is assumed to
+     * induce a strict weak order relation. If this assumption is not fulfilled then there
+     * is no guarantee that the function will manage to sort the array.
+     *#
+    native function sort(comparator: Function | Null = null): Null;
 
-    # The function slice(start, end) returns the content of the given range in the array.
-    # Negative positions count from the end of the array.
-    native function slice(start, end): Array;
+    #*
+     * The function slice(start, end) returns the content of the given range in the array.
+     * Negative positions count from the end of the array.
+     *#
+    native function slice(start: Integer, end: Integer): Array;
 
-    # static function concat(first, second) concatenates two arrays. It returns the
-    # concatenated array.
-    static native function concat(first, second): Array;
+    #*
+     * static function concat(first, second) concatenates two arrays. It returns the
+     * concatenated array.
+     *#
+    static native function concat(first: Array, second: Array): Array;
 }
 
-# The type Dictionary is a container capable of holding multiple values, called items
-# of the dictionary. Items are accessed with string-valued keys. Dictionaries are
-# mutable: items can be inserted, deleted, and overwritten. Dictionaries can be
-# created as literals. These literals can contain arbitrary expressions (not
-# necessarily literals), which evaluate to the items.
+#*
+ * The type Dictionary is a container capable of holding multiple values, called items
+ * of the dictionary. Items are accessed with string-valued keys. Dictionaries are
+ * mutable: items can be inserted, deleted, and overwritten. Dictionaries can be
+ * created as literals. These literals can contain arbitrary expressions (not
+ * necessarily literals), which evaluate to the items.
+ *#
 native class Dictionary {
 public:
-    # constructor(other=null) creates a new dictionary. If other is null then the
-    # dictionary is empty. If other is a dictionary then it is copied.
-    native constructor(other = null);
+    #*
+     * constructor(other=null) creates a new dictionary. If other is null then the
+     * dictionary is empty. If other is a dictionary then it is copied.
+     *#
+    native constructor(other: Dictionary | Null = null);
 
-    # The function size() returns the size of the dictionary, which is the number of
-    # items.
+    #*
+     * The function size() returns the size of the dictionary, which is the number of
+     * items.
+     *#
     native function size(): Integer;
 
-    # The function remove(key) removes the item with the given key.
-    native function remove(key);
+    #* The function remove(key) removes the item with the given key. *#
+    native function remove(key: Any): Null;
 
-    # The function has(key) tests whether key is the key of an item.
-    native function has(key): Boolean;
+    #* The function has(key) tests whether key is the key of an item. *#
+    native function has(key: Any): Boolean;
 
-    # The function keys() returns an array of strings holding all keys of the dictionary.
-    # This method provides an easy way of iterating over all items of a dictionary:
-    #
-    #     var d = {a: 6, b: "foo", c: true};
-    #     for var key in d.keys() do
-    #         print(key + ": " + d[key]);
+    #*
+     * The function keys() returns an array of strings holding all keys of the dictionary.
+     * This method provides an easy way of iterating over all items of a dictionary:
+     *
+     *     var d = {a: 6, b: "foo", c: true};
+     *     for var key in d.keys() do
+     *         print(key + ": " + d[key]);
+     *#
     native function keys(): Array;
 
-    # The function values() returns an array holding all values of the dictionary. The
-    # order of the values is the same as the order of keys returned by function keys().
+    #*
+     * The function values() returns an array holding all values of the dictionary. The
+     * order of the values is the same as the order of keys returned by function keys().
+     *#
     native function values(): Array;
 
-    # static function merge(first, second) merges two dictionaries, i.e., it joins the
-    # key/value pairs from both dictionaries into a single dictionary. If a key appears in
-    # both dictionaries then the value from the second one prevails. The function returns
-    # the merged dictionary.
-    static native function merge(first, second): Dictionary;
+    #*
+     * static function merge(first, second) merges two dictionaries, i.e., it joins the
+     * key/value pairs from both dictionaries into a single dictionary. If a key appears in
+     * both dictionaries then the value from the second one prevails. The function returns
+     * the merged dictionary.
+     *#
+    static native function merge(first: Dictionary, second: Dictionary): Dictionary;
 }
 
-# The function print(text) outputs its argument as a new line into the message area.
-# For this purpose, the argument is converted to a string.
-native function print(text = ""): Null;
+#*
+ * The function print(text) outputs its argument as a new line into the message area.
+ * For this purpose, the argument is converted to a string.
+ *#
+native function print(text: Any = ""): Null;
 
-# Terminates the program with the given status code.
-native function exit(status = 0);
+#* Terminates the program with the given status code. *#
+native function exit(status: Integer = 0): Null;
 
-# The function alert(text) opens a modal message box presenting the text to the user.
-# For this purpose, the argument is converted to a string. The program continues after
-# the user has closed the message box.
-native function alert(message): Null;
+#*
+ * The function alert(text) opens a modal message box presenting the text to the user.
+ * For this purpose, the argument is converted to a string. The program continues after
+ * the user has closed the message box.
+ *#
+native function alert(message: Any): Null;
 
-# The function assert(condition, message) tests whether condition evaluates to false.
-# In that case it stops the program and emits message as an error message. This
-# function should be used to verify that invariants of the program are fulfilled.
-# Ideally, an assertion should never fail, and if it does then it indicates a bug.
-# Assertions should not be used to check user input or other error conditions. An
-# exception should be thrown in that case.
-native function assert(condition, message = ""): Null;
+#*
+ * The function assert(condition, message) tests whether condition evaluates to false.
+ * In that case it stops the program and emits message as an error message. This
+ * function should be used to verify that invariants of the program are fulfilled.
+ * Ideally, an assertion should never fail, and if it does then it indicates a bug.
+ * Assertions should not be used to check user input or other error conditions. An
+ * exception should be thrown in that case.
+ *#
+native function assert(condition: Any, message: Any = ""): Null;
 
-# The function confirm(text) opens a modal message box presenting the text to the
-# user. For this purpose, the argument is converted to a string. The user can either
-# confirm or cancel the dialog, resulting in a return value of true or false,
-# respectively. The program continues after the user has processed the message box.
-#
-# Example:
-#
-#     var confirmed = confirm("Print Hello World?");
-#
-#     if confirmed then print("Hello World");         # if user confirms, the program prints "Hello World", else nothing
-native function confirm(message): Boolean;
+#*
+ * The function confirm(text) opens a modal message box presenting the text to the
+ * user. For this purpose, the argument is converted to a string. The user can either
+ * confirm or cancel the dialog, resulting in a return value of true or false,
+ * respectively. The program continues after the user has processed the message box.
+ *
+ * Example:
+ *
+ *     var confirmed = confirm("Print Hello World?");
+ *
+ *     if confirmed then print("Hello World");         # if user confirms, the program prints "Hello World", else nothing
+ *#
+native function confirm(message: Any): Boolean;
 
-# The function deepcopy(value) creates a deep copy of a container. If the container
-# holds other containers as values then they are deep copied, too. The copied data
-# structure must fulfill the following requirements:
-#
-# - It must not contain lambda functions.
-#
-# - It must not contain objects.
-#
-# - It must not contain a loop, i.e., contain a value as its own sub-value.
-#
-# Example:
-#
-#     var a = [0, 1, 2];
-#     var b = a;
-#     var c = deepcopy(a);
-#
-#     a.push(3);
-#
-#     print(b);               # prints [0, 1, 2, 3], since it's a reference to the same array also referenced by variable a
-#     print(c);               # prints [0, 1, 2], since it's a copy
-native function deepcopy(value);
+#*
+ * The function deepcopy(value) creates a deep copy of a container. If the container
+ * holds other containers as values then they are deep copied, too. The copied data
+ * structure must fulfill the following requirements:
+ *
+ * - It must not contain lambda functions.
+ *
+ * - It must not contain objects.
+ *
+ * - It must not contain a loop, i.e., contain a value as its own sub-value.
+ *
+ * Example:
+ *
+ *     var a = [0, 1, 2];
+ *     var b = a;
+ *     var c = deepcopy(a);
+ *
+ *     a.push(3);
+ *
+ *     print(b);               # prints [0, 1, 2, 3], since it's a reference to the same array also referenced by variable a
+ *     print(c);               # prints [0, 1, 2], since it's a copy
+ *#
+native function deepcopy(value: Any): Any;
 
-# The function error(message) stops the program and emits message as an error message.
-# This function should be used to report unrecoverable errors. As such, errors have a
-# different role than exceptions, which should indicate recoverable errors.
-native function error(message);
+#*
+ * The function error(message) stops the program and emits message as an error message.
+ * This function should be used to report unrecoverable errors. As such, errors have a
+ * different role than exceptions, which should indicate recoverable errors.
+ *#
+native function error(message: Any): Null;
 
-# The function exists(key) returns true if a value was stored with the given key, and
-# false otherwise. This is analogous to checking whether a file exists in the file
-# system.
-native function exists(key): Boolean;
+#*
+ * The function exists(key) returns true if a value was stored with the given key, and
+ * false otherwise. This is analogous to checking whether a file exists in the file
+ * system.
+ *#
+native function exists(key: String): Boolean;
 
-# The function listKeys() returns an array containing the keys to all stored values.
+#* The function listKeys() returns an array containing the keys to all stored values. *#
 native function listKeys(): Array;
 
-# The function localtime() returns the number of milliseconds since midnight
-# 01.01.1970 as a real. The value refers to local time, i.e., taking the local time
-# zone and daylight saving time into account.
+#*
+ * The function localtime() returns the number of milliseconds since midnight
+ * 01.01.1970 as a real. The value refers to local time, i.e., taking the local time
+ * zone and daylight saving time into account.
+ *#
 native function localtime(): Real;
 
-# The function prompt(text) opens a modal message box presenting the text to the user.
-# For this purpose, the argument is converted to a string. The user can input a string
-# in response, which is returned by the function. The program continues after the user
-# has processed the message box.
-#
-# Example:
-#
-#     var s = prompt("Tell me what to print");
-#
-#     if not s == null then print(s);                                       # prints the input given by the user
-#     else print("process was terminated by user");                         # if process is terminated without input given, it tells the user
-native function prompt(message, defaultValue = ""): String | Null;
+#*
+ * The function prompt(text) opens a modal message box presenting the text to the user.
+ * For this purpose, the argument is converted to a string. The user can input a string
+ * in response, which is returned by the function. The program continues after the user
+ * has processed the message box.
+ *
+ * Example:
+ *
+ *     var s = prompt("Tell me what to print");
+ *
+ *     if not s == null then print(s);                                       # prints the input given by the user
+ *     else print("process was terminated by user");                         # if process is terminated without input given, it tells the user
+ *#
+native function prompt(message: Any, defaultValue: Any = ""): String | Null;
 
-# The function same(first, second) tests whether its arguments refer to the same
-# object.
-#
-# Example:
-#
-#     var a = [1, 2, 3];
-#     var b = a;
-#     var c = deepcopy(a);
-#     var d = [1, 2, 3];
-#
-#     print(same(a, b));      # prints true;
-#     print(same(a, c));      # prints false;
-#     print(same(a, d));      # prints false;
-#     print(same(a, 1));      # prints false;
-native function same(first, second): Boolean;
+#*
+ * The function same(first, second) tests whether its arguments refer to the same
+ * object.
+ *
+ * Example:
+ *
+ *     var a = [1, 2, 3];
+ *     var b = a;
+ *     var c = deepcopy(a);
+ *     var d = [1, 2, 3];
+ *
+ *     print(same(a, b));      # prints true;
+ *     print(same(a, c));      # prints false;
+ *     print(same(a, d));      # prints false;
+ *     print(same(a, 1));      # prints false;
+ *#
+native function same(first: Any, second: Any): Boolean;
 
-# The function time() returns the number of milliseconds since midnight 01.01.1970 UTC
-# as a real.
+#*
+ * The function time() returns the number of milliseconds since midnight 01.01.1970 UTC
+ * as a real.
+ *#
 native function time(): Real;
 
-# The function version() returns a dictionary describing the current TScript version.
-# The returned dictionary holds the following fields:
-#
-# - type: release type (string)
-#
-# - major: first and most significant part of the version number
-#
-# - minor: middle part of the version number
-#
-# - patch: last and least significant part of the version number
-#
-# - day: day of the release date
-#
-# - month: month of the release date
-#
-# - year: year of the release date
-#
-# - full: human-readable version string
+#*
+ * The function version() returns a dictionary describing the current TScript version.
+ * The returned dictionary holds the following fields:
+ *
+ * - type: release type (string)
+ *
+ * - major: first and most significant part of the version number
+ *
+ * - minor: middle part of the version number
+ *
+ * - patch: last and least significant part of the version number
+ *
+ * - day: day of the release date
+ *
+ * - month: month of the release date
+ *
+ * - year: year of the release date
+ *
+ * - full: human-readable version string
+ *#
 native function version(): Dictionary;
 
-# The function wait(ms) delays program execution for ms milliseconds.
-native function wait(ms): Null;
+#* The function wait(ms) delays program execution for ms milliseconds. *#
+native function wait(ms: Integer): Null;
 
-# The function setEventHandler(event, handler) sets an event handler for a named
-# event. The handler is a callback function that is called with an event parameter
-# whenever the corresponding event is triggered. The event name is provided as a
-# string. The most common use of this function is to handle GUI-related events emitted
-# by the canvas. The standard library provides a "timer" event, which is fired roughly
-# every 20 milliseonds.
-#
-#     function onTick(event)
-#     {
-#         print("tick...");
-#     }
-#     setEventHandler("timer", onTick);
-#     enterEventMode();
-#
-# Events are triggered and handled only after calling enterEventMode. The event
-# handler is called with an event parameter, the type of which depends on the event
-# type. For the timer event, the event is simply a null value. Calling setEventHandler
-# with handler = null removes the handler for the given event type.
-#
-# When events take more than 20 milliseconds to complete, the "timer" event only gets
-# called once for this timespan.
-native function setEventHandler(event, handler): Null;
+#*
+ * The function setEventHandler(event, handler) sets an event handler for a named
+ * event. The handler is a callback function that is called with an event parameter
+ * whenever the corresponding event is triggered. The event name is provided as a
+ * string. The most common use of this function is to handle GUI-related events emitted
+ * by the canvas. The standard library provides a "timer" event, which is fired roughly
+ * every 20 milliseonds.
+ *
+ *     function onTick(event)
+ *     {
+ *         print("tick...");
+ *     }
+ *     setEventHandler("timer", onTick);
+ *     enterEventMode();
+ *
+ * Events are triggered and handled only after calling enterEventMode. The event
+ * handler is called with an event parameter, the type of which depends on the event
+ * type. For the timer event, the event is simply a null value. Calling setEventHandler
+ * with handler = null removes the handler for the given event type.
+ *
+ * When events take more than 20 milliseconds to complete, the "timer" event only gets
+ * called once for this timespan.
+ *#
+native function setEventHandler(event: String, handler: Function | Null): Null;
 
-# The function enterEventMode() puts the program into event handling mode. The
-# function returns only after calling quitEventMode from within an event handler. The
-# program still continues to run, handling all events received from external sources,
-# like mouse and keyboard events for the canvas. Of course, at least one event handler
-# should be registered before calling this function.
-native function enterEventMode();
+#*
+ * The function enterEventMode() puts the program into event handling mode. The
+ * function returns only after calling quitEventMode from within an event handler. The
+ * program still continues to run, handling all events received from external sources,
+ * like mouse and keyboard events for the canvas. Of course, at least one event handler
+ * should be registered before calling this function.
+ *#
+native function enterEventMode(): Any;
 
-# The function quitEventMode(result = null) puts the program back into normal
-# processing mode. It is usually called from within an event handler. The program
-# handles all queued events, then it continues with the next statement following
-# enterEventMode. The parameter result becomes the return value of function
-# enterEventMode().
-native function quitEventMode(value = null);
-
-
-# The function terminate() immediately terminates the program. This is considered
-# "normal" termination, in contrast to termination due to an error.
-native function terminate();
-
-# The function load(key) returns the value that was stored with the given key. If the
-# key does not exist then the function reports an error. This is analogous to loading
-# data from a file into memory.
-native function load(key);
-
-# The function save(key, value) stores the value with the given key to a persistent
-# storage. The stored value remains stored even after the program terminates. It can
-# be loaded at any later time, even by a different program. This is analogous to
-# storing data in a file. The stored data is restricted to JSON format. This means
-# that the value must be of type Null, Boolean, Integer, Real, or String, or it must
-# be an Array or Dictionary holding JSON values. JSON values must not form cycles: an
-# Array or Dictionary value may not be nested, i.e., be contained as an item inside
-# itself or one of its sub-items.
-native function save(key, value): Null;
+#*
+ * The function quitEventMode(result = null) puts the program back into normal
+ * processing mode. It is usually called from within an event handler. The program
+ * handles all queued events, then it continues with the next statement following
+ * enterEventMode. The parameter result becomes the return value of function
+ * enterEventMode().
+ *#
+native function quitEventMode(value: Any = null): Null;
 
 
-# The namespace math contains a number of functions computing powers, logarithms,
-# trigonometric and hyperbolic functions. Unless stated differently, all functions
-# operate on real numbers, and integers are converted to reals. All trigonometric
-# functions work with radians.
+#*
+ * The function terminate() immediately terminates the program. This is considered
+ * "normal" termination, in contrast to termination due to an error.
+ *#
+native function terminate(): Null;
+
+#*
+ * The function load(key) returns the value that was stored with the given key. If the
+ * key does not exist then the function reports an error. This is analogous to loading
+ * data from a file into memory.
+ *#
+native function load(key: String): Any;
+
+#*
+ * The function save(key, value) stores the value with the given key to a persistent
+ * storage. The stored value remains stored even after the program terminates. It can
+ * be loaded at any later time, even by a different program. This is analogous to
+ * storing data in a file. The stored data is restricted to JSON format. This means
+ * that the value must be of type Null, Boolean, Integer, Real, or String, or it must
+ * be an Array or Dictionary holding JSON values. JSON values must not form cycles: an
+ * Array or Dictionary value may not be nested, i.e., be contained as an item inside
+ * itself or one of its sub-items.
+ *#
+native function save(key: String, value: Any): Null;
+
+
+#*
+ * The namespace math contains a number of functions computing powers, logarithms,
+ * trigonometric and hyperbolic functions. Unless stated differently, all functions
+ * operate on real numbers, and integers are converted to reals. All trigonometric
+ * functions work with radians.
+ *#
 namespace math {
-    # The function math.pi() returns the constant pi.
+    #* The function math.pi() returns the constant pi. *#
     native function pi(): Real;
-    # The function math.e() returns Euler's constant e.
+    #* The function math.e() returns Euler's constant e. *#
     native function e(): Real;
-    # The function math.abs(x) returns the absolute value of its argument. For an integer
-    # argument the result is of type integer. The function overflows only for the value
-    # -2147483648.
-    native function abs(x);
-    # The function math.sqrt(x) returns the square root of its argument.
-    native function sqrt(x): Real;
-    # The function math.cbrt(x) returns the cubic root of its argument.
-    native function cbrt(x): Real;
-    # The function math.floor(x) returns the argument rounded down, i.e., the closest
-    # integer not larger than x. Although the return value is an integer, it is of type
-    # Real to avoid integer overflow.
-    native function floor(x);
-    # The function math.round(x) returns the argument rounded to the nearest integer.
-    # Although the return value is an integer, it is of type Real to avoid integer
-    # overflow.
-    native function round(x);
-    # The function math.ceil(x) returns the argument rounded up, i.e., the closest integer
-    # not smaller than x. Although the return value is an integer, it is of type Real to
-    # avoid integer overflow.
-    native function ceil(x);
-    # The function math.sin(x) returns the sine of its argument in radians.
-    native function sin(x): Real;
-    # The function math.cos(x) returns the cosine of its argument in radians.
-    native function cos(x): Real;
-    # The function math.tan(x) returns the tangent of its argument in radians.
-    native function tan(x): Real;
-    # The function math.sinh(x) returns the hyperbolic sine of its argument.
-    native function sinh(x): Real;
-    # The function math.cosh(x) returns the hyperbolic cosine of its argument.
-    native function cosh(x): Real;
-    # The function math.tanh(x) returns the hyperbolic tangent of its argument.
-    native function tanh(x): Real;
-    # The function math.asin(x) returns the inverse sine of its argument. The return value
-    # is an angle in radians.
-    native function asin(x): Real;
-    # The function math.acos(x) returns the inverse cosine of its argument. The return
-    # value is an angle in radians.
-    native function acos(x): Real;
-    # The function math.atan(x) returns the inverse tangent of its argument. The return
-    # value is an angle in radians.
-    native function atan(x): Real;
-    # The function math.atan2(y, x) returns the inverse tangent of y/x. This is the angle
-    # between the vectors (x, y) and (1, 0) in radians.
-    native function atan2(y, x): Real;
-    # The function math.asinh(x) returns the inverse hyperbolic sine of its argument.
-    native function asinh(x): Real;
-    # The function math.acosh(x) returns the inverse hyperbolic cosine of its argument.
-    native function acosh(x): Real;
-    # The function math.atanh(x) returns the inverse hyperbolic tangent of its argument.
-    native function atanh(x): Real;
-    # The function math.exp(x) returns the exponential function of its argument.
-    native function exp(x): Real;
-    # The function math.log(x) returns the natural logarithm of its argument.
-    native function log(x): Real;
-    # The function math.log2(x) returns the logarithm with base 2 of its argument.
-    native function log2(x): Real;
-    # The function math.log10(x) returns the logarithm with base 10 of its argument.
-    native function log10(x): Real;
-    # The function math.pow(b, e) returns the e-th power of b. It is an alternative to
-    # operator ^ that always works with data type Real.
-    native function pow(base, exponent): Real;
-    # The function math.sign(x) returns the sign of its argument, encoded as -1, 0, or +1.
-    # The return type is an integer if the argument is, otherwise it is real.
-    native function sign(x);
-    # The function math.min(a, b) returns the smaller of its two arguments. The function
-    # is applicable to non-numeric arguments as long as they are ordered. It is equivalent
-    # to
-    #
-    # if a
-    native function min(a, b);
-    # The function math.max(a, b) returns the larger of its two arguments. The function is
-    # applicable to non-numeric arguments as long as they are ordered. It is equivalent to
-    #
-    # if a >= b then return a; else return b;
-    native function max(a, b);
-    # The function math.random() returns a real number drawn from the uniform distribution
-    # on the half-open unit interval [0, 1[.
+    #*
+     * The function math.abs(x) returns the absolute value of its argument. For an integer
+     * argument the result is of type integer. The function overflows only for the value
+     * -2147483648.
+     *#
+    native function abs(x: Integer | Real): Integer | Real;
+    #* The function math.sqrt(x) returns the square root of its argument. *#
+    native function sqrt(x: Integer | Real): Real;
+    #* The function math.cbrt(x) returns the cubic root of its argument. *#
+    native function cbrt(x: Integer | Real): Real;
+    #*
+     * The function math.floor(x) returns the argument rounded down, i.e., the closest
+     * integer not larger than x. Although the return value is an integer, it is of type
+     * Real to avoid integer overflow.
+     *#
+    native function floor(x: Integer | Real): Integer;
+    #*
+     * The function math.round(x) returns the argument rounded to the nearest integer.
+     * Although the return value is an integer, it is of type Real to avoid integer
+     * overflow.
+     *#
+    native function round(x: Integer | Real): Integer;
+    #*
+     * The function math.ceil(x) returns the argument rounded up, i.e., the closest integer
+     * not smaller than x. Although the return value is an integer, it is of type Real to
+     * avoid integer overflow.
+     *#
+    native function ceil(x: Integer | Real): Integer;
+    #* The function math.sin(x) returns the sine of its argument in radians. *#
+    native function sin(x: Integer | Real): Real;
+    #* The function math.cos(x) returns the cosine of its argument in radians. *#
+    native function cos(x: Integer | Real): Real;
+    #* The function math.tan(x) returns the tangent of its argument in radians. *#
+    native function tan(x: Integer | Real): Real;
+    #* The function math.sinh(x) returns the hyperbolic sine of its argument. *#
+    native function sinh(x: Integer | Real): Real;
+    #* The function math.cosh(x) returns the hyperbolic cosine of its argument. *#
+    native function cosh(x: Integer | Real): Real;
+    #* The function math.tanh(x) returns the hyperbolic tangent of its argument. *#
+    native function tanh(x: Integer | Real): Real;
+    #*
+     * The function math.asin(x) returns the inverse sine of its argument. The return value
+     * is an angle in radians.
+     *#
+    native function asin(x: Integer | Real): Real;
+    #*
+     * The function math.acos(x) returns the inverse cosine of its argument. The return
+     * value is an angle in radians.
+     *#
+    native function acos(x: Integer | Real): Real;
+    #*
+     * The function math.atan(x) returns the inverse tangent of its argument. The return
+     * value is an angle in radians.
+     *#
+    native function atan(x: Integer | Real): Real;
+    #*
+     * The function math.atan2(y, x) returns the inverse tangent of y/x. This is the angle
+     * between the vectors (x, y) and (1, 0) in radians.
+     *#
+    native function atan2(y: Integer | Real, x: Integer | Real): Real;
+    #* The function math.asinh(x) returns the inverse hyperbolic sine of its argument. *#
+    native function asinh(x: Integer | Real): Real;
+    #* The function math.acosh(x) returns the inverse hyperbolic cosine of its argument. *#
+    native function acosh(x: Integer | Real): Real;
+    #* The function math.atanh(x) returns the inverse hyperbolic tangent of its argument. *#
+    native function atanh(x: Integer | Real): Real;
+    #* The function math.exp(x) returns the exponential function of its argument. *#
+    native function exp(x: Integer | Real): Real;
+    #* The function math.log(x) returns the natural logarithm of its argument. *#
+    native function log(x: Integer | Real): Real;
+    #* The function math.log2(x) returns the logarithm with base 2 of its argument. *#
+    native function log2(x: Integer | Real): Real;
+    #* The function math.log10(x) returns the logarithm with base 10 of its argument. *#
+    native function log10(x: Integer | Real): Real;
+    #*
+     * The function math.pow(b, e) returns the e-th power of b. It is an alternative to
+     * operator ^ that always works with data type Real.
+     *#
+    native function pow(base: Integer | Real, exponent: Integer | Real): Real;
+    #*
+     * The function math.sign(x) returns the sign of its argument, encoded as -1, 0, or +1.
+     * The return type is an integer if the argument is, otherwise it is real.
+     *#
+    native function sign(x: Integer | Real): Integer | Real;
+    #*
+     * The function math.min(a, b) returns the smaller of its two arguments. The function
+     * is applicable to non-numeric arguments as long as they are ordered. It is equivalent
+     * to
+     *
+     * if a
+     *#
+    native function min(a: Any, b: Any): Any;
+    #*
+     * The function math.max(a, b) returns the larger of its two arguments. The function is
+     * applicable to non-numeric arguments as long as they are ordered. It is equivalent to
+     *
+     * if a >= b then return a; else return b;
+     *#
+    native function max(a: Any, b: Any): Any;
+    #*
+     * The function math.random() returns a real number drawn from the uniform distribution
+     * on the half-open unit interval [0, 1[.
+     *#
     native function random(): Real;
 }
 
-# The functions in this section control the "turtle", an imaginary robot equipped with
-# a pen that can move around and draw lines. The turtle moves in a two-dimensional
-# area. It is described by a Cartesian coordinate system with horizontal (x) and
-# vertical (y) axes. The origin is at the center of the area, and the visible area
-# extends from -100 to +100 in each direction. The turtle can leave the visible area.
+#*
+ * The functions in this section control the "turtle", an imaginary robot equipped with
+ * a pen that can move around and draw lines. The turtle moves in a two-dimensional
+ * area. It is described by a Cartesian coordinate system with horizontal (x) and
+ * vertical (y) axes. The origin is at the center of the area, and the visible area
+ * extends from -100 to +100 in each direction. The turtle can leave the visible area.
+ *#
 namespace turtle {
-    # The function reset(x=0, y=0, degrees=0, down=true) places the turtle at position (x,
-    # y) on its drawing area. Its orientation is given by degrees, the color is set to
-    # black, and the pen is active if down is true. Using this function for actual drawing
-    # is considered improper use, or "cheating", since this operation is not available to
-    # an actual robot. The intended use is to initialize the turtle in a different
-    # position than the center.
-    native function reset(x = 0, y = 0, degrees = 0, down = true);
-    # The function move(distance) moves the turtle forward by the given distance, or
-    # backward if the distance is negative. If the pen is down in this state then a line
-    # is drawn.
-    native function move(distance);
-    # The function turn(degrees) rotates the turtle clockwise, where 360 degrees are one
-    # full rotation. A negative angle corresponds to a counter-clockwise rotation.
-    native function turn(degrees);
-    # The function color(red, green, blue) sets the color of the pen, defined by red,
-    # green and blue components. All values are clipped to the range [0, 1].
-    native function color(red, green, blue);
-    # The function pen(down) lifts the pen if down is false and lowers the pen if down is
-    # true.
-    native function pen(down);
+    #*
+     * The function reset(x=0, y=0, degrees=0, down=true) places the turtle at position (x,
+     * y) on its drawing area. Its orientation is given by degrees, the color is set to
+     * black, and the pen is active if down is true. Using this function for actual drawing
+     * is considered improper use, or "cheating", since this operation is not available to
+     * an actual robot. The intended use is to initialize the turtle in a different
+     * position than the center.
+     *#
+    native function reset(x: Integer | Real = 0, y: Integer | Real = 0, degrees: Integer | Real = 0, down: Boolean = true): Null;
+    #*
+     * The function move(distance) moves the turtle forward by the given distance, or
+     * backward if the distance is negative. If the pen is down in this state then a line
+     * is drawn.
+     *#
+    native function move(distance: Integer | Real): Null;
+    #*
+     * The function turn(degrees) rotates the turtle clockwise, where 360 degrees are one
+     * full rotation. A negative angle corresponds to a counter-clockwise rotation.
+     *#
+    native function turn(degrees: Integer | Real): Null;
+    #*
+     * The function color(red, green, blue) sets the color of the pen, defined by red,
+     * green and blue components. All values are clipped to the range [0, 1].
+     *#
+    native function color(red: Integer | Real, green: Integer | Real, blue: Integer | Real): Null;
+    #*
+     * The function pen(down) lifts the pen if down is false and lowers the pen if down is
+     * true.
+     *#
+    native function pen(down: Boolean): Null;
 }
 
-# The functions in this section control the "canvas", a rectangular surface for
-# drawing geometric shapes and text. Canvas graphics is significantly more flexible
-# than turtle graphics. The canvas provides user-triggered mouse and keyboard events.
+#*
+ * The functions in this section control the "canvas", a rectangular surface for
+ * drawing geometric shapes and text. Canvas graphics is significantly more flexible
+ * than turtle graphics. The canvas provides user-triggered mouse and keyboard events.
+ *#
 namespace canvas {
-    # The function width() returns the current width of the canvas in pixels.
+    #* The function width() returns the current width of the canvas in pixels. *#
     native function width(): Integer;
-    # The function height() returns the current height of the canvas in pixels.
+    #* The function height() returns the current height of the canvas in pixels. *#
     native function height(): Integer;
-    # The function setLineWidth(width) sets the line width. The parameter width must be a
-    # positive number.
-    native function setLineWidth(width);
-    # The function setLineColor(red, green, blue, alpha) sets the line color. All
-    # arguments are in the range 0 to 1. The alpha (opacity) argument is optional, it
-    # defaults to 1.
-    native function setLineColor(red, green, blue, alpha = 1.0);
-    # The function setFillColor(red, green, blue, alpha) sets the fill color. All
-    # arguments are in the range 0 to 1. The alpha (opacity) argument is optional, it
-    # defaults to 1.
-    native function setFillColor(red, green, blue, alpha = 1.0);
-    # The function setFont(fontface, fontsize) sets the current font. The fontface is a
-    # string, it must correspond to a font existing on the system. The fontsize is defined
-    # in pixels, it must be a positive number. The default font is a 16px Helvetica font.
-    native function setFont(fontface, fontsize);
-    # The function setTextAlign(alignment) sets the text alignment. Possible values are
-    # "left" (the default), "center", and "right". The position given in text drawing
-    # commands is relative to the alignment.
-    native function setTextAlign(alignment);
-    # The function clear() erases all drawn content by filling the entire canvas with the
-    # current fill color. It also resets the transformation (see function reset() below).
-    native function clear();
-    # The function line(x1, y1, x2, y2) draws a line from (x1, y1) to (x2, y2) using the
-    # current line width and line color.
-    native function line(x1, y1, x2, y2);
-    # The function rect(left, top, width, height) draws the outline of a rectangle with
-    # the current line width and line color.
-    native function rect(left, top, width, height);
-    # The function fillRect(left, top, width, height) fills a rectangle with the current
-    # fill color.
-    native function fillRect(left, top, width, height);
-    # The function frameRect(left, top, width, height) fills a rectangle with the current
-    # fill color and draws the outline with the current line color and line width.
-    native function frameRect(left, top, width, height);
-    # The function circle(x, y, radius) draws the outline of a circle with the current
-    # line width and line color.
-    native function circle(x, y, radius);
-    # The function fillCircle(x, y, radius) fills a circle with the current fill color.
-    native function fillCircle(x, y, radius);
-    # The function frameCircle(x, y, radius) fills a circle with the current fill color
-    # and draws the outline with the current line color and line width.
-    native function frameCircle(x, y, radius);
-    # The function curve(points, closed) draws a polygon given by the array points, each
-    # entry of which is an array containing (x, y) coordinates. For example, the array
-    # [[100, 100], [200, 100], [100, 200]] specifies a curve consisting of two lines
-    # (three lines forming a triangle if the curve is closed), connecting the points (100,
-    # 100), (200, 100), and (100, 200). If the optional argument closed is set to true
-    # then the first and the last point are connected, resulting in a closed polygon. The
-    # curve is drawn with the current line width and line color.
-    native function curve(points, close = false);
-    # The function fillArea(points) fills the closed polygon given by points (see function
-    # curve) with the current fill color.
-    native function fillArea(points);
-    # The function frameArea(points) fills the closed polygon given by points (see
-    # function curve) with the current fill color, and then draws the polygon outline with
-    # the given line color and line width.
-    native function frameArea(points);
-    # The function text(x, y, str) draws the string str at position (x, y), relative to
-    # the current text alignment, using the current font and fill color.
-    native function text(x, y, str);
-    # The function reset() resets the current transformation. Afterwards the origin of the
-    # coordinate system is the top left corner, with axes extending to the right and to
-    # the bottom.
-    native function reset();
-    # The function shift(dx, dy) translates the origin of the coordinate system by the
-    # vector (dx, dy).
-    native function shift(dx, dy);
-    # The function scale(factor) scales the coordinate system by the given factor.
-    native function scale(factor);
-    # The function rotate(angle) rotates the coordinate system clockwise by the given
-    # angle. The angle is given in radians, i.e., a full rotation corresponds to the angle
-    # 2 * math.pi().
-    native function rotate(angle);
-    # The function transform(A, b) transforms coordinates (x, y) into new coordinates A
-    # (x, y) + b, where A is the 2x2 matrix [[A11, A12], [A21, A22]] and b is the vector
-    # [b1, b2].
-    native function transform(A, b);
-    # Draws onto the given Bitmap instead of the canvas (null: the canvas).
-    native function setDrawingTarget(bitmap = null);
-    # The function setOpacity(alpha) sets a global opacity (alpha) value for all drawing
-    # operations. A value of 0 means that operations are fully transparent and hence have
-    # no effect, while a value of 1 means that drawing is fully opaque.
-    native function setOpacity(alpha);
-    # The function paintImage(x, y, source) draws an image source at position (x, y). The
-    # source can be a canvas.Bitmap object or null. In the latter case, the current canvas
-    # is drawn.
-    native function paintImage(x, y, source);
-    # The function paintImage(dx, dy, dw, dh, source, sx, sy, sw, sh) draws a section of
-    # the image source specified by the rectangle (sx, sy, sw, sh) into the rectangle
-    # specified by (dx, dy, dw, dh) on the target canvas. The source can be a
-    # canvas.Bitmap object or null. In the latter case, a section from the current canvas
-    # is drawn.
-    native function paintImageSection(dx, dy, dw, dh, source, sx, sy, sw, sh);
-    # The function getPixel(x, y) returns the "raw" pixel value as an array of four
-    # numbers, encoding the RGBA color value. Each component (red, green, blue, and alpha)
-    # is an integer in the range 0 to 255. This is the format in which the color
-    # information is stored in the graphics hardware.
-    native function getPixel(x, y);
-    # The function setPixel(x, y, data) sets a raw pixel value. The data argument is an
-    # array of four integers with the same meaning as the return value of getPixel.
-    native function setPixel(x, y, data);
+    #*
+     * The function setLineWidth(width) sets the line width. The parameter width must be a
+     * positive number.
+     *#
+    native function setLineWidth(width: Integer | Real): Null;
+    #*
+     * The function setLineColor(red, green, blue, alpha) sets the line color. All
+     * arguments are in the range 0 to 1. The alpha (opacity) argument is optional, it
+     * defaults to 1.
+     *#
+    native function setLineColor(red: Integer | Real, green: Integer | Real, blue: Integer | Real, alpha: Integer | Real = 1.0): Null;
+    #*
+     * The function setFillColor(red, green, blue, alpha) sets the fill color. All
+     * arguments are in the range 0 to 1. The alpha (opacity) argument is optional, it
+     * defaults to 1.
+     *#
+    native function setFillColor(red: Integer | Real, green: Integer | Real, blue: Integer | Real, alpha: Integer | Real = 1.0): Null;
+    #*
+     * The function setFont(fontface, fontsize) sets the current font. The fontface is a
+     * string, it must correspond to a font existing on the system. The fontsize is defined
+     * in pixels, it must be a positive number. The default font is a 16px Helvetica font.
+     *#
+    native function setFont(fontface: String, fontsize: Integer | Real): Null;
+    #*
+     * The function setTextAlign(alignment) sets the text alignment. Possible values are
+     * "left" (the default), "center", and "right". The position given in text drawing
+     * commands is relative to the alignment.
+     *#
+    native function setTextAlign(alignment: String): Null;
+    #*
+     * The function clear() erases all drawn content by filling the entire canvas with the
+     * current fill color. It also resets the transformation (see function reset() below).
+     *#
+    native function clear(): Null;
+    #*
+     * The function line(x1, y1, x2, y2) draws a line from (x1, y1) to (x2, y2) using the
+     * current line width and line color.
+     *#
+    native function line(x1: Integer | Real, y1: Integer | Real, x2: Integer | Real, y2: Integer | Real): Null;
+    #*
+     * The function rect(left, top, width, height) draws the outline of a rectangle with
+     * the current line width and line color.
+     *#
+    native function rect(left: Integer | Real, top: Integer | Real, width: Integer | Real, height: Integer | Real): Null;
+    #*
+     * The function fillRect(left, top, width, height) fills a rectangle with the current
+     * fill color.
+     *#
+    native function fillRect(left: Integer | Real, top: Integer | Real, width: Integer | Real, height: Integer | Real): Null;
+    #*
+     * The function frameRect(left, top, width, height) fills a rectangle with the current
+     * fill color and draws the outline with the current line color and line width.
+     *#
+    native function frameRect(left: Integer | Real, top: Integer | Real, width: Integer | Real, height: Integer | Real): Null;
+    #*
+     * The function circle(x, y, radius) draws the outline of a circle with the current
+     * line width and line color.
+     *#
+    native function circle(x: Integer | Real, y: Integer | Real, radius: Integer | Real): Null;
+    #* The function fillCircle(x, y, radius) fills a circle with the current fill color. *#
+    native function fillCircle(x: Integer | Real, y: Integer | Real, radius: Integer | Real): Null;
+    #*
+     * The function frameCircle(x, y, radius) fills a circle with the current fill color
+     * and draws the outline with the current line color and line width.
+     *#
+    native function frameCircle(x: Integer | Real, y: Integer | Real, radius: Integer | Real): Null;
+    #*
+     * The function curve(points, closed) draws a polygon given by the array points, each
+     * entry of which is an array containing (x, y) coordinates. For example, the array
+     * [[100, 100], [200, 100], [100, 200]] specifies a curve consisting of two lines
+     * (three lines forming a triangle if the curve is closed), connecting the points (100,
+     * 100), (200, 100), and (100, 200). If the optional argument closed is set to true
+     * then the first and the last point are connected, resulting in a closed polygon. The
+     * curve is drawn with the current line width and line color.
+     *#
+    native function curve(points: Array, close: Boolean = false): Null;
+    #*
+     * The function fillArea(points) fills the closed polygon given by points (see function
+     * curve) with the current fill color.
+     *#
+    native function fillArea(points: Array): Null;
+    #*
+     * The function frameArea(points) fills the closed polygon given by points (see
+     * function curve) with the current fill color, and then draws the polygon outline with
+     * the given line color and line width.
+     *#
+    native function frameArea(points: Array): Null;
+    #*
+     * The function text(x, y, str) draws the string str at position (x, y), relative to
+     * the current text alignment, using the current font and fill color.
+     *#
+    native function text(x: Integer | Real, y: Integer | Real, str: Any): Null;
+    #*
+     * The function reset() resets the current transformation. Afterwards the origin of the
+     * coordinate system is the top left corner, with axes extending to the right and to
+     * the bottom.
+     *#
+    native function reset(): Null;
+    #*
+     * The function shift(dx, dy) translates the origin of the coordinate system by the
+     * vector (dx, dy).
+     *#
+    native function shift(dx: Integer | Real, dy: Integer | Real): Null;
+    #* The function scale(factor) scales the coordinate system by the given factor. *#
+    native function scale(factor: Integer | Real): Null;
+    #*
+     * The function rotate(angle) rotates the coordinate system clockwise by the given
+     * angle. The angle is given in radians, i.e., a full rotation corresponds to the angle
+     * 2 * math.pi().
+     *#
+    native function rotate(angle: Integer | Real): Null;
+    #*
+     * The function transform(A, b) transforms coordinates (x, y) into new coordinates A
+     * (x, y) + b, where A is the 2x2 matrix [[A11, A12], [A21, A22]] and b is the vector
+     * [b1, b2].
+     *#
+    native function transform(A: Array, b: Array): Null;
+    #* Draws onto the given Bitmap instead of the canvas (null: the canvas). *#
+    native function setDrawingTarget(bitmap: Bitmap | Null = null): Null;
+    #*
+     * The function setOpacity(alpha) sets a global opacity (alpha) value for all drawing
+     * operations. A value of 0 means that operations are fully transparent and hence have
+     * no effect, while a value of 1 means that drawing is fully opaque.
+     *#
+    native function setOpacity(alpha: Integer | Real): Null;
+    #*
+     * The function paintImage(x, y, source) draws an image source at position (x, y). The
+     * source can be a canvas.Bitmap object or null. In the latter case, the current canvas
+     * is drawn.
+     *#
+    native function paintImage(x: Integer | Real, y: Integer | Real, source: Bitmap): Null;
+    #*
+     * The function paintImage(dx, dy, dw, dh, source, sx, sy, sw, sh) draws a section of
+     * the image source specified by the rectangle (sx, sy, sw, sh) into the rectangle
+     * specified by (dx, dy, dw, dh) on the target canvas. The source can be a
+     * canvas.Bitmap object or null. In the latter case, a section from the current canvas
+     * is drawn.
+     *#
+    native function paintImageSection(dx: Integer | Real, dy: Integer | Real, dw: Integer | Real, dh: Integer | Real, source: Bitmap, sx: Integer | Real, sy: Integer | Real, sw: Integer | Real, sh: Integer | Real): Null;
+    #*
+     * The function getPixel(x, y) returns the "raw" pixel value as an array of four
+     * numbers, encoding the RGBA color value. Each component (red, green, blue, and alpha)
+     * is an integer in the range 0 to 255. This is the format in which the color
+     * information is stored in the graphics hardware.
+     *#
+    native function getPixel(x: Integer, y: Integer): Array;
+    #*
+     * The function setPixel(x, y, data) sets a raw pixel value. The data argument is an
+     * array of four integers with the same meaning as the return value of getPixel.
+     *#
+    native function setPixel(x: Integer, y: Integer, data: Array): Null;
 
-    # An image for offline drawing: Bitmap(width, height) or Bitmap(dataUri).
+    #* An image for offline drawing: Bitmap(width, height) or Bitmap(dataUri). *#
     native class Bitmap {
     public:
-        native constructor(resourceOrWidth, height = null);
-        # The method returns the width of the bitmap in pixels. An alternative way of querying
-        # the width of a bitmap is to set it as the current drawing target, then call
-        # canvas.width(), and finally reset the old drawing target. This method avoids the
-        # complication of that procedure.
+        native constructor(resourceOrWidth: String | Integer, height: Integer | Null = null);
+        #*
+         * The method returns the width of the bitmap in pixels. An alternative way of querying
+         * the width of a bitmap is to set it as the current drawing target, then call
+         * canvas.width(), and finally reset the old drawing target. This method avoids the
+         * complication of that procedure.
+         *#
         native function width(): Integer;
-        # The method returns the height of the bitmap in pixels. An alternative way of querying
-        # the height of a bitmap is to set it as the current drawing target, then call
-        # canvas.height(), and finally reset the old drawing target. This method avoids the
-        # complication of that procedure.
+        #*
+         * The method returns the height of the bitmap in pixels. An alternative way of querying
+         * the height of a bitmap is to set it as the current drawing target, then call
+         * canvas.height(), and finally reset the old drawing target. This method avoids the
+         * complication of that procedure.
+         *#
         native function height(): Integer;
     }
 
-    # The event of "canvas.resize".
+    #* The event of "canvas.resize". *#
     native class ResizeEvent {
     public:
-        # New width of the canvas
+        #* New width of the canvas *#
         native var width;
-        # New height of the canvas
+        #* New height of the canvas *#
         native var height;
     }
 
-    # The event of "canvas.mousemove".
+    #* The event of "canvas.mousemove". *#
     native class MouseMoveEvent {
     public:
-        # Horizontal pointer position
+        #* Horizontal pointer position *#
         native var x;
-        # Vertical pointer position
+        #* Vertical pointer position *#
         native var y;
-        # Array of pressed buttons ("left", "middle", "right")
+        #* Array of pressed buttons ("left", "middle", "right") *#
         native var buttons;
-        # Shift key pressed?
+        #* Shift key pressed? *#
         native var shift;
-        # Control key pressed?
+        #* Control key pressed? *#
         native var control;
-        # Alt key pressed?
+        #* Alt key pressed? *#
         native var alt;
-        # Meta key pressed?
+        #* Meta key pressed? *#
         native var meta;
     }
 
-    # The event of "canvas.mousedown" and "canvas.mouseup".
+    #* The event of "canvas.mousedown" and "canvas.mouseup". *#
     native class MouseButtonEvent {
     public:
-        # Horizontal pointer position
+        #* Horizontal pointer position *#
         native var x;
-        # Vertical pointer position
+        #* Vertical pointer position *#
         native var y;
-        # Button that caused the event ("left", "middle" or "right")
+        #* Button that caused the event ("left", "middle" or "right") *#
         native var button;
-        # Array of pressed buttons ("left", "middle", "right")
+        #* Array of pressed buttons ("left", "middle", "right") *#
         native var buttons;
-        # Shift key pressed?
+        #* Shift key pressed? *#
         native var shift;
-        # Control key pressed?
+        #* Control key pressed? *#
         native var control;
-        # Alt key pressed?
+        #* Alt key pressed? *#
         native var alt;
-        # Meta key pressed?
+        #* Meta key pressed? *#
         native var meta;
     }
 
-    # The event of "canvas.keydown" and "canvas.keyup".
+    #* The event of "canvas.keydown" and "canvas.keyup". *#
     native class KeyboardEvent {
     public:
-        # Name of the key that caused the event (JavaScript key names)
+        #* Name of the key that caused the event (JavaScript key names) *#
         native var key;
-        # Shift key pressed?
+        #* Shift key pressed? *#
         native var shift;
-        # Control key pressed?
+        #* Control key pressed? *#
         native var control;
-        # Alt key pressed?
+        #* Alt key pressed? *#
         native var alt;
-        # Meta key pressed?
+        #* Meta key pressed? *#
         native var meta;
     }
 }
 
-# TScript supports playback of audio. The class Sound represent sound samples. A sound
-# sample consists of channels, where each channel is represented by a buffer: an array
-# of numbers, with values ranging from -1 to 1. As an alternative to providing
-# explicit buffers, sound objects can be constructed from media resources encoded as a
-# data URI in a string.
+#*
+ * TScript supports playback of audio. The class Sound represent sound samples. A sound
+ * sample consists of channels, where each channel is represented by a buffer: an array
+ * of numbers, with values ranging from -1 to 1. As an alternative to providing
+ * explicit buffers, sound objects can be constructed from media resources encoded as a
+ * data URI in a string.
+ *#
 namespace audio {
-    # Sound(buffers, sampleRate = null) constructs a sound sample object. The parameter
-    # buffers is an array of arrays containing the samples to be played, or a string
-    # containing a data URI. The second parameter sampleRate specifies the rate at which
-    # the array samples are to be played in Hz. The sample rate should be in the range
-    # 8000 Hz to 96000 Hz. If the first parameter is a data URI, then the sample rate is
-    # ignored. Typical channel numbers are one (mono) and two (stereo).
+    #*
+     * Sound(buffers, sampleRate = null) constructs a sound sample object. The parameter
+     * buffers is an array of arrays containing the samples to be played, or a string
+     * containing a data URI. The second parameter sampleRate specifies the rate at which
+     * the array samples are to be played in Hz. The sample rate should be in the range
+     * 8000 Hz to 96000 Hz. If the first parameter is a data URI, then the sample rate is
+     * ignored. Typical channel numbers are one (mono) and two (stereo).
+     *#
     native class Sound {
     public:
-        native constructor(buffers, sampleRate = null);
-        # The function play starts playing the sound. The playback is asynchronous, meaning
-        # that the call returns immediately regardless of sound duration. Further instances of
-        # the sound can be played by calling the function again, even while the sound is still
-        # playing.
-        native function play();
-        # The function startLoop() starts looping the sound, i.e., playing the sound
-        # repeatedly. The function returns immediately. In contrast to play, for each sound
-        # sample object, only a single loop can exist at a time.
-        native function startLoop();
-        # The function stopLoop() stops a sound loop that was previously started with
-        # startLoop.
-        native function stopLoop();
-        # The function looping() returns true if the sound loop is currently running, and
-        # otherwise false.
+        native constructor(buffers: Array | String, sampleRate: Integer | Real | Null = null);
+        #*
+         * The function play starts playing the sound. The playback is asynchronous, meaning
+         * that the call returns immediately regardless of sound duration. Further instances of
+         * the sound can be played by calling the function again, even while the sound is still
+         * playing.
+         *#
+        native function play(): Null;
+        #*
+         * The function startLoop() starts looping the sound, i.e., playing the sound
+         * repeatedly. The function returns immediately. In contrast to play, for each sound
+         * sample object, only a single loop can exist at a time.
+         *#
+        native function startLoop(): Null;
+        #*
+         * The function stopLoop() stops a sound loop that was previously started with
+         * startLoop.
+         *#
+        native function stopLoop(): Null;
+        #*
+         * The function looping() returns true if the sound loop is currently running, and
+         * otherwise false.
+         *#
         native function looping(): Boolean;
     }
 }

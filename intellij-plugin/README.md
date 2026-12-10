@@ -12,7 +12,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   in imports, named arguments; names of `use` directives and of included files
 - Parameter info (`Ctrl+P`) and quick documentation (`Ctrl+Q`), taken from the comments above a declaration.
   Block comments (`#* ... *#`) are documentation: they have the doc comment color, their text is
-  markdown, and *Render Documentation* (reader mode, or the gutter icon) shows them rendered in place, like KDoc
+  markdown, and *Render Documentation* (reader mode, or the gutter icon) shows them rendered in place, like KDoc.
+  The prelude (the declarations of the builtins) opens with its documentation rendered
 - Code formatter with configurable spacing and indentation (*Settings | Editor | Code Style | Tscript*)
 - Commenting (`#` and `#* *#`), brace matching, quote handling, folding, breadcrumbs, structure view
 - Live templates: `fn`, `lambda`, `cls`, `clse`, `enum`, `ns`, `if`, `ife`, `while`, `dow`, `for`,
@@ -69,8 +70,9 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   that can end without `return` returns `Null`, e.g. `Integer | Null`); unknown types are `Any`.
   Quick documentation and Ctrl+hover show the inferred result types, highlighted like the editor.
 - *Type mismatch* inspection: arguments that do not match the hint of their parameter, arguments
-  whose type lacks a member the called function uses on the parameter (`task.run()`), returned
-  and assigned values that do not match hints
+  whose type lacks a member the called function uses on a parameter without hint (`task.run()`;
+  a hinted parameter is only checked against its hint), returned and assigned values that do not
+  match hints. The builtins of the prelude declare the types of their parameters and results.
 - Operator functions (`operator function __str__()`) have their own color at their definitions and
   calls (as dunder methods in PyCharm); only the top level functions of the prelude get the
   builtin color (`print`, but not `math.sqrt`)
