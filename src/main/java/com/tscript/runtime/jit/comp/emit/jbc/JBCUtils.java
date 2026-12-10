@@ -104,6 +104,32 @@ public final class JBCUtils {
         return TNIUtils.areEqual(first, second);
     }
 
+    /** Integer division of compiled code: as {@link ALU#intDiv}, a division by zero is reported. */
+    @JITSensitive
+    public static int idiv(TThread thread, int a, int b) {
+        if (b == 0) {
+            thread.reportRuntimeError(ALU.DIVISION_BY_ZERO);
+            throw ImageAbortException.INSTANCE;
+        }
+        return ALU.intDiv(a, b);
+    }
+
+    /** Remainder of compiled code: as {@link ALU#intMod}, a division by zero is reported. */
+    @JITSensitive
+    public static int imod(TThread thread, int a, int b) {
+        if (b == 0) {
+            thread.reportRuntimeError(ALU.DIVISION_BY_ZERO);
+            throw ImageAbortException.INSTANCE;
+        }
+        return ALU.intMod(a, b);
+    }
+
+    /** Numbers are equal if they have the same value; NaN equals NaN (as in the reference implementation). */
+    @JITSensitive
+    public static boolean realEquals(double a, double b) {
+        return a == b || (Double.isNaN(a) && Double.isNaN(b));
+    }
+
     @JITSensitive
     public static boolean isTrue(TObject value) {
         return TNIUtils.isTrue(value);
@@ -129,7 +155,14 @@ public final class JBCUtils {
     @JITSensitive
     public static TObject binary(TThread thread, TObject left, TObject right, int opcode) {
         Opcode op = Opcode.values()[opcode];
-        TObject result = ALU.performBinaryOperation(left, right, op, thread);
+        TObject result;
+        try {
+            result = ALU.performBinaryOperation(left, right, op, thread);
+        }
+        catch (ALU.ArithmeticFault fault) {
+            thread.reportRuntimeError(fault.getMessage());
+            throw ImageAbortException.INSTANCE;
+        }
         if (result == null) {
             thread.reportRuntimeError(InternalRuntimeErrorMessages.invalidBinaryOperation(left, right, op));
             throw ImageAbortException.INSTANCE;

@@ -122,12 +122,12 @@ public class NativeDeclarationTest {
             false
 
             a-b
-            [7, 7]
-            [1, 2]
+            [7,7]
+            [1,2]
             true
             true
             too many arguments for function 'print'
-            Type<Real>
+            <Type Real>
             false
             exit code: 0
             """;

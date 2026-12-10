@@ -231,6 +231,13 @@ public class TypeChecker {
                     || node.getOperationType() == Operation.NOT_EQUALS)
                 return types.get("Boolean");
 
+            if (isOrdering(node.getOperationType())) {
+                // numbers, strings, arrays and null can be ordered (as in the reference implementation)
+                if (left == UnknownType.INSTANCE || right == UnknownType.INSTANCE || isOrderable(left, right))
+                    return types.get("Boolean");
+                throw Errors.canNotOperate(left.getName(), right.getName(), node.getOperationType(), node.getLocation());
+            }
+
             Type result = left.operate(node.getOperationType(), right, types);
             if (result == null){
                 throw Errors.canNotOperate(left.getName(), right.getName(), node.getOperationType(), node.getLocation());
@@ -284,6 +291,17 @@ public class TypeChecker {
         public Type visitMemberAccess(MemberAccessTree node, Void unused) {
             super.visitMemberAccess(node, unused);
             return UnknownType.INSTANCE;
+        }
+
+        private static boolean isOrdering(Operation operation) {
+            return operation == Operation.LESS || operation == Operation.LESS_EQ
+                    || operation == Operation.GREATER || operation == Operation.GREATER_EQ;
+        }
+
+        private static boolean isOrderable(Type left, Type right) {
+            String l = left.getName(), r = right.getName();
+            boolean numeric = (l.equals("Integer") || l.equals("Real")) && (r.equals("Integer") || r.equals("Real"));
+            return numeric || (l.equals(r) && (l.equals("String") || l.equals("Array") || l.equals("Null")));
         }
 
         private void checkRequiredType(Tree caller, Type got, List<String> required){

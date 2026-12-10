@@ -23,7 +23,9 @@ public class Pow extends BinaryOp {
         IRValue rhs = getRight();
 
         if (lhs instanceof Int l && rhs instanceof Int r) {
-            return tool.builder().integer((int) Math.pow(l.value, r.value));
+            // as in ALU: an Integer for exponents >= 0, else a Real
+            if (r.value >= 0) return tool.builder().integer(com.tscript.runtime.core.ALU.intPow(l.value, r.value));
+            return tool.builder().real(Math.pow(l.value, r.value));
         }
         if (tool.isNumericLiteral(lhs) && tool.isNumericLiteral(rhs)) {
             return tool.builder().real(Math.pow(tool.asDouble(lhs), tool.asDouble(rhs)));

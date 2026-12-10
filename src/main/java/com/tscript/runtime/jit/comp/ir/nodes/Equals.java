@@ -8,8 +8,8 @@ import com.tscript.runtime.jit.comp.ir.types.*;
 import java.util.Objects;
 
 /**
- * Equality as defined by TNIUtils.areEqual (Object#equals of the runtime objects).
- * Note that an Integer is never equal to a Real, since they are objects of different classes.
+ * Equality as defined by TNIUtils.areEqual: numbers are equal if they have the same value
+ * (1 == 1.0, NaN == NaN), other values of different types are never equal.
  */
 public class Equals extends BinaryOp {
 
@@ -27,6 +27,11 @@ public class Equals extends BinaryOp {
         IRValue lhs = getLeft();
         IRValue rhs = getRight();
 
+        if (tool.isNumericLiteral(lhs) && tool.isNumericLiteral(rhs)) {
+            double a = tool.asDouble(lhs), b = tool.asDouble(rhs);
+            return tool.builder().bool(a == b || (Double.isNaN(a) && Double.isNaN(b)));
+        }
+
         if (lhs instanceof Literal<?> l && rhs instanceof Literal<?> r) {
             return tool.builder().bool(l.getClass() == r.getClass() && Objects.equals(l.value, r.value));
         }
@@ -38,8 +43,11 @@ public class Equals extends BinaryOp {
         IRType lt = tool.type(lhs);
         IRType rt = tool.type(rhs);
 
+        boolean numeric = (lt == IntType.INSTANCE || lt == RealType.INSTANCE)
+                && (rt == IntType.INSTANCE || rt == RealType.INSTANCE);
         if (tool.isPrimitive(lt) && tool.isPrimitive(rt)) {
-            if (lt != rt) return tool.builder().bool(false);
+            if (lt != rt && !numeric) return tool.builder().bool(false);
+            if (lt != rt) return this;
             if (lhs == rhs) return tool.builder().bool(true);
             if (lt == NullType.INSTANCE) return tool.builder().bool(true);
             if (lt == BoolType.INSTANCE) {

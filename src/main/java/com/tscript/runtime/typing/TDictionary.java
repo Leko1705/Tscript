@@ -99,18 +99,15 @@ public class TDictionary extends PrimitiveObject<Map<TObject, TObject>>
 
     @Override
     public String getDisplayName() {
+        // the format of the reference implementation: {a:1,b:2}
         StringBuilder builder = new StringBuilder("{");
-        Iterator<Map.Entry<TObject, TObject>> itr = getValue().entrySet().iterator();
-        if (itr.hasNext()) {
-            Map.Entry<TObject, TObject> entry = itr.next();
-            builder.append(entry.getKey()).append(": ").append(entry.getValue());
-            while (itr.hasNext()) {
-                entry = itr.next();
-                builder.append(", ")
-                        .append(entry.getKey())
-                        .append(": ")
-                        .append(entry.getValue());
-            }
+        boolean first = true;
+        for (Map.Entry<TObject, TObject> entry : getValue().entrySet()) {
+            if (!first) builder.append(',');
+            first = false;
+            builder.append(entry.getKey() == this ? "{...}" : entry.getKey().getDisplayName())
+                    .append(':')
+                    .append(entry.getValue() == this ? "{...}" : entry.getValue().getDisplayName());
         }
         return builder.append("}").toString();
     }

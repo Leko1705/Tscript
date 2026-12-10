@@ -36,6 +36,8 @@ public abstract class Literal<T> extends IRValue {
      * @return the string representation used by the runtime (TNIUtils.toString) for this literal
      */
     public String displayString() {
+        // the same format as TReal#getDisplayName
+        if (value instanceof Double d) return com.tscript.runtime.typing.TReal.format(d);
         return Objects.toString(value);
     }
 

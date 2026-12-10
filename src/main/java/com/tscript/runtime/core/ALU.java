@@ -61,10 +61,21 @@ public class ALU {
         addOperation(Opcode.DIV, TInteger.class, TReal.class, (i1, i2) -> new TReal((double) i1.getValue() / i2.getValue()));
         addOperation(Opcode.DIV, TReal.class, TReal.class, (i1, i2) -> new TReal((double) i1.getValue() / i2.getValue()));
 
-        addOperation(Opcode.IDIV, TInteger.class, TInteger.class, (i1, i2) -> new TInteger(i1.getValue() / i2.getValue()));
-        addOperation(Opcode.MOD, TInteger.class, TInteger.class, (i1, i2) -> new TInteger(i1.getValue() % i2.getValue()));
+        // // and % as in the reference implementation: the remainder is never negative
+        // (0 <= a % b < |b|) and a // b == (a - a % b) / b
+        addOperation(Opcode.IDIV, TInteger.class, TInteger.class, (i1, i2) -> new TInteger(intDiv(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.IDIV, TInteger.class, TReal.class, (i1, i2) -> new TReal(realDiv(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.IDIV, TReal.class, TInteger.class, (i1, i2) -> new TReal(realDiv(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.IDIV, TReal.class, TReal.class, (i1, i2) -> new TReal(realDiv(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.MOD, TInteger.class, TInteger.class, (i1, i2) -> new TInteger(intMod(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.MOD, TInteger.class, TReal.class, (i1, i2) -> new TReal(realMod(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.MOD, TReal.class, TInteger.class, (i1, i2) -> new TReal(realMod(i1.getValue(), i2.getValue())));
+        addOperation(Opcode.MOD, TReal.class, TReal.class, (i1, i2) -> new TReal(realMod(i1.getValue(), i2.getValue())));
 
-        addOperation(Opcode.POW, TInteger.class, TInteger.class, (i1, i2) -> new TInteger((int) Math.pow(i1.getValue(), i2.getValue())));
+        // Integer ^ Integer is an Integer (with 32 bit overflow) for exponents >= 0, else a Real
+        addOperation(Opcode.POW, TInteger.class, TInteger.class, (i1, i2) -> i2.getValue() >= 0
+                ? new TInteger(intPow(i1.getValue(), i2.getValue()))
+                : new TReal(Math.pow(i1.getValue(), i2.getValue())));
         addOperation(Opcode.POW, TReal.class, TInteger.class, (i1, i2) -> new TReal(Math.pow(i1.getValue(), i2.getValue())));
         addOperation(Opcode.POW, TInteger.class, TReal.class, (i1, i2) -> new TReal(Math.pow(i1.getValue(), i2.getValue())));
         addOperation(Opcode.POW, TReal.class, TReal.class, (i1, i2) -> new TReal(Math.pow(i1.getValue(), i2.getValue())));
@@ -73,25 +84,9 @@ public class ALU {
         addOperation(Opcode.SHR, TInteger.class, TInteger.class, (i1, i2) -> new TInteger( i1.getValue() >> i2.getValue()));
         addOperation(Opcode.USHR, TInteger.class, TInteger.class, (i1, i2) -> new TInteger(i1.getValue() >>> i2.getValue()));
 
-        addOperation(Opcode.LT, TInteger.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() < i2.getValue()));
-        addOperation(Opcode.LT, TInteger.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() < i2.getValue()));
-        addOperation(Opcode.LT, TReal.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() < i2.getValue()));
-        addOperation(Opcode.LT, TReal.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() < i2.getValue()));
 
-        addOperation(Opcode.GT, TInteger.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() > i2.getValue()));
-        addOperation(Opcode.GT, TInteger.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() > i2.getValue()));
-        addOperation(Opcode.GT, TReal.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() > i2.getValue()));
-        addOperation(Opcode.GT, TReal.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() > i2.getValue()));
 
-        addOperation(Opcode.LEQ, TInteger.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() <= i2.getValue()));
-        addOperation(Opcode.LEQ, TInteger.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() <= i2.getValue()));
-        addOperation(Opcode.LEQ, TReal.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() <= i2.getValue()));
-        addOperation(Opcode.LEQ, TReal.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() <= i2.getValue()));
 
-        addOperation(Opcode.GEQ, TInteger.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() >= i2.getValue()));
-        addOperation(Opcode.GEQ, TInteger.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() >= i2.getValue()));
-        addOperation(Opcode.GEQ, TReal.class, TInteger.class, (i1, i2) -> TBoolean.of(i1.getValue() >= i2.getValue()));
-        addOperation(Opcode.GEQ, TReal.class, TReal.class, (i1, i2) -> TBoolean.of(i1.getValue() >= i2.getValue()));
 
         addOperation(Opcode.AND, TInteger.class, TInteger.class, (i1, i2) -> new TInteger( i1.getValue() & i2.getValue()));
         addOperation(Opcode.AND, TBoolean.class, TBoolean.class, (i1, i2) -> TBoolean.of(i1.getValue() && i2.getValue()));
@@ -103,9 +98,79 @@ public class ALU {
         addOperation(Opcode.XOR, TBoolean.class, TBoolean.class, (i1, i2) -> TBoolean.of(i1.getValue() ^ i2.getValue()));
     }
 
+    /**
+     * Reported by an operation for an error with an own message, e.g. a division by zero.
+     */
+    public static final class ArithmeticFault extends RuntimeException {
+        public ArithmeticFault(String message) {
+            super(message, null, false, false);
+        }
+    }
+
+    public static final String DIVISION_BY_ZERO = "division by zero";
+
+    /** Integer division rounding towards minus infinity (32 bit overflow, as in the reference implementation). */
+    public static int intDiv(int a, int b) {
+        if (b == 0) throw new ArithmeticFault(DIVISION_BY_ZERO);
+        long m = intMod(a, b);
+        return (int) ((a - m) / b);
+    }
+
+    /** The remainder of the integer division: 0 <= a % b < |b|. */
+    public static int intMod(int a, int b) {
+        if (b == 0) throw new ArithmeticFault(DIVISION_BY_ZERO);
+        return (int) Math.floorMod((long) a, Math.abs((long) b));
+    }
+
+    public static double realMod(double a, double b) {
+        if (b == 0) throw new ArithmeticFault(DIVISION_BY_ZERO);
+        double m = a - b * Math.floor(a / b);
+        if (m < 0) m += Math.abs(b);
+        return m;
+    }
+
+    public static double realDiv(double a, double b) {
+        if (b == 0) return a / b;
+        double m = a - b * Math.floor(a / b);
+        if (m < 0) m += Math.abs(b);
+        return Math.rint((a - m) / b);
+    }
+
+    /** base ^ exponent for exponent >= 0 with 32 bit overflow (square and multiply). */
+    public static int intPow(int base, int exponent) {
+        int result = 1;
+        int factor = base;
+        while (exponent != 0) {
+            if ((exponent & 1) != 0) result *= factor;
+            factor *= factor;
+            exponent >>>= 1;
+        }
+        return result;
+    }
+
     public static TObject performBinaryOperation(TObject first, TObject second, Opcode operation, Environment env){
         if (operation == Opcode.ADD && (first instanceof TString || second instanceof TString))
             return new TString(TNIUtils.toString(env, first) + TNIUtils.toString(env, second));
+        switch (operation) {
+            case LT, GT, LEQ, GEQ -> {
+                // comparisons with NaN are false
+                if ((first instanceof TReal r1 && Double.isNaN(r1.getValue()))
+                        || (second instanceof TReal r2 && Double.isNaN(r2.getValue()))) {
+                    if ((first instanceof TInteger || first instanceof TReal)
+                            && (second instanceof TInteger || second instanceof TReal))
+                        return TBoolean.FALSE;
+                }
+                Integer order = TNIUtils.order(first, second);
+                if (order == null) return null;
+                return TBoolean.of(switch (operation) {
+                    case LT -> order < 0;
+                    case GT -> order > 0;
+                    case LEQ -> order <= 0;
+                    default -> order >= 0;
+                });
+            }
+            default -> {}
+        }
         Operation algorithm = getValueOperation(first.getClass(), second.getClass(), operation);
         if (algorithm == null) return null;
         return algorithm.operate(first, second);

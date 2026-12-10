@@ -323,7 +323,14 @@ public class BaseInterpreter implements Interpreter {
     public void binaryOperation(Opcode opcode) {
         TObject right = thread.pop();
         TObject left = thread.pop();
-        TObject result = ALU.performBinaryOperation(left, right, opcode, thread);
+        TObject result;
+        try {
+            result = ALU.performBinaryOperation(left, right, opcode, thread);
+        }
+        catch (ALU.ArithmeticFault fault) {
+            thread.reportRuntimeError(fault.getMessage());
+            return;
+        }
         if (result == null){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.invalidBinaryOperation(left, right, opcode));
             return;

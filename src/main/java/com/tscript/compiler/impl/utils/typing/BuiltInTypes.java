@@ -9,6 +9,7 @@ public class BuiltInTypes {
 
     public static Map<String, Type> get() {
         Map<String, Type> map = new HashMap<>();
+        registerType(map, UnknownType.INSTANCE);
 
         registerType(map, TypeBuilder.newBuilder("Function")
                 .setCallable(true)
@@ -34,8 +35,11 @@ public class BuiltInTypes {
                 .addOperation(Operation.DIV, "Integer", "Real")
                 .addOperation(Operation.DIV, "Real", "Real")
                 .addOperation(Operation.IDIV, "Integer", "Integer")
+                .addOperation(Operation.IDIV, "Real", "Real")
                 .addOperation(Operation.MOD, "Integer", "Integer")
-                .addOperation(Operation.POW, "Integer", "Real")
+                .addOperation(Operation.MOD, "Real", "Real")
+                // Integer ^ Integer is an Integer for exponents >= 0 and a Real otherwise
+                .addOperation(Operation.POW, "Integer", "unknown")
                 .addOperation(Operation.POW, "Real", "Real")
                 .addOperation(Operation.SHIFT_AL, "Integer", "Integer")
                 .addOperation(Operation.SHIFT_AR, "Integer", "Integer")
@@ -62,6 +66,10 @@ public class BuiltInTypes {
                 .addOperation(Operation.MUL, "Real", "Real")
                 .addOperation(Operation.DIV, "Integer", "Real")
                 .addOperation(Operation.DIV, "Real", "Real")
+                .addOperation(Operation.IDIV, "Integer", "Real")
+                .addOperation(Operation.IDIV, "Real", "Real")
+                .addOperation(Operation.MOD, "Integer", "Real")
+                .addOperation(Operation.MOD, "Real", "Real")
                 .addOperation(Operation.POW, "Integer", "Real")
                 .addOperation(Operation.POW, "Real", "Real")
                 .addOperation(Operation.GREATER, "Integer", "Boolean")
@@ -71,6 +79,7 @@ public class BuiltInTypes {
                 .addOperation(Operation.LESS, "Integer", "Boolean")
                 .addOperation(Operation.LESS, "Real", "Boolean")
                 .addOperation(Operation.LESS_EQ, "Integer", "Boolean")
+                .addOperation(Operation.LESS_EQ, "Real", "Boolean")
                 .create());
 
         registerType(map, TypeBuilder.newBuilder("Boolean")

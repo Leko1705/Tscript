@@ -381,4 +381,14 @@ public class TArray extends PrimitiveObject<List<TObject>>
         }
     }
 
+
+    @Override
+    public String getDisplayName() {
+        // the format of the reference implementation: [1,2,3]
+        StringJoiner joiner = new StringJoiner(",", "[", "]");
+        for (TObject item : getValue())
+            joiner.add(item == this ? "[...]" : item.getDisplayName());
+        return joiner.toString();
+    }
+
 }

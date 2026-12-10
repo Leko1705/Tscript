@@ -37,7 +37,7 @@ public interface TObject {
     }
     
     default String getDisplayName(){
-        return "<" + getType().getName() + ">@" + hashCode();
+        return "<" + getType().getName() + ">";
     }
 
     String toString();
