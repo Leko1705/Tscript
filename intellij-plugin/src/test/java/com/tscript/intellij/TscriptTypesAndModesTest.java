@@ -304,6 +304,31 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         assertEmpty(problems.stream().filter(p -> !p.contains("never")  && !p.contains("unused") && !p.contains("Unused")).toList());
     }
 
+    private PsiElement superTarget(String code) {
+        myFixture.configureByText("test.tscript", code);
+        var reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+        assertNotNull(reference);
+        return reference.resolve();
+    }
+
+    public void testSuperConstructorCallLinksToTheDirectSuperClass() {
+        PsiElement constructor = superTarget("""
+                class A { public: constructor(x) {} }
+                class B : A { public: constructor() : su<caret>per(1) {} }
+                """);
+        assertInstanceOf(constructor, com.tscript.intellij.psi.TscriptConstructorDeclaration.class);
+        assertEquals("A", ((com.tscript.intellij.psi.TscriptClassDeclaration) com.tscript.intellij.psi.TscriptMember.getContainingClass(constructor)).getName());
+
+        // B declares no constructor: the class B, not the constructor of A further up
+        PsiElement cls = superTarget("""
+                class A { public: constructor(x) {} }
+                class B : A { }
+                class C : B { public: constructor() : su<caret>per(1) {} }
+                """);
+        assertInstanceOf(cls, com.tscript.intellij.psi.TscriptClassDeclaration.class);
+        assertEquals("B", ((com.tscript.intellij.psi.TscriptClassDeclaration) cls).getName());
+    }
+
     public void testWebModeIsOffByDefault() {
         assertNoProblem("const c = 0x10; enum E { A }", "web-tscript");
     }

@@ -31,6 +31,7 @@ public final class TscriptPsiFactory {
         if (type == LAMBDA_EXPR) return new TscriptLambdaExpression(node);
         if (type == REFERENCE_EXPR) return new TscriptReferenceExpression(node);
         if (type == SUPER_EXPR) return new TscriptSuperExpression(node);
+        if (type == SUPER_CONSTRUCTOR_CALL) return new TscriptSuperConstructorCall(node);
         if (type == CALL_EXPR) return new TscriptCallExpression(node);
         if (type == ARGUMENT_LIST) return new TscriptArgumentList(node);
         if (type == NAMED_ARGUMENT) return new TscriptNamedArgument(node);
