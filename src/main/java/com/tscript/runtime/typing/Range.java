@@ -96,21 +96,22 @@ public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements
             thread.reportRuntimeError("invalid key " + key.getType() + ": <Integer> or <Range> expected");
             return null;
         }
+        // as in the reference implementation, a range is accessed like the array of its values:
+        // (5:15)[2] == 7 and (5:15)[2:6] == 7:11
+        long size = Math.max(0L, (long) getTo() - getFrom());
         if (key instanceof TInteger i) {
             int index = i.getValue();
-            if (index < getFrom() || index >= getTo()) {
-                thread.reportRuntimeError("index " + index + " out of bounds for range " + this);
+            if (index < 0 || index >= size) {
+                thread.reportRuntimeError("index " + index + " out of bounds for range " + getDisplayName() + " of size " + size);
                 return null;
             }
-            return key;
+            return new TInteger(getFrom() + index);
         }
         else {
             Range range = (Range) key;
-            int from = range.getFrom();
-            if (from < getFrom()) from = 0;
-            int to = range.getTo();
-            if (to > getTo()) to = getTo();
-            return new Range(from, to);
+            long from = Math.max(0, Math.min(range.getFrom(), size));
+            long to = Math.max(from, Math.min(range.getTo(), size));
+            return new Range((int) (getFrom() + from), (int) (getFrom() + to));
         }
     }
 
@@ -171,8 +172,9 @@ public class Range extends PrimitiveObject<Tuple<TInteger, TInteger>> implements
 
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
-            // the number of values in the range (an empty range for end < begin)
-            return new TInteger((int) Math.max(0L, (long) getTo() - (long) getFrom()));
+            // the number of values in the range (0 for end < begin). As in the reference
+            // implementation it is a Real, since it may exceed the range of Integers.
+            return new TReal(Math.max(0L, (long) getTo() - (long) getFrom()));
         }
     }
 }

@@ -31,6 +31,10 @@ public class TArray extends PrimitiveObject<List<TObject>>
 
                         if (size_or_other instanceof TInteger integer) {
                             int count = integer.getValue();
+                            if (count < 0) {
+                                env.reportRuntimeError("the size of an Array must not be negative; got " + count);
+                                return null;
+                            }
                             TObject other = params.get(1);
                             ArrayList<TObject> list = new ArrayList<>(count);
                             for (int i = 0; i < count; i++) list.add(other);
@@ -42,7 +46,14 @@ public class TArray extends PrimitiveObject<List<TObject>>
                             return new TArray(new ArrayList<>(other.getValue()));
                         }
 
-                        env.reportRuntimeError("can not convert " + size_or_other.getType() + " to Array");
+                        else if (size_or_other instanceof Range range){
+                            // the values of the range
+                            ArrayList<TObject> values = new ArrayList<>();
+                            for (long v = range.getFrom(); v < range.getTo(); v++) values.add(new TInteger((int) v));
+                            return new TArray(values);
+                        }
+
+                        env.reportRuntimeError("can not convert " + size_or_other.getType().getName() + " to Array");
                         return null;
                     })
                     .build();
@@ -111,11 +122,10 @@ public class TArray extends PrimitiveObject<List<TObject>>
             return content.get(index);
         }
         else {
+            // the range is clipped to the array, as in the reference implementation
             Range range = (Range) key;
-            int from = range.getFrom();
-            if (from < 0) from = 0;
-            int to = range.getTo();
-            if (to > content.size()) to = content.size();
+            int from = Math.max(0, Math.min(range.getFrom(), content.size()));
+            int to = Math.max(from, Math.min(range.getTo(), content.size()));
             ArrayList<TObject> subList = new ArrayList<>(content.subList(from, to));
             return new TArray(subList);
         }
@@ -171,6 +181,10 @@ public class TArray extends PrimitiveObject<List<TObject>>
         }
         public TObject evaluate(Environment env, List<TObject> params) {
             List<TObject> content = TArray.this.getValue();
+            if (content.isEmpty()) {
+                env.reportRuntimeError("can not pop an item from an empty Array");
+                return null;
+            }
             return content.remove(content.size()-1);
         }
     }

@@ -22,7 +22,21 @@ public final class PoolPutter {
 
         @Override
         public Integer defaultAction(Tree node, Context context) {
-            throw new AssertionError("expression not covered");
+            // operators applied to constants are evaluated at compile time
+            return putValue(context, ConstantFolder.evaluate((ExpressionTree) node), node);
+        }
+
+        private Integer putValue(Context context, com.tscript.runtime.typing.TObject value, Tree node) {
+            var pool = context.getFile().pool;
+            if (value instanceof com.tscript.runtime.typing.TInteger i) return pool.putInt(i.getValue());
+            if (value instanceof com.tscript.runtime.typing.TReal r) return pool.putFloat(r.getValue());
+            if (value instanceof com.tscript.runtime.typing.TString s) return pool.putString(s.getValue());
+            if (value instanceof com.tscript.runtime.typing.TBoolean b) return pool.putBoolean(b.getValue());
+            if (value == com.tscript.runtime.typing.Null.INSTANCE) return pool.putNull();
+            if (value instanceof com.tscript.runtime.typing.Range r)
+                return pool.putRange(pool.putInt(r.getFrom()), pool.putInt(r.getTo()));
+            throw new com.tscript.compiler.source.utils.CompileException("default values must be constant expressions",
+                    ((com.tscript.compiler.impl.utils.TCTree) node).getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
         }
 
         @Override

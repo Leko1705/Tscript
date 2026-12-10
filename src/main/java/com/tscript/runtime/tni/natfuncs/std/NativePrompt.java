@@ -20,10 +20,12 @@ public final class NativePrompt extends NativeFunction {
 
     @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
-        String response = JOptionPane.showInputDialog(
-                null,
-                TNIUtils.toString(env, arguments.get(0)),
-                TNIUtils.toString(env, arguments.get(1)));
+        String message = TNIUtils.toString(env, arguments.get(0));
+        String defaultValue = TNIUtils.toString(env, arguments.get(1));
+        if (message == null || defaultValue == null) return null;
+        String response = Dialogs.useConsole()
+                ? Dialogs.prompt(env, message, defaultValue)
+                : JOptionPane.showInputDialog(null, message, defaultValue);
         if (response == null) return Null.INSTANCE;
         return new TString(response);
     }

@@ -100,9 +100,9 @@ public final class CanvasLib {
         b.addMember(numeric("rect", new String[]{"left", "top", "width", "height"}, (t, a) -> t.rect(a[0], a[1], a[2], a[3])));
         b.addMember(numeric("fillRect", new String[]{"left", "top", "width", "height"}, (t, a) -> t.fillRect(a[0], a[1], a[2], a[3])));
         b.addMember(numeric("frameRect", new String[]{"left", "top", "width", "height"}, (t, a) -> t.frameRect(a[0], a[1], a[2], a[3])));
-        b.addMember(numeric("circle", new String[]{"x", "y", "radius"}, (t, a) -> t.circle(a[0], a[1], a[2])));
-        b.addMember(numeric("fillCircle", new String[]{"x", "y", "radius"}, (t, a) -> t.fillCircle(a[0], a[1], a[2])));
-        b.addMember(numeric("frameCircle", new String[]{"x", "y", "radius"}, (t, a) -> t.frameCircle(a[0], a[1], a[2])));
+        b.addMember(circleFunction("circle", (t, a) -> t.circle(a[0], a[1], a[2])));
+        b.addMember(circleFunction("fillCircle", (t, a) -> t.fillCircle(a[0], a[1], a[2])));
+        b.addMember(circleFunction("frameCircle", (t, a) -> t.frameCircle(a[0], a[1], a[2])));
         b.addMember(member("canvas.curve", (env, args) -> {
             double[][] points = points(env, "canvas.curve", args.get(0));
             if (points == null) return null;
@@ -201,6 +201,22 @@ public final class CanvasLib {
         b.addMember(Member.of(Visibility.PUBLIC, false, "KeyboardEvent", EventObjects.KEYBOARD_EVENT));
         b.addMember(Member.of(Visibility.PUBLIC, false, "ResizeEvent", EventObjects.RESIZE_EVENT));
         return b.build();
+    }
+
+    /** circle, fillCircle and frameCircle: the radius must not be negative. */
+    private static Member circleFunction(String name, NumericBody body) {
+        String qualified = "canvas." + name;
+        String[] params = {"x", "y", "radius"};
+        return member(qualified, (env, args) -> {
+            if (!requireNumbers(env, qualified, args, params)) return null;
+            double[] values = {number(args.get(0)), number(args.get(1)), number(args.get(2))};
+            if (values[2] < 0) {
+                env.reportRuntimeError("argument 'radius' of " + qualified + " must not be negative");
+                return null;
+            }
+            body.draw(target(env), values);
+            return Null.INSTANCE;
+        });
     }
 
     private static boolean requireIntegers(Environment env, String function, List<TObject> args, String... names) {

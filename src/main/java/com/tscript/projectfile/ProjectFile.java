@@ -70,6 +70,11 @@ public class ProjectFile {
                         File root = new File(split[1]);
                         projectFile.roots.add(root);
                     }
+                    case "checkstyle" -> {
+                        if (split.length != 2 || !(split[1].equalsIgnoreCase("on") || split[1].equalsIgnoreCase("off")))
+                            throw new Exception("'on' or 'off' expected for flag 'checkstyle'");
+                        projectFile.checkstyle = split[1].equalsIgnoreCase("on");
+                    }
                     case "jit" -> {
                         try {
                             if (split.length != 2) throw new Exception();
@@ -125,7 +130,9 @@ public class ProjectFile {
                     }
                 }
                 else if (file.getAbsolutePath().endsWith(".tscript")) {
-                    projectFile.sourcePaths.add(file.toPath().getParent().toAbsolutePath().toString());
+                    String directory = file.toPath().getParent().toAbsolutePath().toString();
+                    projectFile.sourcePaths.add(directory);
+                    projectFile.packageSourcePaths.add(directory);
                 }
                 else if (file.getAbsolutePath().endsWith(".tscriptc")) {
                     projectFile.roots.add(file.toPath().getParent().toAbsolutePath().toFile());
@@ -179,6 +186,11 @@ public class ProjectFile {
 
     private boolean jitEnabled = true;
 
+    private boolean checkstyle = false;
+
+    /** the source directories of packages (e.g. the tdk), they are not style checked */
+    private final Set<String> packageSourcePaths = new HashSet<>();
+
     /** the project files of packages that were loaded already */
     private Set<File> loaded = new HashSet<>();
 
@@ -210,5 +222,15 @@ public class ProjectFile {
 
     public boolean isJitEnabled() {
         return jitEnabled;
+    }
+
+    /** Whether the coding style of the sources is checked ({@code checkstyle on}), as the reference implementation can. */
+    public boolean isCheckstyleEnabled() {
+        return checkstyle;
+    }
+
+    /** Whether the source directory belongs to a package (and not to the project itself). */
+    public boolean isPackageSourcePath(String path) {
+        return packageSourcePaths.contains(path) || packageSourcePaths.contains(Path.of(path).toAbsolutePath().toString());
     }
 }

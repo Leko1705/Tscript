@@ -151,4 +151,50 @@ public class ReferenceCompatibilityTest {
         Assertions.assertTrue(output.contains("main.tscript (line: 1)"), output);
         Assertions.assertFalse(output.contains("Exception"), output);
     }
+
+    @Test
+    public void containers() throws IOException {
+        assertOutput("var a = 5:15; print(a[2]); print(a[2:6]); print(a.size()); print(Type(a.size()));", "7\n7:11\n10\n<Type Real>");
+        assertOutput("print(\"abcde\"[2:7]); print(\"abcde\"[-7:7]); print(\"abcde\"[2:-7]);", "cde\nabcde\n");
+        assertOutput("print([1, 2, 3][1:10]); print([1, 2, 3][2:1]);", "[2,3]\n[]");
+        assertOutput("print(Array(5:8)); print(String.join([1, \"a\", true], \"/\"));", "[5,6,7]\n1/a/true");
+        assertOutput("print(Real.nan().isFinite()); print(Real.inf().isFinite());", "false\nfalse");
+        Assertions.assertTrue(run("[].pop();").contains("empty Array"));
+        Assertions.assertTrue(run("var x = Array(-2, null);").contains("must not be negative"));
+    }
+
+    @Test
+    public void constantDefaultValues() throws IOException {
+        assertOutput("function f(a = 3 + 3, b = 2 ^ 8, c = -1, d = \"a\" + 1, e = not true) { print([a, b, c, d, e]); } f();",
+                "[6,256,-1,a1,false]");
+        Assertions.assertTrue(run("function f(a = math.sqrt(2)) {}").contains("default values must be constant"));
+    }
+
+    @Test
+    public void assignmentTargets() throws IOException {
+        Assertions.assertTrue(run("42 = 0;").contains("can not assign to this expression"));
+        Assertions.assertTrue(run("Integer = 0;").contains("can not assign to the builtin 'Integer'"));
+    }
+
+    @Test
+    public void functionsInBlocksCanNotAccessLocalsOfTheBlock() throws IOException {
+        Assertions.assertTrue(run("for var a in [1] do { function foo() { print(a); } foo(); }")
+                .startsWith("compile error: can not access 'a'"));
+    }
+
+    @Test
+    public void checkstyle() throws IOException {
+        String good = "if true then {\n    print(1);\n}\nclass Foo {\npublic:\n    var x;\n}\n";
+        Assertions.assertEquals("1\nexit code: 0\n", TestProjects.run(Map.of("main.tscript", good), "checkstyle on"));
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "if true then {\nprint(1);\n}\n"), "checkstyle on")
+                .contains("invalid line indentation"));
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "if true then {\n    print(1);\n    }\n"), "checkstyle on")
+                .contains("inconsistent block indentation"));
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "var Foo = 1;\n"), "checkstyle on")
+                .contains("'Foo' should start with a lower case letter"));
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "class bar {}\n"), "checkstyle on")
+                .contains("'bar' should start with a capital letter"));
+        // without checkstyle the style is not checked
+        Assertions.assertEquals("1\nexit code: 0\n", TestProjects.run(Map.of("main.tscript", "if true then {\nprint(1);\n}\n")));
+    }
 }

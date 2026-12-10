@@ -41,10 +41,11 @@ public class ProjectFileRunner {
                 try (var stream = Files.walk(Path.of(sourcePath))) {
                     files = stream.filter(path -> path.toFile().getName().endsWith(".tscript")).sorted().toList();
                 }
+                boolean checkstyle = projectFile.isCheckstyleEnabled() && !projectFile.isPackageSourcePath(sourcePath);
                 for (Path path : files) {
                     File file = path.toFile();
                     try {
-                        compile(compiler, inspector, projectFile, file);
+                        compile(compiler, inspector, projectFile, file, checkstyle);
                     }
                     catch (CompileException e) {
                         reportCompileError(file, e);
@@ -71,11 +72,14 @@ public class ProjectFileRunner {
     /** The exit code of a program that could not be compiled. */
     public static final int COMPILE_ERROR_EXIT_CODE = 1;
 
-    private static void compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file) throws IOException {
+    private static void compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file, boolean checkstyle) throws IOException {
         File outFile = new File(projectFile.getFragmentPath() + File.separator + file.getName() + "c");
         outFile.getParentFile().mkdirs();
+        String[] args = checkstyle
+                ? new String[]{"--source", file.getAbsolutePath(), "--checkstyle"}
+                : new String[]{"--source", file.getAbsolutePath()};
         try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(outFile)) {
-            compiler.run(in, out, new String[]{"--source", file.getAbsolutePath()});
+            compiler.run(in, out, args);
         }
 
         if (projectFile.getInspectionPath() != null) {

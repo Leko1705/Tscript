@@ -44,6 +44,11 @@ public final class AudioLib {
                     AudioFormat format = in.getFormat();
                     return new SoundObject(format, in.readAllBytes());
                 }
+                catch (UnsupportedAudioFileException e) {
+                    // e.g. MP3, which Java can not decode: the sound is silent
+                    System.err.println("audio: the format of the sound is not supported (supported are WAV, AIFF and AU); it is not played");
+                    return new SoundObject(new AudioFormat(8000, 16, 1, true, false), new byte[0]);
+                }
             }
             if (!(buffers instanceof TArray channels) || channels.getValue().isEmpty()) {
                 env.reportRuntimeError(mismatch("audio.Sound", "buffers", "an Array of channels (Arrays of numbers) or a data URI", buffers));
@@ -91,7 +96,7 @@ public final class AudioLib {
             AudioFormat format = new AudioFormat((float) rate, 16, channelCount, true, false);
             return new SoundObject(format, pcm);
         }
-        catch (UnsupportedAudioFileException | IOException | IllegalArgumentException e) {
+        catch (IOException | IllegalArgumentException e) {
             env.reportRuntimeError("can not create an audio.Sound: " + e.getMessage());
             return null;
         }

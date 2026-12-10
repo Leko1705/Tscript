@@ -89,7 +89,7 @@ public class TReal extends PrimitiveObject<Double> {
 
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
-            return TBoolean.of(!getValue().isInfinite());
+            return TBoolean.of(Double.isFinite(getValue()));
         }
     }
 

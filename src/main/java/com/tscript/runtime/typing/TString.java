@@ -86,13 +86,11 @@ public class TString extends PrimitiveObject<String>
             return new TString(Character.toString(content.charAt(index)));
         }
         else {
+            // the range is clipped to the string, as in the reference implementation
             Range range = (Range) key;
-            int from = range.getFrom();
-            if (from < 0) from = 0;
-            int to = range.getTo();
-            if (to > content.length()) to = content.length();
-            String subString = content.substring(from, to);
-            return new TString(subString);
+            int from = Math.max(0, Math.min(range.getFrom(), content.length()));
+            int to = Math.max(from, Math.min(range.getTo(), content.length()));
+            return new TString(content.substring(from, to));
         }
     }
 
@@ -344,12 +342,11 @@ public class TString extends PrimitiveObject<String>
             }
 
             StringJoiner joiner = new StringJoiner(separator.getValue());
+            // the items are converted to strings (as in the reference implementation)
             for (TObject val : array.getValue()){
-                if (!(val instanceof TString strVal)) {
-                    env.reportRuntimeError("array contents bust be type of String");
-                    return null;
-                }
-                joiner.add(strVal.getValue());
+                String item = com.tscript.runtime.tni.TNIUtils.toString(env, val);
+                if (item == null) return null;
+                joiner.add(item);
             }
 
             return new TString(joiner.toString());

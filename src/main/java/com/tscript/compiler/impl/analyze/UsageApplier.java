@@ -297,6 +297,16 @@ public class UsageApplier {
         }
 
         @Override
+        public Void visitAssign(TCTree.TCAssignTree node, Scope scope) {
+            super.visitAssign(node, scope);
+            if (node.left instanceof TCTree.TCVariableTree variable
+                    && variable.sym != null && variable.sym.kind == Symbol.Kind.BUILTIN) {
+                throw Errors.canNotAssignToBuiltin(variable.name, variable.location);
+            }
+            return null;
+        }
+
+        @Override
         public Void visitThis(TCTree.TCThisTree node, Scope scope) {
             if (inSuperConstructorParams)
                 throw Errors.canNotUseBeforeConstructorCalled(node.location, "this");
@@ -371,20 +381,13 @@ public class UsageApplier {
      * (local scopes of functions, function scopes and lambda scopes are skipped).
      */
     static Scope skipEnclosingFunctionScopes(Scope scope){
-        while (scope != null && belongsToFunction(scope))
+        // the variables of enclosing blocks are local variables (also on the top level of
+        // a module, e.g. the variable of a for loop): only globals, class and namespace
+        // members can be accessed
+        while (scope != null && (scope.kind == Scope.Kind.LOCAL
+                || scope.kind == Scope.Kind.FUNCTION || scope.kind == Scope.Kind.LAMBDA))
             scope = scope.enclosing;
         return scope;
-    }
-
-    private static boolean belongsToFunction(Scope scope){
-        for (Scope s = scope; s != null; s = s.enclosing){
-            switch (s.kind){
-                case FUNCTION, LAMBDA: return true;
-                case CLASS, GLOBAL: return false;
-                default: break;
-            }
-        }
-        return false;
     }
 
     /**

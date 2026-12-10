@@ -21,6 +21,12 @@ public class TscriptCompiler implements Compiler {
     public void run(InputStream in, OutputStream out, String[] args) {
 
         try {
+            if (hasFlag(args, "--checkstyle")) {
+                // the style checker needs the source text
+                byte[] source = in.readAllBytes();
+                StyleChecker.check(new String(source, java.nio.charset.StandardCharsets.UTF_8));
+                in = new java.io.ByteArrayInputStream(source);
+            }
             TscriptParser parser = TscriptParser.getDefaultSetup(in);
             TCTree tree = IncludeResolver.resolve((TCTree.TCRootTree) parser.parseProgram(), sourceFile(args));
 
@@ -40,6 +46,12 @@ public class TscriptCompiler implements Compiler {
             throw new InternalToolException(e);
         }
 
+    }
+
+    static boolean hasFlag(String[] args, String flag) {
+        if (args == null) return false;
+        for (String arg : args) if (flag.equals(arg)) return true;
+        return false;
     }
 
     /**

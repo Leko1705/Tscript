@@ -74,6 +74,11 @@ public class PostSyntaxChecker {
             if (node.getLeftOperand() instanceof CallTree){
                 throw Errors.canNotAssignToCallResult(node.getLocation());
             }
+            ExpressionTree target = node.getLeftOperand();
+            if (!(target instanceof VariableTree || target instanceof MemberAccessTree
+                    || target instanceof ContainerAccessTree || target instanceof SuperTree)){
+                throw Errors.invalidAssignmentTarget(node.getLocation());
+            }
             return super.visitAssign(node, unused);
         }
     }

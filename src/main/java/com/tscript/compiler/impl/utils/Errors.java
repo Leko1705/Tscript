@@ -32,6 +32,14 @@ public class Errors {
         return new CompileException("can not access '" + name + "': local variables of an enclosing function are not accessible (pass it as a parameter or use a closure)", location, Phase.CHECKING);
     }
 
+    public static CompileException invalidAssignmentTarget(Location location){
+        return new CompileException("can not assign to this expression (only to variables, members and items of containers)", location, Phase.CHECKING);
+    }
+
+    public static CompileException canNotAssignToBuiltin(String name, Location location){
+        return new CompileException("can not assign to the builtin '" + name + "'", location, Phase.CHECKING);
+    }
+
     public static CompileException constantMustBeInitialized(Location location){
         return new CompileException("constant must be initialized", location, Phase.CHECKING);
     }
