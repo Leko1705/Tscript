@@ -26,9 +26,22 @@ public class TscriptLexerTest extends TestCase {
         assertEquals(List.of("VAR:var", "IDENTIFIER:x_y", "=:=", "TRUE:true", ";:;"), lex("var x_y = true;"));
     }
 
-    public void testIdentifiersHaveNoDigits() {
-        // like the compiler: identifiers consist of letters and underscores only
-        assertEquals(List.of("IDENTIFIER:x", "INTEGER:1"), lex("x1"));
+    public void testIdentifiersWithDigits() {
+        // like the compiler: letters, digits (not first) and underscores
+        assertEquals(List.of("IDENTIFIER:x1", "IDENTIFIER:_a2b"), lex("x1 _a2b"));
+        assertEquals(List.of("INTEGER:1", "IDENTIFIER:x"), lex("1x"));
+    }
+
+    public void testInIsNoKeyword() {
+        assertEquals(List.of("VAR:var", "IDENTIFIER:in", ";:;"), lex("var in;"));
+    }
+
+    public void testReservedKeywords() {
+        assertEquals(List.of("INCLUDE:include", "EXPORT:export", "OPERATOR:operator"), lex("include export operator"));
+    }
+
+    public void testExponentsAndHex() {
+        assertEquals(List.of("FLOAT:1e3", "FLOAT:2.5E-3", "INTEGER:0xff", "IDENTIFIER:e"), lex("1e3 2.5E-3 0xff e"));
     }
 
     public void testNumbers() {
@@ -41,13 +54,18 @@ public class TscriptLexerTest extends TestCase {
     }
 
     public void testOperatorsLongestMatch() {
-        assertEquals(List.of(">>>=:>>>=", ">>>:>>>", "//=://=", "//://", "<=:<=", "!=:!=", "++:++", "^=:^="),
+        // '++' are two operators, as in the reference implementation: --5 == 5
+        assertEquals(List.of(">>>=:>>>=", ">>>:>>>", "//=://=", "//://", "<=:<=", "!=:!=", "+:+", "+:+", "^=:^="),
                 lex(">>>= >>> //= // <= != ++ ^="));
     }
 
     public void testComments() {
         assertEquals(List.of("LINE_COMMENT:# line", "BLOCK_COMMENT:#* block\n *#", "IDENTIFIER:x"),
                 lex("# line\n#* block\n *# x"));
+    }
+
+    public void testStringsEndAtLineBreaks() {
+        assertEquals(List.of("STRING:\"abc", "IDENTIFIER:x"), lex("\"abc\nx"));
     }
 
     public void testStringsWithEscapes() {

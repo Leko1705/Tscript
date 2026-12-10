@@ -69,6 +69,11 @@ public interface TscriptTokenTypes {
     IElementType FROM = new TscriptKeywordType("from");
     IElementType USE = new TscriptKeywordType("use");
     IElementType NAMESPACE = new TscriptKeywordType("namespace");
+    IElementType INCLUDE = new TscriptKeywordType("include");
+    /** reserved for future use */
+    IElementType EXPORT = new TscriptKeywordType("export");
+    /** reserved for future use */
+    IElementType OPERATOR = new TscriptKeywordType("operator");
 
     // operators
     IElementType EQ_ASSIGN = new TscriptTokenType("=");
@@ -98,8 +103,6 @@ public interface TscriptTokenTypes {
     IElementType GREATER = new TscriptTokenType(">");
     IElementType LESS_EQ = new TscriptTokenType("<=");
     IElementType GREATER_EQ = new TscriptTokenType(">=");
-    IElementType PLUS_PLUS = new TscriptTokenType("++");
-    IElementType MINUS_MINUS = new TscriptTokenType("--");
 
     // punctuation
     IElementType LBRACE = new TscriptTokenType("{");
@@ -123,7 +126,7 @@ public interface TscriptTokenTypes {
             TRUE, FALSE, NULL, FUNCTION, RETURN, NATIVE, CLASS, ENUM, CONSTRUCTOR, PUBLIC, PRIVATE,
             PROTECTED, ABSTRACT, OVERRIDDEN, STATIC, THIS, SUPER, VAR, CONST, IF, SWITCH, CASE, DEFAULT,
             THEN, ELSE, WHILE, DO, FOR, IN, BREAK, CONTINUE, TRY, CATCH, THROW, TYPEOF, AND, OR, XOR, NOT,
-            MODULE, IMPORT, FROM, USE, NAMESPACE);
+            MODULE, IMPORT, FROM, USE, NAMESPACE, INCLUDE, EXPORT, OPERATOR);
 
     TokenSet VISIBILITIES = TokenSet.create(PUBLIC, PRIVATE, PROTECTED);
 
@@ -133,7 +136,7 @@ public interface TscriptTokenTypes {
 
     TokenSet OPERATORS = TokenSet.orSet(ASSIGN_OPERATORS, TokenSet.create(
             PLUS, MINUS, MUL, DIV, IDIV, MOD, POW, SHIFT_AL, SHIFT_AR, SHIFT_LR, EQUALS, NOT_EQUALS, LESS, GREATER,
-            LESS_EQ, GREATER_EQ, PLUS_PLUS, MINUS_MINUS));
+            LESS_EQ, GREATER_EQ));
 
     TokenSet BRACES = TokenSet.create(LBRACE, RBRACE);
     TokenSet BRACKETS = TokenSet.create(LBRACKET, RBRACKET);
@@ -152,6 +155,9 @@ public interface TscriptTokenTypes {
         private static Map<String, IElementType> build() {
             Map<String, IElementType> map = new LinkedHashMap<>();
             for (IElementType type : KEYWORDS.getTypes()) {
+                // 'in' is no keyword (as in the reference implementation): the lexer returns an
+                // identifier, the parser turns it into IN in for loops
+                if (type == IN) continue;
                 map.put(((TscriptKeywordType) type).getKeyword(), type);
             }
             return Collections.unmodifiableMap(map);
@@ -161,8 +167,8 @@ public interface TscriptTokenTypes {
             Map<String, IElementType> map = new LinkedHashMap<>();
             IElementType[] all = {EQ_ASSIGN, ADD_ASSIGN, SUB_ASSIGN, MUL_ASSIGN, DIV_ASSIGN, IDIV_ASSIGN, MOD_ASSIGN,
                     POW_ASSIGN, SHIFT_AL_ASSIGN, SHIFT_AR_ASSIGN, SHIFT_LR_ASSIGN, PLUS, MINUS, MUL, DIV, IDIV, MOD, POW,
-                    SHIFT_AL, SHIFT_AR, SHIFT_LR, EQUALS, NOT_EQUALS, LESS, GREATER, LESS_EQ, GREATER_EQ, PLUS_PLUS,
-                    MINUS_MINUS, LBRACE, RBRACE, LBRACKET, RBRACKET, LPAREN, RPAREN, DOT, COMMA, SEMI, COLON};
+                    SHIFT_AL, SHIFT_AR, SHIFT_LR, EQUALS, NOT_EQUALS, LESS, GREATER, LESS_EQ, GREATER_EQ,
+                    LBRACE, RBRACE, LBRACKET, RBRACKET, LPAREN, RPAREN, DOT, COMMA, SEMI, COLON};
             for (IElementType type : all) {
                 map.put(type.getDebugName(), type);
             }

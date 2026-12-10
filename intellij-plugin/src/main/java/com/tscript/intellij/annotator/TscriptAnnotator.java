@@ -179,11 +179,26 @@ public class TscriptAnnotator implements Annotator {
             if (i + 1 >= text.length()) break;
             char c = text.charAt(i + 1);
             TextRange range = TextRange.from(start + i, 2);
-            if (c == 'n' || c == 'b' || c == 't' || c == '\\' || c == '"') {
+            if (c == 'u') {
+                // \\uXXXX with four hexadecimal digits
+                int digits = 0;
+                while (digits < 4 && i + 2 + digits < end && Character.digit(text.charAt(i + 2 + digits), 16) >= 0) digits++;
+                range = TextRange.from(start + i, 2 + digits);
+                if (digits == 4) {
+                    holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(TscriptColors.VALID_ESCAPE).create();
+                }
+                else {
+                    holder.newAnnotation(HighlightSeverity.ERROR, "Invalid unicode escape sequence: \\u must be followed by four hexadecimal digits")
+                            .range(range).textAttributes(TscriptColors.INVALID_ESCAPE).create();
+                }
+                i += 1 + digits;
+                continue;
+            }
+            if (c == 'n' || c == 'b' || c == 't' || c == 'r' || c == 'f' || c == '/' || c == '\\' || c == '"') {
                 holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(TscriptColors.VALID_ESCAPE).create();
             }
             else {
-                holder.newAnnotation(HighlightSeverity.ERROR, "Invalid escape sequence (valid are \\n, \\t, \\b, \\\\ and \\\")")
+                holder.newAnnotation(HighlightSeverity.ERROR, "Invalid escape sequence (valid are \\\\, \\\", \\/, \\b, \\f, \\n, \\r, \\t and \\uXXXX)")
                         .range(range).textAttributes(TscriptColors.INVALID_ESCAPE).create();
             }
             i++;

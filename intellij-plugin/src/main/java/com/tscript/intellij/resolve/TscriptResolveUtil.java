@@ -88,6 +88,47 @@ public final class TscriptResolveUtil {
         for (TscriptNamedElement declaration : declarations) {
             if (!processDeclaration(declaration, processor)) return false;
         }
+        // names of use directives in the block (before the place)
+        for (PsiElement child = block.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (TscriptPsiUtil.isOfType(child, TscriptElementTypes.USE_STMT)
+                    && child.getTextRange().getEndOffset() <= placeOffset) {
+                if (!processUse(child, processor)) return false;
+            }
+        }
+        return true;
+    }
+
+    /** The use items that are currently resolved (use directives may refer to each other). */
+    private static final ThreadLocal<Set<PsiElement>> RESOLVING_USES = ThreadLocal.withInitial(HashSet::new);
+
+    /**
+     * Processes the names of a use directive: {@code use a.b} makes {@code b} accessible,
+     * {@code use a.b as c} makes it accessible as {@code c} and {@code use namespace a} makes
+     * all members of {@code a} accessible.
+     */
+    private static boolean processUse(PsiElement useStatement, TscriptScopeProcessor processor) {
+        for (PsiElement child = useStatement.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (!(child instanceof TscriptUseItem item)) continue;
+            Set<PsiElement> resolving = RESOLVING_USES.get();
+            if (!resolving.add(item)) continue;
+            try {
+                TscriptReferenceExpression used = item.getUsedExpression();
+                if (used == null) continue;
+                if (item.isNamespace()) {
+                    PsiElement container = inferContainer(used, 0);
+                    if (!processMembers(container, processor, new HashSet<>(), false)) return false;
+                }
+                else {
+                    String name = item.getImportedName();
+                    if (name == null) continue;
+                    PsiElement target = used.resolveDeep();
+                    if (!processor.process(name, target != null ? target : item)) return false;
+                }
+            }
+            finally {
+                resolving.remove(item);
+            }
+        }
         return true;
     }
 
@@ -105,13 +146,28 @@ public final class TscriptResolveUtil {
 
     /** Processes the top level declarations of a file and, optionally, the names it imports. */
     public static boolean processFile(@NotNull TscriptFile file, @NotNull TscriptScopeProcessor processor, boolean includeImports) {
+        return processFile(file, processor, includeImports, new HashSet<>());
+    }
+
+    private static boolean processFile(@NotNull TscriptFile file, @NotNull TscriptScopeProcessor processor,
+                                       boolean includeImports, Set<PsiFile> visited) {
+        if (!visited.add(file)) return true;
         for (TscriptNamedElement declaration : file.getDeclarations()) {
             if (!processDeclaration(declaration, processor)) return false;
+        }
+        // the declarations of included files belong to the file
+        for (TscriptIncludeStatement include : file.getIncludes()) {
+            TscriptFile included = include.resolveFile();
+            if (included != null && !processFile(included, processor, includeImports, visited)) return false;
         }
         if (includeImports) {
             for (TscriptImportStatement statement : file.getImports()) {
                 TscriptImportSegment segment = statement.getImportedSegment();
                 if (segment != null && !processor.process(segment.getName(), segment)) return false;
+            }
+            // a use directive on the top level applies to the whole file
+            for (PsiElement child = file.getFirstChild(); child != null; child = child.getNextSibling()) {
+                if (TscriptPsiUtil.isOfType(child, TscriptElementTypes.USE_STMT) && !processUse(child, processor)) return false;
             }
         }
         return true;
@@ -121,8 +177,9 @@ public final class TscriptResolveUtil {
         TscriptFile builtins = TscriptBuiltins.getFile(place.getProject());
         if (builtins == null || builtins == place.getContainingFile()) return true;
         for (TscriptNamedElement declaration : builtins.getDeclarations()) {
-            // top level namespaces of the prelude hold internal types, they are no builtins
-            if (declaration instanceof TscriptNamespaceDeclaration) continue;
+            // the top level namespace 'internal' of the prelude holds internal types, the other
+            // namespaces (math, canvas, turtle, audio) are builtins
+            if (declaration instanceof TscriptNamespaceDeclaration && com.tscript.runtime.tni.Prelude.INTERNAL.equals(declaration.getName())) continue;
             if (!processDeclaration(declaration, processor)) return false;
         }
         return true;
@@ -251,6 +308,7 @@ public final class TscriptResolveUtil {
             PsiElement qualifier = ref.getQualifier();
             if (qualifier != null) processQualified(qualifier, finder);
             else if (isSuperClassReference(ref)) processFromClassDeclaration(ref, finder);
+            else if (useFromExpression(ref) != null) processQualified(useFromExpression(ref), finder);
             else processUnqualified(ref, finder);
         }
         else if (element instanceof TscriptSuperExpression sup) {
@@ -261,6 +319,21 @@ public final class TscriptResolveUtil {
         }
         else return null;
         return followImports(finder.result);
+    }
+
+    /**
+     * In {@code from x use a.b;} the name {@code a} is a member of {@code x}: returns {@code x}
+     * for the leftmost name of a used expression, else null.
+     */
+    private static @Nullable PsiElement useFromExpression(TscriptReferenceExpression ref) {
+        PsiElement current = ref;
+        while (current.getParent() instanceof TscriptReferenceExpression parent && parent.getQualifier() == current) {
+            current = parent;
+        }
+        if (current.getParent() instanceof TscriptUseItem item && item.getUsedExpression() == current) {
+            return item.getFromExpression();
+        }
+        return null;
     }
 
     /** The super class reference of {@code class A : B} must not see the members of A. */
@@ -293,6 +366,7 @@ public final class TscriptResolveUtil {
         if (element instanceof TscriptReferenceExpression ref) {
             PsiElement qualifier = ref.getQualifier();
             if (qualifier != null) processQualified(qualifier, collector);
+            else if (useFromExpression(ref) != null) processQualified(useFromExpression(ref), collector);
             else processUnqualified(ref, collector);
         }
         else if (element instanceof TscriptSuperExpression) {

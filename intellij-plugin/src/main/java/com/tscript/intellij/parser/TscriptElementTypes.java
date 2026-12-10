@@ -53,6 +53,9 @@ public interface TscriptElementTypes {
     IElementType THROW_STMT = new TscriptElementType("THROW_STMT");
     IElementType TRY_STMT = new TscriptElementType("TRY_STMT");
     IElementType USE_STMT = new TscriptElementType("USE_STMT");
+    /** One name of a use directive: {@code a.b}, {@code a.b as c} or {@code namespace a}. */
+    IElementType USE_ITEM = new TscriptElementType("USE_ITEM");
+    IElementType INCLUDE_STMT = new TscriptElementType("INCLUDE_STMT");
 
     // expressions
     IElementType REFERENCE_EXPR = new TscriptElementType("REFERENCE_EXPR");
@@ -79,7 +82,7 @@ public interface TscriptElementTypes {
 
     TokenSet STATEMENTS = TokenSet.create(
             FUNCTION_DECL, CLASS_DECL, ENUM_DECL, NAMESPACE_DECL, VAR_DECL_STMT, CONSTRUCTOR_DECL,
-            IMPORT_STMT, FROM_IMPORT_STMT, MODULE_DECL,
+            IMPORT_STMT, FROM_IMPORT_STMT, MODULE_DECL, INCLUDE_STMT,
             BLOCK, EMPTY_STMT, EXPR_STMT, IF_STMT, WHILE_STMT, DO_WHILE_STMT, FOR_STMT, SWITCH_STMT,
             BREAK_STMT, CONTINUE_STMT, RETURN_STMT, THROW_STMT, TRY_STMT, USE_STMT);
 

@@ -110,6 +110,10 @@
         <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
         <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
 
+        <!-- canvas and turtle of running programs -->
+        <toolWindow id="Tscript Graphics" anchor="right" secondary="false" icon="AllIcons.Actions.Preview"
+                    factoryClass="com.tscript.intellij.graphics.TscriptGraphicsToolWindowFactory"/>
+
         <!-- debugging -->
         <programRunner implementation="com.tscript.intellij.debugger.TscriptDebugRunner"/>
         <xdebugger.breakpointType implementation="com.tscript.intellij.debugger.TscriptLineBreakpointType"/>

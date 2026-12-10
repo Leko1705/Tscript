@@ -1,0 +1,147 @@
+package com.tscript.intellij;
+
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiErrorElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiReference;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.tscript.intellij.parser.TscriptElementTypes;
+import com.tscript.intellij.psi.*;
+
+import java.util.Collection;
+
+/** The language features of the reference implementation (precedences, use, include, builtin namespaces). */
+public class TscriptReferenceFeaturesTest extends BasePlatformTestCase {
+
+    private TscriptPsiElement expression(String code) {
+        PsiFile file = myFixture.configureByText("test.tscript", code);
+        assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement.class));
+        PsiElement statement = PsiTreeUtil.findChildOfType(file, TscriptPsiElement.class);
+        return (TscriptPsiElement) statement.getFirstChild();
+    }
+
+    private static String type(PsiElement element) {
+        return element.getNode().getElementType().toString();
+    }
+
+    private static PsiElement operand(PsiElement expression, int index) {
+        int i = 0;
+        for (PsiElement child = expression.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (TscriptElementTypes.EXPRESSIONS.contains(child.getNode().getElementType())) {
+                if (i++ == index) return child;
+            }
+        }
+        return null;
+    }
+
+    public void testAndBindsStrongerThanOr() {
+        TscriptPsiElement e = expression("a or b and c;");
+        assertEquals("BINARY_EXPR", type(e));
+        assertEquals("b and c", operand(e, 1).getText());
+    }
+
+    public void testUnaryMinusBindsWeakerThanPower() {
+        TscriptPsiElement e = expression("-2^2;");
+        assertEquals("PREFIX_EXPR", type(e));
+        assertEquals("2^2", operand(e, 0).getText());
+    }
+
+    public void testNotBindsWeakerThanComparisons() {
+        TscriptPsiElement e = expression("not a == b and c;");
+        assertEquals("BINARY_EXPR", type(e));
+        assertEquals("not a == b", operand(e, 0).getText());
+        assertEquals("a == b", operand(operand(e, 0), 0).getText());
+    }
+
+    public void testRangeBindsWeakerThanAddition() {
+        TscriptPsiElement e = expression("a + 1:b - 1;");
+        assertEquals("RANGE_EXPR", type(e));
+        assertEquals("a + 1", operand(e, 0).getText());
+        assertEquals("b - 1", operand(e, 1).getText());
+    }
+
+    public void testTrailingCommasAndDictionaryValues() {
+        PsiFile file = myFixture.configureByText("test.tscript", "var a = [1, 2, ]; var d = {\"r\": 0:3, \"x\": 1 + 2, };");
+        assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement.class));
+    }
+
+    private PsiElement resolveAtCaret(String text) {
+        myFixture.configureByText("test.tscript", text);
+        PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+        assertNotNull("no reference at caret", reference);
+        return reference.resolve();
+    }
+
+    public void testUseWithAlias() {
+        PsiElement target = resolveAtCaret("namespace N { function g() {} } use N.g as h; <caret>h();");
+        assertInstanceOf(target, TscriptFunctionDeclaration.class);
+        assertEquals("g", ((TscriptFunctionDeclaration) target).getName());
+    }
+
+    public void testUseList() {
+        PsiElement target = resolveAtCaret("namespace N { function g() {} function k() {} } use N.g, N.k; <caret>k();");
+        assertEquals("k", ((TscriptFunctionDeclaration) target).getName());
+    }
+
+    public void testFromUse() {
+        PsiElement target = resolveAtCaret("namespace N { namespace M { function z() {} } } from N use M.<caret>z;");
+        assertEquals("z", ((TscriptFunctionDeclaration) target).getName());
+        target = resolveAtCaret("namespace N { namespace M { function z() {} } } from N use M.z as y; <caret>y();");
+        assertEquals("z", ((TscriptFunctionDeclaration) target).getName());
+    }
+
+    public void testUseNamespace() {
+        PsiElement target = resolveAtCaret("namespace N { var v = 1; } function f() { use namespace N; return <caret>v; }");
+        assertInstanceOf(target, TscriptVariable.class);
+    }
+
+    public void testTopLevelUseAppliesToFunctions() {
+        PsiElement target = resolveAtCaret("function f() { return <caret>sqrt(2); } use namespace math;");
+        assertInstanceOf(target, TscriptFunctionDeclaration.class);
+        assertEquals("sqrt", ((TscriptFunctionDeclaration) target).getName());
+    }
+
+    public void testBuiltinNamespaces() {
+        PsiElement target = resolveAtCaret("print(math.sq<caret>rt(2));");
+        assertInstanceOf(target, TscriptFunctionDeclaration.class);
+        target = resolveAtCaret("canvas.setLine<caret>Color(1, 0, 0);");
+        assertEquals("setLineColor", ((TscriptFunctionDeclaration) target).getName());
+        target = resolveAtCaret("var b = canvas.Bit<caret>map(10, 10);");
+        assertInstanceOf(target, TscriptClassDeclaration.class);
+        // the namespace 'internal' of the prelude is no builtin
+        assertNull(resolveAtCaret("print(inter<caret>nal);"));
+    }
+
+    public void testInclude() {
+        myFixture.addFileToProject("lib/util.tscript", "function twice(x) { return 2 * x; }");
+        PsiElement target = resolveAtCaret("include \"lib/util.tscript\";\nprint(<caret>twice(2));");
+        assertInstanceOf(target, TscriptFunctionDeclaration.class);
+        assertEquals("util.tscript", target.getContainingFile().getName());
+    }
+
+    public void testIncludeReferencesTheFile() {
+        myFixture.addFileToProject("lib/util.tscript", "function twice(x) { return 2 * x; }");
+        myFixture.configureByText("main.tscript", "include \"lib/u<caret>til.tscript\";");
+        PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+        assertNotNull(reference);
+        assertInstanceOf(reference.resolve(), TscriptFile.class);
+    }
+
+    public void testValidEscapes() {
+        myFixture.configureByText("test.tscript", "print(\"\\r\\f\\/\\u0041\\\\\\\"\");");
+        myFixture.checkHighlighting();
+    }
+
+    public void testInvalidEscapes() {
+        myFixture.configureByText("test.tscript", "print(\"<error descr=\"Invalid unicode escape sequence: \\u must be followed by four hexadecimal digits\">\\u00</error>g4\");");
+        myFixture.checkHighlighting();
+    }
+
+    public void testInAsVariableName() {
+        myFixture.configureByText("test.tscript", "var in = 3; print(in); for var x in [in] do print(x);");
+        myFixture.checkHighlighting();
+        Collection<TscriptVariable> variables = PsiTreeUtil.findChildrenOfType(myFixture.getFile(), TscriptVariable.class);
+        assertEquals(2, variables.size());
+    }
+}

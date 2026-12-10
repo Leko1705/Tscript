@@ -32,7 +32,11 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
     private static final Logger LOG = Logger.getInstance(TscriptCompilerAnnotator.class);
     private static final Object COMPILER_LOCK = new Object();
 
-    public record Input(String text) {
+    /**
+     * @param path the path of the file (for included files and the module name), or null
+     * @param checkstyle whether the project file enables the style checks ({@code checkstyle on})
+     */
+    public record Input(String text, String path, boolean checkstyle) {
     }
 
     public record Result(String message, int startOffset, int endOffset, int line) {
@@ -43,7 +47,9 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         if (!(file instanceof TscriptFile) || TscriptBuiltins.isBuiltinsFile(file) || com.tscript.intellij.debugger.TscriptDebuggerEditorsProvider.isDebuggerFragment(file)) return null;
         // syntax errors are already reported by the IDE parser
         if (PsiTreeUtil.hasErrorElements(file)) return null;
-        return new Input(file.getText());
+        var virtualFile = file.getOriginalFile().getVirtualFile();
+        String path = virtualFile == null || !virtualFile.isInLocalFileSystem() ? null : virtualFile.getPath();
+        return new Input(file.getText(), path, isCheckstyleEnabled((TscriptFile) file));
     }
 
     @Override
@@ -53,15 +59,26 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         try {
             synchronized (COMPILER_LOCK) {
-                new TscriptCompiler().run(new ByteArrayInputStream(bytes), OutputStream.nullOutputStream(), new String[0]);
+                java.util.List<String> args = new java.util.ArrayList<>();
+                if (input.path() != null) {
+                    args.add("--source");
+                    args.add(input.path());
+                }
+                if (input.checkstyle()) args.add("--checkstyle");
+                new TscriptCompiler().run(new ByteArrayInputStream(bytes), OutputStream.nullOutputStream(), args.toArray(new String[0]));
             }
             return null;
         }
         catch (CompileException e) {
             Location location = e.location;
+            if (e.file != null) {
+                // the error is in an included file: reported at the include directive
+                return new Result(e.message + " (in " + e.file + ", line " + (location == null ? "?" : location.line()) + ")", 0, 0, -2);
+            }
             if (location == null) return new Result(e.message, 0, 0, -1);
-            int start = byteToCharOffset(text, location.startPos());
-            int end = byteToCharOffset(text, location.endPos());
+            // the compiler counts characters
+            int start = location.startPos();
+            int end = location.endPos();
             return new Result(e.message, Math.min(start, end), Math.max(start, end), location.line());
         }
         catch (ProcessCanceledException e) {
@@ -74,7 +91,26 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         }
     }
 
-    /** The compiler counts bytes of the UTF-8 encoded source, the editor counts chars. */
+    /** Whether the project file that runs or contains the file has {@code checkstyle on}. */
+    private static boolean isCheckstyleEnabled(TscriptFile file) {
+        try {
+            var projectFile = com.tscript.intellij.run.TscriptRunConfigurationProducer.findProjectFileFor(file);
+            if (projectFile == null) return false;
+            if (com.intellij.psi.PsiManager.getInstance(file.getProject()).findFile(projectFile)
+                    instanceof com.tscript.intellij.project.TsrtParserDefinition.TsrtFile tsrt) {
+                String value = tsrt.getValue(com.tscript.intellij.project.TsrtCommand.CHECKSTYLE);
+                return value != null && value.equalsIgnoreCase("on");
+            }
+        }
+        catch (com.intellij.openapi.progress.ProcessCanceledException e) {
+            throw e;
+        }
+        catch (RuntimeException ignored) {
+        }
+        return false;
+    }
+
+    /** The compiler counted bytes of the UTF-8 encoded source in earlier versions. */
     static int byteToCharOffset(String text, int byteOffset) {
         int bytes = 0;
         for (int i = 0; i < text.length(); i++) {
@@ -98,6 +134,9 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         int start = Math.max(0, Math.min(result.startOffset(), length));
         int end = Math.max(start, Math.min(result.endOffset(), length));
         TextRange range = new TextRange(start, end);
+        if (result.line() == -2 && file instanceof TscriptFile tscriptFile && !tscriptFile.getIncludes().isEmpty()) {
+            range = tscriptFile.getIncludes().get(0).getTextRange();
+        }
         if (range.isEmpty()) {
             Document document = PsiDocumentManager.getInstance(file.getProject()).getDocument(file);
             int line = result.line() - 1;

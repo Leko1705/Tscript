@@ -28,30 +28,37 @@ public class TscriptParser implements PsiParser {
         return builder.getTreeBuilt();
     }
 
-    /** Binary operator precedences, taken from the compiler's {@code TscriptPrecedenceCalculator}. */
+    /**
+     * Binary operator precedences, as in the compiler's {@code TscriptPrecedenceCalculator} (and the
+     * reference implementation): a higher value binds stronger.
+     */
     private static final Map<IElementType, Integer> PRECEDENCE = new HashMap<>();
 
+    private static final int POW_PRECEDENCE = 100;
+    private static final int COMPARISON_PRECEDENCE = 50;
+
     static {
-        PRECEDENCE.put(POW, 71);
-        PRECEDENCE.put(MUL, 70);
-        PRECEDENCE.put(IDIV, 70);
-        PRECEDENCE.put(DIV, 70);
-        PRECEDENCE.put(MOD, 70);
-        PRECEDENCE.put(PLUS, 60);
-        PRECEDENCE.put(MINUS, 60);
-        PRECEDENCE.put(SHIFT_AL, 50);
-        PRECEDENCE.put(SHIFT_AR, 50);
-        PRECEDENCE.put(SHIFT_LR, 50);
-        PRECEDENCE.put(GREATER, 40);
-        PRECEDENCE.put(LESS, 40);
-        PRECEDENCE.put(GREATER_EQ, 40);
-        PRECEDENCE.put(LESS_EQ, 40);
-        PRECEDENCE.put(TYPEOF, 40);
-        PRECEDENCE.put(EQUALS, 30);
-        PRECEDENCE.put(NOT_EQUALS, 30);
-        PRECEDENCE.put(XOR, 20);
-        PRECEDENCE.put(OR, 19);
-        PRECEDENCE.put(AND, 18);
+        PRECEDENCE.put(POW, POW_PRECEDENCE);
+        PRECEDENCE.put(MUL, 90);
+        PRECEDENCE.put(IDIV, 90);
+        PRECEDENCE.put(DIV, 90);
+        PRECEDENCE.put(MOD, 90);
+        PRECEDENCE.put(PLUS, 80);
+        PRECEDENCE.put(MINUS, 80);
+        PRECEDENCE.put(SHIFT_AL, 70);
+        PRECEDENCE.put(SHIFT_AR, 70);
+        PRECEDENCE.put(SHIFT_LR, 70);
+        PRECEDENCE.put(COLON, 60);
+        PRECEDENCE.put(GREATER, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(LESS, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(GREATER_EQ, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(LESS_EQ, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(TYPEOF, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(EQUALS, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(NOT_EQUALS, COMPARISON_PRECEDENCE);
+        PRECEDENCE.put(AND, 40);
+        PRECEDENCE.put(XOR, 30);
+        PRECEDENCE.put(OR, 30);
         for (IElementType assign : ASSIGN_OPERATORS.getTypes()) {
             PRECEDENCE.put(assign, 0);
         }
@@ -61,6 +68,7 @@ public class TscriptParser implements PsiParser {
     private static final TokenSet MEMBER_MODIFIERS = TokenSet.create(STATIC, OVERRIDDEN);
     private static final TokenSet LITERALS = TokenSet.create(INTEGER, FLOAT, STRING, TRUE, FALSE, NULL);
     private static final TokenSet PREFIX_OPERATORS = TokenSet.create(NOT, PLUS, MINUS, TYPEOF);
+    private static final TokenSet RESERVED = TokenSet.create(EXPORT, OPERATOR);
 
     private static final class Impl {
 
@@ -106,6 +114,28 @@ public class TscriptParser implements PsiParser {
             expect(SEMI, "';'");
         }
 
+        /** 'in' is no keyword: it is lexed as identifier and turned into IN where it is used. */
+        private boolean atIn() {
+            return at(IDENTIFIER) && "in".contentEquals(b.getTokenText());
+        }
+
+        private boolean consumeIn() {
+            if (!atIn()) return false;
+            b.remapCurrentToken(IN);
+            b.advanceLexer();
+            return true;
+        }
+
+        /** {@code for x in ...}: an identifier followed by 'in'. */
+        private boolean atIdentifierFollowedByIn() {
+            if (!at(IDENTIFIER)) return false;
+            PsiBuilder.Marker probe = b.mark();
+            b.advanceLexer();
+            boolean result = atIn();
+            probe.rollbackTo();
+            return result;
+        }
+
         private void errorAdvance(String message) {
             PsiBuilder.Marker m = b.mark();
             b.advanceLexer();
@@ -116,6 +146,11 @@ public class TscriptParser implements PsiParser {
 
         void parseFile() {
             if (at(MODULE)) parseModuleDecl();
+            while (at(IMPORT) || (at(FROM) && isFromImport())) {
+                if (at(IMPORT)) parseImport();
+                else parseFromImport();
+            }
+            while (at(INCLUDE)) parseInclude();
             while (!eof()) {
                 if (!parseTopLevelStatement()) {
                     errorAdvance(at(RBRACE) ? "Unmatched '}'" : "Statement expected");
@@ -136,7 +171,22 @@ public class TscriptParser implements PsiParser {
             m.done(MODULE_DECL);
         }
 
+        /** {@code include "file";} */
+        private void parseInclude() {
+            PsiBuilder.Marker m = b.mark();
+            b.advanceLexer();
+            expect(STRING, "File name (a string)");
+            expectSemi();
+            m.done(INCLUDE_STMT);
+        }
+
         private boolean parseTopLevelStatement() {
+            if (at(INCLUDE)) {
+                PsiBuilder.Marker m = b.mark();
+                parseInclude();
+                m.error("'include' must be placed before all other declarations and statements (after 'module' and imports)");
+                return true;
+            }
             if (at(IMPORT)) {
                 parseImport();
                 return true;
@@ -502,26 +552,12 @@ public class TscriptParser implements PsiParser {
             else if (t == TRY) {
                 parseTryRest(m);
             }
-            else if (t == USE) {
-                b.advanceLexer();
-                parseRequiredExpression();
-                expectSemi();
-                m.done(USE_STMT);
+            else if (t == USE || t == FROM) {
+                parseUseRest(m);
             }
-            else if (t == FROM) {
-                // from <expression> use a.b;
-                b.advanceLexer();
-                parseRequiredExpression();
-                if (expect(USE, "'use'")) {
-                    if (expect(IDENTIFIER, "Identifier")) {
-                        while (at(DOT)) {
-                            b.advanceLexer();
-                            if (!expect(IDENTIFIER, "Identifier")) break;
-                        }
-                    }
-                }
-                expectSemi();
-                m.done(USE_STMT);
+            else if (RESERVED.contains(t)) {
+                m.drop();
+                errorAdvance("'" + b.getTokenText() + "' is a reserved keyword");
             }
             else if (t == LBRACE) {
                 m.drop();
@@ -550,6 +586,37 @@ public class TscriptParser implements PsiParser {
             return true;
         }
 
+        /**
+         * {@code use a.b, c as d, namespace e;} and {@code from x use b, c as d;}
+         */
+        private void parseUseRest(PsiBuilder.Marker m) {
+            if (consume(FROM)) {
+                parseRequiredExpression();
+                expect(USE, "'use'");
+            }
+            else b.advanceLexer();
+            while (true) {
+                PsiBuilder.Marker item = b.mark();
+                boolean namespace = consume(NAMESPACE);
+                if (parsePostfix(false) == null) {
+                    b.error("Name expected");
+                    item.drop();
+                    break;
+                }
+                if (at(IDENTIFIER) && "as".contentEquals(b.getTokenText())) {
+                    PsiBuilder.Marker as = b.mark();
+                    b.advanceLexer();
+                    if (namespace) as.error("A namespace can not be renamed with 'as'");
+                    else as.drop();
+                    expect(IDENTIFIER, "Name");
+                }
+                item.done(USE_ITEM);
+                if (!consume(COMMA)) break;
+            }
+            expectSemi();
+            m.done(USE_STMT);
+        }
+
         private void parseRequiredStatement() {
             if (eof()) {
                 b.error("Statement expected");
@@ -571,20 +638,20 @@ public class TscriptParser implements PsiParser {
                 PsiBuilder.Marker def = b.mark();
                 if (expect(IDENTIFIER, "Variable name")) def.done(VAR_DEF);
                 else def.drop();
-                expect(IN, "'in'");
+                if (!consumeIn()) b.error("'in' expected");
                 parseRequiredExpression();
             }
-            else if (at(IDENTIFIER) && b.lookAhead(1) == IN) {
-                // 'for i in ...' declares the loop variable 'i' just like 'for var i in ...'
-                PsiBuilder.Marker def = b.mark();
+            else if (atIdentifierFollowedByIn()) {
+                // 'for i in ...' assigns to the existing variable 'i' (as in the reference implementation)
+                PsiBuilder.Marker ref = b.mark();
                 b.advanceLexer();
-                def.done(VAR_DEF);
-                b.advanceLexer();
+                ref.done(REFERENCE_EXPR);
+                consumeIn();
                 parseRequiredExpression();
             }
             else {
                 parseRequiredExpression();
-                if (consume(IN)) parseRequiredExpression();
+                if (consumeIn()) parseRequiredExpression();
             }
             expect(DO, "'do'");
             parseRequiredStatement();
@@ -662,24 +729,36 @@ public class TscriptParser implements PsiParser {
             while (true) {
                 Integer precedence = PRECEDENCE.get(at());
                 if (precedence == null || precedence < minPrecedence) break;
+                // ':' separates keys and values of dictionaries
+                if (at(COLON) && !allowRange) break;
                 boolean assign = ASSIGN_OPERATORS.contains(at());
+                boolean range = at(COLON);
                 PsiBuilder.Marker m = lhs.precede();
                 b.advanceLexer();
                 // assignments are right associative, everything else is left associative
                 if (parseBinary(assign ? precedence : precedence + 1, allowRange) == null) {
                     b.error("Expression expected");
                 }
-                m.done(assign ? ASSIGN_EXPR : BINARY_EXPR);
+                m.done(assign ? ASSIGN_EXPR : range ? RANGE_EXPR : BINARY_EXPR);
                 lhs = m;
             }
             return lhs;
         }
 
+        /**
+         * The unary operators bind weaker than some binary operators (as in the reference
+         * implementation): {@code -2^2} is {@code -(2^2)} and {@code not a == b} is {@code not (a == b)}.
+         */
         private PsiBuilder.Marker parsePrefix(boolean allowRange) {
             if (at(PREFIX_OPERATORS)) {
+                IElementType operator = at();
                 PsiBuilder.Marker m = b.mark();
                 b.advanceLexer();
-                if (parsePrefix(allowRange) == null) b.error("Expression expected");
+                PsiBuilder.Marker operand;
+                if (operator == NOT) operand = parseBinary(COMPARISON_PRECEDENCE, allowRange);
+                else if (operator == TYPEOF) operand = parsePostfix(allowRange);
+                else operand = parseBinary(POW_PRECEDENCE, allowRange);
+                if (operand == null) b.error("Expression expected");
                 m.done(PREFIX_EXPR);
                 return m;
             }
@@ -709,13 +788,6 @@ public class TscriptParser implements PsiParser {
                     parseRequiredExpression();
                     expect(RBRACKET, "']'");
                     m.done(INDEX_EXPR);
-                    expr = m;
-                }
-                else if (at(COLON) && allowRange) {
-                    PsiBuilder.Marker m = expr.precede();
-                    b.advanceLexer();
-                    parseRequiredExpression();
-                    m.done(RANGE_EXPR);
                     expr = m;
                 }
                 else break;
@@ -760,6 +832,7 @@ public class TscriptParser implements PsiParser {
                         b.error("Expression expected");
                         break;
                     }
+                    // a trailing comma is allowed
                     if (!consume(COMMA)) break;
                 }
                 expect(RBRACKET, "']'");
@@ -775,7 +848,7 @@ public class TscriptParser implements PsiParser {
                         break;
                     }
                     if (expect(COLON, "':'")) {
-                        if (parseBinary(0, false) == null) b.error("Value expected");
+                        if (parseBinary(0, true) == null) b.error("Value expected");
                     }
                     entry.done(DICT_ENTRY);
                     if (!consume(COMMA)) break;

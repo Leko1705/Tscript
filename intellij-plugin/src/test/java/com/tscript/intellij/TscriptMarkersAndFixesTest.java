@@ -104,16 +104,23 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
 
     // ------------------------------------------------------------------ for loops without 'var'
 
-    public void testForWithoutVarDeclaresTheLoopVariable() {
+    public void testForWithoutVarAssignsAnExistingVariable() {
         myFixture.configureByText("loop.tscript", """
                 module loop;
                 function f() {
+                    var i = 0;
                     for i in 0:10 do print(i);
+                    print(i);
                 }
                 """);
+        // as in the reference implementation, 'for i in' assigns to the variable i declared before
         PsiElement element = myFixture.getFile().findElementAt(myFixture.getFile().getText().indexOf("i in"));
-        assertInstanceOf(element.getParent(), TscriptVariable.class);
-        assertTrue(((TscriptVariable) element.getParent()).isLoopVariable());
+        assertInstanceOf(element.getParent(), com.tscript.intellij.psi.TscriptReferenceExpression.class);
+        PsiElement target = ((com.tscript.intellij.psi.TscriptReferenceExpression) element.getParent()).resolveDeep();
+        assertInstanceOf(target, TscriptVariable.class);
+        assertFalse(((TscriptVariable) target).isLoopVariable());
+        PsiElement in = myFixture.getFile().findElementAt(myFixture.getFile().getText().indexOf("in 0"));
+        assertEquals(com.tscript.intellij.lexer.TscriptTokenTypes.IN, in.getNode().getElementType());
         myFixture.checkHighlighting();
     }
 
@@ -130,18 +137,6 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
         applyFix("""
                 function f() {
                     for var <caret>i in 0:10 do print("x");
-                }
-                """, "Remove unused loop variable", """
-                function f() {
-                    for 0:10 do print("x");
-                }
-                """);
-    }
-
-    public void testRemoveLoopVariableWithoutVar() {
-        applyFix("""
-                function f() {
-                    for <caret>i in 0:10 do print("x");
                 }
                 """, "Remove unused loop variable", """
                 function f() {

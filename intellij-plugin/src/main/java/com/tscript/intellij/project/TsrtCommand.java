@@ -11,7 +11,8 @@ public enum TsrtCommand {
     ROOT("root", "Additional root directory in which the VM looks up imported modules.", true, true),
     PACKAGE("package", "Includes a directory, e.g. the tdk (its .tsrt files and source directories).", true, true),
     NATIVE("native", "Fully qualified Java class name of a native function implementation.", false, true),
-    JIT("jit", "Enables ('on') or disables ('off') the JIT compiler.", false, false);
+    JIT("jit", "Enables ('on') or disables ('off') the JIT compiler.", false, false),
+    CHECKSTYLE("checkstyle", "Enables ('on') or disables ('off', the default) the style checks of the reference implementation: indentation, braces and names.", false, false);
 
     public final String keyword;
     public final String description;
