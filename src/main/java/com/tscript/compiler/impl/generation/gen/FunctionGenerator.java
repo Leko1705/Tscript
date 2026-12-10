@@ -438,6 +438,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     public Void visitMemberAccess(TCMemberAccessTree node, Void unused) {
 
         if (node.expression instanceof ThisTree){
+            stackGrows();
+            newLine(node);
             func.getInstructions().add(new LoadInternal(node.sym.address));
             return null;
         }

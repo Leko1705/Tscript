@@ -28,6 +28,10 @@ public class Errors {
         return new CompileException("native constructors can only be declared in the Tscript prelude", location, Phase.CHECKING);
     }
 
+    public static CompileException canNotAccessOuterLocal(String name, Location location){
+        return new CompileException("can not access '" + name + "': local variables of an enclosing function are not accessible (pass it as a parameter or use a closure)", location, Phase.CHECKING);
+    }
+
     public static CompileException constantMustBeInitialized(Location location){
         return new CompileException("constant must be initialized", location, Phase.CHECKING);
     }

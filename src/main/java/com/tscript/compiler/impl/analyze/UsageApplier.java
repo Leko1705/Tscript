@@ -209,6 +209,9 @@ public class UsageApplier {
                     node.sym = new Symbol.Builtin(node.name, node.location);
                     return null;
                 }
+                else if (findInaccessibleOuterLocal(scope, node.name) != null) {
+                    throw Errors.canNotAccessOuterLocal(node.getName(), node.location);
+                }
                 else {
                     throw Errors.canNotFindSymbol(node.getName(), node.location);
                 }
@@ -330,7 +333,9 @@ public class UsageApplier {
         public Symbol visitFunction(Scope.FunctionScope scope) {
             Symbol sym = scope.symbols.get(name);
             if (sym != null) return sym;
-            return scope.enclosing.accept(this);
+            // the local variables of enclosing functions are not accessible:
+            // continue with the next class, namespace or global scope
+            return skipEnclosingFunctionScopes(scope.enclosing).accept(this);
         }
 
         @Override
@@ -360,6 +365,43 @@ public class UsageApplier {
 
     }
 
+
+    /**
+     * Returns the first scope, starting at the given one, that does not belong to a function
+     * (local scopes of functions, function scopes and lambda scopes are skipped).
+     */
+    static Scope skipEnclosingFunctionScopes(Scope scope){
+        while (scope != null && belongsToFunction(scope))
+            scope = scope.enclosing;
+        return scope;
+    }
+
+    private static boolean belongsToFunction(Scope scope){
+        for (Scope s = scope; s != null; s = s.enclosing){
+            switch (s.kind){
+                case FUNCTION, LAMBDA: return true;
+                case CLASS, GLOBAL: return false;
+                default: break;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Finds a symbol that is declared in an enclosing function of the given function scope,
+     * i.e. a local variable that can not be accessed by the given function.
+     */
+    private static Symbol findInaccessibleOuterLocal(Scope scope, String name){
+        Scope s = scope;
+        boolean inNestedFunction = false;
+        for (; s != null && s.kind != Scope.Kind.CLASS && s.kind != Scope.Kind.GLOBAL; s = s.enclosing){
+            if (inNestedFunction && s.symbols.containsKey(name))
+                return s.symbols.get(name);
+            if (s.kind == Scope.Kind.FUNCTION || s.kind == Scope.Kind.LAMBDA)
+                inNestedFunction = true;
+        }
+        return null;
+    }
 
     private record SuperSymbolResolver(String name) implements Scope.Visitor<Symbol> {
 

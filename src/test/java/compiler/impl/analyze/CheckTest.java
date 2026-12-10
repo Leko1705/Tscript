@@ -378,6 +378,9 @@ public class CheckTest {
         try {
             compiler.run(new ByteArrayInputStream(code.getBytes()), System.out, null);
         }
+        catch (AssertionError e) {
+            throw new AssertionError("\n"+code, e);
+        }
         catch (CompileException e) {
             if (shouldPass)
                 throw new AssertionError("\n"+code, e);
