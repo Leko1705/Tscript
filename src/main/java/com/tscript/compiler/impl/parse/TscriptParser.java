@@ -14,8 +14,14 @@ import static com.tscript.compiler.impl.parse.TscriptTokenType.*;
 public class TscriptParser implements Parser {
 
     public static TscriptParser getDefaultSetup(InputStream in){
+        return getDefaultSetup(in, null);
+    }
+
+    /** @param file the file if it is not the compiled file itself (an included file), else null */
+    public static TscriptParser getDefaultSetup(InputStream in, String file){
         UnicodeReader reader = new UnicodeReader(in);
-        Lexer<TscriptTokenType> lexer = new TscriptScanner(reader);
+        TscriptScanner lexer = new TscriptScanner(reader);
+        lexer.setFile(file);
         return new TscriptParser(lexer);
     }
 

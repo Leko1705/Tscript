@@ -23,6 +23,22 @@ public interface Module extends TObject {
         return null;
     }
 
+    /** Bits of the line in a NEW_LINE operand; the bits above number the included file (0: own file). */
+    int LINE_BITS = 20;
+
+    /** The line of a NEW_LINE operand (see {@link #LINE_BITS}). */
+    static int lineOf(int encodedLine) {
+        return encodedLine < 0 ? encodedLine : encodedLine & ((1 << LINE_BITS) - 1);
+    }
+
+    /**
+     * Debug info: the source file of a NEW_LINE operand if the line is in a file included by
+     * this module's source, else {@code null} (the line is in {@link #getSourceFile()}).
+     */
+    default String includedFileOf(int encodedLine) {
+        return null;
+    }
+
     @Override
     default String getDisplayName() {
         return "Module<" + getCanonicalPath() + ">";

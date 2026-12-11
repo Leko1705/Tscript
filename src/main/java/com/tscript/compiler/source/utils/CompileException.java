@@ -16,6 +16,10 @@ public class CompileException extends RuntimeException {
     }
 
     public CompileException(String msg, Location location, Phase phase, String file){
+        this(msg, location, phase, file != null ? file : location != null ? location.file() : null, 0);
+    }
+
+    private CompileException(String msg, Location location, Phase phase, String file, int unused){
         super(format(msg, location) + (file != null ? " in " + file : ""));
         this.message = msg;
         this.location = location;

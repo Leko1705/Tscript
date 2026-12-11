@@ -126,11 +126,12 @@ public final class DebugController implements DebugSession {
     }
 
     private boolean hitsBreakPoint(TThread thread, VirtualFrame frame, int line) {
-        Set<BreakPoint> candidates = breakPoints.get(line);
+        Set<BreakPoint> candidates = breakPoints.get(Module.lineOf(line));
         if (candidates == null || candidates.isEmpty()) return false;
         Module module = frame.getModule();
+        String included = module.includedFileOf(line);
         for (BreakPoint breakPoint : candidates) {
-            if (!isAt(breakPoint.location, module)) continue;
+            if (included != null ? !isFile(breakPoint.location, included) : !isAt(breakPoint.location, module)) continue;
             if (breakPoint.condition == null) return true;
             try {
                 TObject result = evaluateOn(thread, scopeOf(frame), breakPoint.condition);
@@ -144,9 +145,18 @@ public final class DebugController implements DebugSession {
         return false;
     }
 
+    /** The source file of a line of the module: an included file or the module's own source. */
+    private static String sourceFileOf(Module module, int encodedLine) {
+        String included = module.includedFileOf(encodedLine);
+        return included != null ? included : module.getSourceFile();
+    }
+
     private static boolean isAt(String location, Module module) {
         if (location.equals(module.getCanonicalPath())) return true;
-        String source = module.getSourceFile();
+        return isFile(location, module.getSourceFile());
+    }
+
+    private static boolean isFile(String location, String source) {
         if (source == null) return false;
         try {
             return Path.of(location).toAbsolutePath().normalize().equals(Path.of(source).toAbsolutePath().normalize());
@@ -181,8 +191,8 @@ public final class DebugController implements DebugSession {
         Module module = frame == null ? null : frame.getModule();
         StopEvent event = new StopEvent(thread.getId(), reason,
                 module == null ? null : module.getCanonicalPath(),
-                module == null ? null : module.getSourceFile(),
-                frame == null ? -1 : frame.line(),
+                module == null ? null : sourceFileOf(module, frame.line()),
+                frame == null ? -1 : Module.lineOf(frame.line()),
                 error);
         Thread notifier = new Thread(() -> {
             try {
@@ -344,7 +354,7 @@ public final class DebugController implements DebugSession {
             if (frame instanceof VirtualFrame vframe) {
                 Module module = vframe.getModule();
                 infos.add(new FrameInfo(i, vframe.getMetadata().name(), module.getCanonicalPath(),
-                        module.getSourceFile(), vframe.line(), false));
+                        sourceFileOf(module, vframe.line()), Module.lineOf(vframe.line()), false));
             }
             else {
                 infos.add(new FrameInfo(i, frame.getMetadata().name(), null, null, -1, true));

@@ -105,6 +105,8 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         LoadedTypeArea typeArea = loadTypes(reader, functionArea, canonicalPath, moduleProxy);
         NativeDeclaration[] natives = loadNatives(reader);
         String sourceFile = reader.readString();
+        String[] includedFiles = new String[Conversion.from2Bytes(reader.read(), reader.read())];
+        for (int i = 0; i < includedFiles.length; i++) includedFiles[i] = reader.readString();
 
         moduleProxy.module = new LoadedModule(
                 file.getPath(),
@@ -117,7 +119,8 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
                 functionArea,
                 typeArea,
                 natives,
-                sourceFile.isEmpty() ? null : sourceFile);
+                sourceFile.isEmpty() ? null : sourceFile,
+                includedFiles);
 
         return moduleProxy;
     }

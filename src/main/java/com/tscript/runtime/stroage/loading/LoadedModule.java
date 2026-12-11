@@ -35,6 +35,7 @@ public class LoadedModule implements Module {
     private final TypeArea typeArea;
     private final NativeDeclaration[] natives;
     private final String sourceFile;
+    private final String[] includedFiles;
 
 
     public LoadedModule(String path,
@@ -47,7 +48,8 @@ public class LoadedModule implements Module {
                         FunctionArea functionArea,
                         TypeArea typeArea,
                         NativeDeclaration[] natives,
-                        String sourceFile) {
+                        String sourceFile,
+                        String[] includedFiles) {
         this.path = path;
         this.canonicalPath = canonicalPath;
         this.major = major;
@@ -62,6 +64,7 @@ public class LoadedModule implements Module {
         this.typeArea = typeArea;
         this.natives = natives;
         this.sourceFile = sourceFile;
+        this.includedFiles = includedFiles;
     }
 
     @Override
@@ -102,6 +105,13 @@ public class LoadedModule implements Module {
     @Override
     public String getSourceFile() {
         return sourceFile;
+    }
+
+    @Override
+    public String includedFileOf(int encodedLine) {
+        if (encodedLine < 0) return null;
+        int index = (encodedLine >>> LINE_BITS) - 1;
+        return index >= 0 && index < includedFiles.length ? includedFiles[index] : null;
     }
 
     @Override

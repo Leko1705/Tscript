@@ -32,6 +32,14 @@ public interface CompiledFile extends CompiledUnit {
 
     void setSourceFile(String path);
 
+    /**
+     * Debug info: the included files whose code was compiled into this module; a NEW_LINE line
+     * with file number {@code n > 0} (the bits above the lowest 20) is in the file {@code n-1}.
+     */
+    default List<String> getIncludedFiles() {
+        return List.of();
+    }
+
 
 
 }

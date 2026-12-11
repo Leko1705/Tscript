@@ -46,6 +46,11 @@ public class ModuleProxy implements Module {
     }
 
     @Override
+    public String includedFileOf(int encodedLine) {
+        return module.includedFileOf(encodedLine);
+    }
+
+    @Override
     public int getMinorVersion() {
         return module.getMinorVersion();
     }

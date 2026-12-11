@@ -1,5 +1,7 @@
 package com.tscript.runtime.core;
 
+import com.tscript.runtime.stroage.Module;
+
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.tni.NativeObject;
@@ -94,8 +96,10 @@ public class TThread extends Thread implements Environment, NativeObject {
 
                 if (frame.getMetadata().isVirtual()) {
                     VirtualFrame vframe = (VirtualFrame) frame;
-                    s += " near line " + vframe.line();
+                    s += " near line " + Module.lineOf(vframe.line());
                     s += " in module: " + vframe.getModule().getCanonicalPath();
+                    String included = vframe.getModule().includedFileOf(vframe.line());
+                    if (included != null) s += " (file: " + included + ")";
                 }
                 else {
                     s += "in native imageKey";
@@ -201,10 +205,22 @@ public class TThread extends Thread implements Environment, NativeObject {
         while (shadowSize > 0 && shadowDepths[shadowSize - 1] >= depth) {
             VirtualFunction.VirtualMetadata metadata = shadowMetadata[--shadowSize];
             shadowMetadata[shadowSize] = null;
-            errorLog.append("in ").append(metadata.name()).append(" (");
-            errorLog.append("line: ").append(shadowLines[shadowSize]).append("; ");
-            errorLog.append("module: ").append(metadata.module().getCanonicalPath()).append(")\n");
+            errorLog.append("in ").append(metadata.name()).append(" ");
+            appendLocation(errorLog, metadata.module(), shadowLines[shadowSize]);
+            errorLog.append("\n");
         }
+    }
+
+    /**
+     * Appends {@code (line: 3; module: utils)}, and {@code ; file: <path>} if the line is in a
+     * file included by the module's source.
+     */
+    private static void appendLocation(StringBuilder log, Module module, int encodedLine) {
+        log.append("(line: ").append(Module.lineOf(encodedLine)).append("; ");
+        log.append("module: ").append(module.getCanonicalPath());
+        String included = module.includedFileOf(encodedLine);
+        if (included != null) log.append("; file: ").append(included);
+        log.append(")");
     }
 
     private void discardShadowFrames(int depth) {
@@ -370,8 +386,8 @@ public class TThread extends Thread implements Environment, NativeObject {
             Frame frame = frameStack.remove();
             errorLog.append("in ").append(frame.getMetadata().name());
             if (frame instanceof VirtualFrame vframe) {
-                errorLog.append(" (line: ").append(vframe.line()).append("; ");
-                errorLog.append("module: ").append(vframe.getModule().getCanonicalPath()).append(")");
+                errorLog.append(" ");
+                appendLocation(errorLog, vframe.getModule(), vframe.line());
             }
             else {
                 errorLog.append(" (native)");

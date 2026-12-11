@@ -23,6 +23,8 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
                     'A', 'B', 'C', 'D', 'E', 'F', 'a', 'b', 'c', 'd', 'e', 'f');
 
     private int line = 1;
+    /** the file being scanned if it is not the compiled file itself (an included file), else null */
+    private String file;
 
     private int startPos = 0, endPos = 0;
 
@@ -30,6 +32,11 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     private final UnicodeReader reader;
 
     private final Deque<Token<TscriptTokenType>> queue = new ArrayDeque<>();
+
+    /** Marks the locations of all tokens as located in the given (included) file. */
+    public void setFile(String file) {
+        this.file = file;
+    }
 
     public TscriptScanner(UnicodeReader reader) {
         this.reader = reader;
@@ -77,12 +84,12 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
 
 
     private Location createLocation(){
-        return new Location(startPos, endPos, line);
+        return new Location(startPos, endPos, line, file);
     }
 
     private Token<TscriptTokenType> getEOF(){
         int start = endPos != 0 ? endPos-1 : 0;
-        return new SimpleToken<>(new Location(start, endPos, line), null, TscriptTokenType.EOF);
+        return new SimpleToken<>(new Location(start, endPos, line, file), null, TscriptTokenType.EOF);
     }
 
     private Token<TscriptTokenType> scan(){
@@ -103,7 +110,7 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
         Token<TscriptTokenType> token = scanSpecial();
         if (token != null) return token;
 
-        Location location = new Location(endPos-1, endPos, line);
+        Location location = new Location(endPos-1, endPos, line, file);
         char c = consumeChar();
         throw  Errors.unexpectedToken(location, c);
     }
@@ -223,10 +230,10 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
 
         while (true) {
             if (!reader.hasNext())
-                throw Errors.missingSymbol(new Location(Math.max(0, endPos-1), endPos, line), "\"");
+                throw Errors.missingSymbol(new Location(Math.max(0, endPos-1), endPos, line, file), "\"");
             char c = peekChar();
             if (c == '\n' || c == '\r')
-                throw Errors.unterminatedString(new Location(startPos, endPos, line));
+                throw Errors.unterminatedString(new Location(startPos, endPos, line, file));
             consumeChar();
             if (c == '"')
                 return new SimpleToken<>(createLocation(), buffer.toString(), TscriptTokenType.STRING);
@@ -243,7 +250,7 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
      */
     private char scanEscapeSequence() {
         if (!reader.hasNext())
-            throw Errors.missingSymbol(new Location(Math.max(0, endPos-1), endPos, line), "\"");
+            throw Errors.missingSymbol(new Location(Math.max(0, endPos-1), endPos, line, file), "\"");
         int escapeStart = endPos - 1;
         char c = consumeChar();
         return switch (c) {
@@ -261,13 +268,13 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
                     char d = peekChar();
                     int digit = Character.digit(d, 16);
                     if (digit < 0 || !reader.hasNext())
-                        throw Errors.invalidUnicodeEscape(new Location(escapeStart, endPos, line));
+                        throw Errors.invalidUnicodeEscape(new Location(escapeStart, endPos, line, file));
                     consumeChar();
                     code = code * 16 + digit;
                 }
                 yield (char) code;
             }
-            default -> throw Errors.invalidEscapeCharacter(new Location(escapeStart, endPos, line), c);
+            default -> throw Errors.invalidEscapeCharacter(new Location(escapeStart, endPos, line, file), c);
         };
     }
 

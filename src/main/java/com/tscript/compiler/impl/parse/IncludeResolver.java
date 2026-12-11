@@ -93,7 +93,7 @@ public final class IncludeResolver {
             try (InputStream in = text != null
                     ? new java.io.ByteArrayInputStream(text.getBytes(java.nio.charset.StandardCharsets.UTF_8))
                     : Files.newInputStream(path)) {
-                includedTree = TscriptParser.getDefaultSetup(in).parseProgram();
+                includedTree = TscriptParser.getDefaultSetup(in, path.toString()).parseProgram();
             }
             catch (CompileException e) {
                 throw e.file != null ? e : new CompileException(e.message, e.location, e.phase, path.toString());

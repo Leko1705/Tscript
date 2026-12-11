@@ -23,6 +23,32 @@ public class CompFile implements CompiledFile {
     public final Set<CompClass> classes = new HashSet<>();
     public final List<CompiledNative> natives = new ArrayList<>();
     private String sourceFile = "";
+    /** the included files whose code is part of this module (debug info) */
+    private final List<String> includedFiles = new ArrayList<>();
+
+    /** Bits of a line number in {@link #encodeLine(int, String)}; the bits above hold the file. */
+    public static final int LINE_BITS = 20;
+
+    /**
+     * The line number as stored in NEW_LINE: the lower {@link #LINE_BITS} bits are the line,
+     * the bits above are 0 for the module's own source file, else 1 + the index of the
+     * included file in {@link #getIncludedFiles()}.
+     */
+    public int encodeLine(int line, String file) {
+        if (file == null) return line;
+        int index = includedFiles.indexOf(file);
+        if (index < 0) {
+            index = includedFiles.size();
+            includedFiles.add(file);
+        }
+        if (index + 1 >= (1 << (31 - LINE_BITS)) || line >= (1 << LINE_BITS)) return line;
+        return ((index + 1) << LINE_BITS) | line;
+    }
+
+    @Override
+    public List<String> getIncludedFiles() {
+        return includedFiles;
+    }
 
     @Override
     public String getModuleName() {
@@ -39,7 +65,7 @@ public class CompFile implements CompiledFile {
         // major version 3: modules contain a native table, LOAD_NATIVE indexes into it
         // major version 4: debug info (local variable tables, source file)
         // major version 5: EXTEND has a flags operand, native classes
-        return new Version(0, 6);
+        return new Version(0, 7);
     }
 
     @Override

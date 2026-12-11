@@ -28,7 +28,9 @@ final class TestProjects {
         Path root = Files.createTempDirectory("tscript-test");
         Path src = Files.createDirectories(root.resolve("src"));
         for (Map.Entry<String, String> source : sources.entrySet()) {
-            Files.writeString(src.resolve(source.getKey()), source.getValue());
+            Path file = src.resolve(source.getKey());
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, source.getValue());
         }
         List<String> lines = new ArrayList<>(List.of(
                 "src " + src,

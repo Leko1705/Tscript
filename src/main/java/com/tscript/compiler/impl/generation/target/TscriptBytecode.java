@@ -104,6 +104,11 @@ public class TscriptBytecode
 
         // debug info
         write(file.getSourceFile());
+        List<String> includedFiles = file.getIncludedFiles();
+        write(Conversion.to2Bytes(includedFiles.size()));
+        for (String included : includedFiles) {
+            write(included);
+        }
     }
 
     private void writeParameters(List<CompiledFunction.Parameter> parameters) {

@@ -517,6 +517,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         stackShrinks();
 
         scan(node.thenStatement, null);
+        forgetLine();
 
         if (node.getElseStatement() == null) {
             branchIf.address = func.getInstructions().size();
@@ -526,6 +527,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             int ifEndIndex = func.getInstructions().size();
 
             scan(node.elseStatement, null);
+            forgetLine();
             int elseEndIndex = func.getInstructions().size();
 
             branchIf.address = ifEndIndex;
@@ -565,6 +567,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             stackShrinks();
 
             scan(caseTree.statement, null);
+            forgetLine();
             branch.address = func.getInstructions().size();
         }
 
@@ -577,6 +580,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         pushCfg(new ArrayList<>(), false);
         scan(node.defaultCase, null);
         List<LoopFlowAction> defaultActions = popCfg();
+        forgetLine();
 
         if (!caseActions.isEmpty()) {
             Goto skipPads = new Goto(0);
@@ -646,6 +650,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitDoWhileLoop(TCDoWhileTree node, Void unused) {
         int headerAddress = func.getInstructions().size();
+        forgetLine();
 
         pushCfg(new LinkedList<>(), true);
 
@@ -654,6 +659,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         List<LoopFlowAction> loopCFActions = popCfg();
 
         int conditionStartAddress = func.getInstructions().size();
+        forgetLine(); // reached by continue as well
+        newLine(node.condition);
         scan(node.condition, null);
         func.getInstructions().add(new BranchIfTrue(headerAddress));
         stackShrinks();
@@ -667,6 +674,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
                 instruction.address = conditionStartAddress;
             }
         }
+        forgetLine();
 
         return null;
     }
@@ -685,6 +693,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         // get itr from top of stack -> no growth or shrink
 
         int jumpBackAddr = func.getInstructions().size();
+        forgetLine();
         AddressedInstruction branchItr = new BranchItr(0);
         func.getInstructions().add(branchItr);
 
@@ -719,6 +728,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             func.getInstructions().add(new Pop());
         }
         branchItr.address = func.getInstructions().size();
+        forgetLine();
 
         stackShrinks(); // pop the iterator implicitly
 
@@ -755,11 +765,13 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         func.getInstructions().add(new StoreLocal(asLocalAddress(exVarAddr)));
         stackShrinks();
 
+        forgetLine();
         openScope();
         declareLocal(node.exceptionVar.sym.name, exVarAddr);
         scan(node.catchStatement, null);
         closeScope();
         goto_.address = func.getInstructions().size();
+        forgetLine();
 
         return null;
     }
@@ -883,12 +895,26 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         return null;
     }
 
+    /**
+     * Records the line (and the file, for code of included files) of the tree in the frame,
+     * if it differs from the one recorded last on this path (see {@link #forgetLine()}).
+     */
     void newLine(Tree tree){
-        int newLine = tree.getLocation().line();
-        if (newLine > line){
+        com.tscript.compiler.source.utils.Location location = tree.getLocation();
+        if (location.line() <= 0) return; // generated code without a source line
+        int newLine = context.getFile().encodeLine(location.line(), location.file());
+        if (newLine != line){
             line = newLine;
             func.getInstructions().add(new NewLine(line));
         }
+    }
+
+    /**
+     * Called where control flow joins or jumps back (loop heads, after branches): the line
+     * recorded at runtime depends on the path taken, so the next line is recorded again.
+     */
+    private void forgetLine() {
+        line = -1;
     }
 
     public void stackGrows(){
