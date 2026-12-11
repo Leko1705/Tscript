@@ -97,7 +97,8 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
     public void testBundledTdkIsExtracted() throws Exception {
         Path dir = TscriptTdk.getDirectory();
         assertTrue(Files.isRegularFile(dir.resolve("std.tscript")));
-        assertTrue(Files.isRegularFile(dir.resolve("libs/threading.tsrt")));
+        // the natives of std are part of the runtime: the tdk needs no project files for them
+        assertFalse(Files.exists(dir.resolve("libs/threading.tsrt")));
         assertEquals(dir, TscriptTdk.getDirectory());
     }
 

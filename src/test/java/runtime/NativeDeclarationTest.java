@@ -98,7 +98,7 @@ public class NativeDeclarationTest {
             print(Type.isOfType(1, Integer));
             try print(1, 2); catch var e do print(e);
 
-            # natives of the tdk, registered by its .tsrt files
+            # natives of the tdk (builtin natives of std), still found when declared in another module
             native function isJavaType(type);
             print(isJavaType(1));
             """;

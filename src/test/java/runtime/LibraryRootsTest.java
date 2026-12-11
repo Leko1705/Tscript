@@ -1,0 +1,329 @@
+package runtime;
+
+import com.tscript.library.TscriptLibraries;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.stream.Stream;
+
+/**
+ * Modules and packages of the library roots {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH}
+ * (here set by the system properties {@code tscript.home} and {@code tscript.path}).
+ */
+public class LibraryRootsTest {
+
+    private Path home;
+    private Path path;
+
+    @BeforeEach
+    public void createRoots() throws IOException {
+        home = Files.createTempDirectory("tscript-home");
+        path = Files.createTempDirectory("tscript-path");
+        System.setProperty(TscriptLibraries.HOME_PROPERTY, home.toString());
+        System.setProperty(TscriptLibraries.PATH_PROPERTY, path.toString());
+    }
+
+    @AfterEach
+    public void clearRoots() {
+        System.clearProperty(TscriptLibraries.HOME_PROPERTY);
+        System.clearProperty(TscriptLibraries.PATH_PROPERTY);
+    }
+
+    private static void write(Path root, String file, String text) throws IOException {
+        Path target = root.resolve(file);
+        Files.createDirectories(target.getParent());
+        Files.writeString(target, text);
+    }
+
+    private static String run(String main) throws IOException {
+        return TestProjects.run(Map.of("main.tscript", main));
+    }
+
+    // ------------------------------------------------------------------ lookup
+
+    @Test
+    public void singleFileModule() throws Exception {
+        write(path, "colors.tscript", "function red() { return \"#f00\"; }\n");
+        Assertions.assertEquals("#f00\nexit code: 0\n", run("import colors;\nprint(colors.red());\n"));
+    }
+
+    @Test
+    public void packagesAndTheirModules() throws Exception {
+        write(path, "regex/__init__.tscript", "module regex;\nfunction name() { return \"regex\"; }\n");
+        write(path, "regex/foo.tscript", "module regex.foo;\nfunction name() { return \"regex.foo\"; }\n");
+        write(path, "regex/re/bar.tscript", "function name() { return \"regex.re.bar\"; }\n");
+        Assertions.assertEquals("regex\nregex.foo\nregex.re.bar\nregex.foo\nexit code: 0\n", run("""
+                import regex;
+                import regex.foo;
+                from regex.re import bar;
+                from regex.foo import name;
+                print(regex.name());
+                print(foo.name());
+                print(bar.name());
+                print(name());
+                """));
+    }
+
+    @Test
+    public void aModuleNamedLikeItsPackage() throws Exception {
+        // with __init__.tscript as the package's module, regex/regex.tscript is a module of its own
+        write(path, "regex/__init__.tscript", "function name() { return \"regex\"; }\n");
+        write(path, "regex/regex.tscript", "function name() { return \"regex.regex\"; }\n");
+        Assertions.assertEquals("regex.regex\nexit code: 0\n", run("import regex.regex;\nprint(regex.name());\n"));
+        Assertions.assertEquals("regex\nexit code: 0\n", run("import regex;\nprint(regex.name());\n"));
+    }
+
+    @Test
+    public void initIsNoModuleName() throws Exception {
+        write(path, "regex/__init__.tscript", "function name() { return \"regex\"; }\n");
+        String output = run("import regex.__init__;\n");
+        // regex is imported, but __init__ is no name of a module (nor a member of regex)
+        Assertions.assertTrue(output.contains("no member '__init__'"), output);
+        Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
+    }
+
+    @Test
+    public void folderWithoutInitIsNoModule() throws Exception {
+        write(path, "regex/re/bar.tscript", "function name() { return \"bar\"; }\n");
+        Assertions.assertEquals("bar\nexit code: 0\n", run("import regex.re.bar;\nprint(bar.name());\n"));
+        String output = run("import regex.re;\n");
+        Assertions.assertTrue(output.contains("can not find module 'regex.re'"), output);
+    }
+
+    @Test
+    public void homeBeforePath() throws Exception {
+        write(home, "colors.tscript", "function where() { return \"home\"; }\n");
+        write(path, "colors.tscript", "function where() { return \"path\"; }\n");
+        Assertions.assertEquals("home\nexit code: 0\n", run("import colors;\nprint(colors.where());\n"));
+    }
+
+    @Test
+    public void severalPathEntries() throws Exception {
+        Path second = Files.createTempDirectory("tscript-path2");
+        System.setProperty(TscriptLibraries.PATH_PROPERTY, path + File.pathSeparator + "/does/not/exist" + File.pathSeparator + second);
+        write(second, "colors.tscript", "function where() { return \"second\"; }\n");
+        Assertions.assertEquals("second\nexit code: 0\n", run("import colors;\nprint(colors.where());\n"));
+    }
+
+    @Test
+    public void projectBeforeLibraries() throws Exception {
+        write(path, "colors.tscript", "function where() { return \"library\"; }\n");
+        Assertions.assertEquals("project\nexit code: 0\n", TestProjects.run(Map.of(
+                "main.tscript", "import colors;\nprint(colors.where());\n",
+                "colors.tscript", "function where() { return \"project\"; }\n")));
+    }
+
+    @Test
+    public void libraryModulesImportEachOther() throws Exception {
+        write(path, "json/__init__.tscript", "import json.parse;\nfunction run() { return parse.it(); }\n");
+        write(path, "json/parse.tscript", "import colors;\nfunction it() { return \"parsed \" + colors.red(); }\n");
+        write(home, "colors.tscript", "function red() { return \"red\"; }\n");
+        Assertions.assertEquals("parsed red\nexit code: 0\n", run("import json;\nprint(json.run());\n"));
+    }
+
+    @Test
+    public void membersOfModulesAreStillImported() throws Exception {
+        write(path, "colors.tscript", "var red = \"#f00\";\nclass Color { public: function name() { return \"color\"; } }\n");
+        Assertions.assertEquals("#f00\ncolor\nexit code: 0\n", run("""
+                import colors.red;
+                from colors import Color;
+                print(red);
+                print(Color().name());
+                """));
+    }
+
+    @Test
+    public void ambiguousModule() throws Exception {
+        write(path, "regex.tscript", "function a() {}\n");
+        write(path, "regex/__init__.tscript", "function b() {}\n");
+        String output = run("import regex;\n");
+        Assertions.assertTrue(output.contains("'regex' is ambiguous"), output);
+        Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
+    }
+
+    @Test
+    public void moduleDeclarationMustMatchTheLocation() throws Exception {
+        write(path, "regex/foo.tscript", "module foo;\nfunction a() {}\n");
+        String output = run("import regex.foo;\n");
+        Assertions.assertTrue(output.contains("declared as 'foo'") && output.contains("module regex.foo;"), output);
+        Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
+    }
+
+    @Test
+    public void missingModule() throws Exception {
+        String output = run("import nothing.here;\n");
+        Assertions.assertTrue(output.contains("can not find module 'nothing.here'"), output);
+    }
+
+    // ------------------------------------------------------------------ include
+
+    @Test
+    public void includeFromTheLibraries() throws Exception {
+        write(path, "snippets/colors.tscript", "var red = \"#f00\";\n");
+        write(path, "regex/__init__.tscript", "function matches() { return \"regex\"; }\n");
+        write(path, "tools.tscript", "function tool() { return \"tool\"; }\n");
+        Assertions.assertEquals("#f00\nregex\ntool\nexit code: 0\n", run("""
+                include "snippets/colors";
+                include "regex";
+                include "tools.tscript";
+                print(red);
+                print(matches());
+                print(tool());
+                """));
+    }
+
+    @Test
+    public void includeRelativeWithoutExtension() throws Exception {
+        Assertions.assertEquals("help\nexit code: 0\n", TestProjects.run(Map.of(
+                "main.tscript", "include \"helpers\";\nprint(help());\n",
+                "helpers.tscript", "function help() { return \"help\"; }\n")));
+    }
+
+    @Test
+    public void includeNotFoundNamesTheLibraryRoots() throws Exception {
+        String output = run("include \"nothing\";\n");
+        Assertions.assertTrue(output.contains("included file 'nothing' not found") && output.contains(path.toString()), output);
+    }
+
+    // ------------------------------------------------------------------ natives
+
+    @Test
+    public void nativesOfAPackage() throws Exception {
+        write(path, "maths/__init__.tscript", "native function twice(x);\n");
+        write(path, "maths/extra.tscript", "native function twice(x);\nfunction quadruple(x) { return twice(twice(x)); }\n");
+        writeNativesJar(path.resolve("maths/bin/maths.jar"), "maths", "mathsnatives");
+        Assertions.assertEquals("42\n84\nexit code: 0\n", run("""
+                import maths;
+                import maths.extra;
+                print(maths.twice(21));
+                print(extra.quadruple(21));
+                """));
+    }
+
+    @Test
+    public void nativesOfASingleFileModule() throws Exception {
+        write(path, "colors.tscript", "native function twice(x);\n");
+        writeNativesJar(path.resolve("colors.jar"), "colors", "colorsnatives");
+        Assertions.assertEquals("8\nexit code: 0\n", run("import colors;\nprint(colors.twice(4));\n"));
+    }
+
+    @Test
+    public void nativesOfIncludedFiles() throws Exception {
+        write(path, "maths/__init__.tscript", "native function twice(x);\n");
+        writeNativesJar(path.resolve("maths/natives/maths.jar"), "maths", "includednatives");
+        Assertions.assertEquals("6\nexit code: 0\n", run("include \"maths\";\nprint(twice(3));\n"));
+    }
+
+    @Test
+    public void nativesAreScopedToTheirModule() throws Exception {
+        write(path, "maths/__init__.tscript", "native function twice(x);\n");
+        writeNativesJar(path.resolve("maths/maths.jar"), "maths", "scopednatives");
+        String output = run("import maths;\nnative function twice(x);\nprint(twice(3));\n");
+        Assertions.assertTrue(output.contains("twice"), output);
+        Assertions.assertFalse(output.contains("6\n"), output);
+    }
+
+    @Test
+    public void nativesOfAnotherModuleAreRejected() throws Exception {
+        write(path, "maths/__init__.tscript", "native function twice(x);\n");
+        writeNativesJar(path.resolve("maths/maths.jar"), "other", "othernatives");
+        String output = run("import maths;\n");
+        Assertions.assertTrue(output.contains("'other', which is not part of the package"), output);
+        Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
+    }
+
+    @Test
+    public void stdFromTscriptHomeUsesTheBuiltinNatives() throws Exception {
+        Files.copy(Path.of("exampleProject/tdk/std.tscript"), home.resolve("std.tscript"));
+        Assertions.assertEquals("in thread\nexit code: 0\n", run("""
+                import std.Thread;
+                var t = Thread(function() { print("in thread"); });
+                t.start();
+                """));
+    }
+
+    /**
+     * Writes a jar with the native function {@code twice} and a {@code NativeModule} service for
+     * the module.
+     */
+    private static void writeNativesJar(Path jar, String module, String javaPackage) throws IOException {
+        Path sources = Files.createTempDirectory("natives-src");
+        Path classes = Files.createTempDirectory("natives-classes");
+        Path dir = Files.createDirectories(sources.resolve(javaPackage));
+        Files.writeString(dir.resolve("Twice.java"), """
+                package %s;
+                import com.tscript.runtime.tni.*;
+                import com.tscript.runtime.typing.*;
+                import java.util.List;
+                public final class Twice extends NativeFunction {
+                    public String getName() { return "twice"; }
+                    public TObject evaluate(Environment env, List<TObject> arguments) {
+                        return new TInteger(2 * ((TInteger) arguments.get(0)).getValue());
+                    }
+                }
+                """.formatted(javaPackage));
+        Files.writeString(dir.resolve("Natives.java"), """
+                package %s;
+                import com.tscript.runtime.tni.*;
+                public final class Natives implements NativeModule {
+                    public String module() { return "%s"; }
+                    public void register(NativeRegistry registry) { registry.function(new Twice()); }
+                }
+                """.formatted(javaPackage, module));
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        int result = compiler.run(null, null, null, "-d", classes.toString(),
+                "-cp", System.getProperty("java.class.path"),
+                dir.resolve("Twice.java").toString(), dir.resolve("Natives.java").toString());
+        Assertions.assertEquals(0, result, "natives do not compile");
+
+        Files.createDirectories(jar.getParent());
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+            try (Stream<Path> files = Files.walk(classes)) {
+                for (Path file : files.filter(Files::isRegularFile).toList()) {
+                    out.putNextEntry(new JarEntry(classes.relativize(file).toString().replace('\\', '/')));
+                    Files.copy(file, out);
+                    out.closeEntry();
+                }
+            }
+            out.putNextEntry(new JarEntry("META-INF/services/com.tscript.runtime.tni.NativeModule"));
+            OutputStream entry = out;
+            entry.write((javaPackage + ".Natives\n").getBytes());
+            out.closeEntry();
+        }
+    }
+
+    @Test
+    public void lookupRules() throws Exception {
+        write(path, "a/__init__.tscript", "");
+        write(path, "a/b.tscript", "");
+        write(path, "a/c/__init__.tscript", "");
+        write(path, "x.tscript", "");
+        Files.writeString(path.resolve("x.jar"), "");
+        Files.createDirectories(path.resolve("a/lib"));
+        Files.writeString(path.resolve("a/lib/one.jar"), "");
+        TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
+        Assertions.assertEquals(path.resolve("a/__init__.tscript").toRealPath(), libraries.findModule("a").source().toRealPath());
+        Assertions.assertEquals("a", libraries.findModule("a.c").packageName());
+        Assertions.assertEquals(List.of(path.resolve("a/lib/one.jar").toAbsolutePath().normalize()), libraries.findModule("a.b").nativeJars());
+        Assertions.assertEquals(List.of(path.resolve("x.jar").toAbsolutePath().normalize()), libraries.findModule("x").nativeJars());
+        Assertions.assertNull(libraries.findModule("a.__init__"));
+        Assertions.assertNull(libraries.findModule("nope"));
+        Assertions.assertEquals("a.c", libraries.moduleOf(path.resolve("a/c/__init__.tscript")).name());
+        Assertions.assertEquals("a.b", libraries.moduleOf(path.resolve("a/b.tscript")).name());
+        Assertions.assertEquals(path.resolve("a/b.tscript").toAbsolutePath().normalize(), libraries.findInclude("a/b"));
+        Assertions.assertNull(libraries.findInclude("../outside"));
+    }
+}

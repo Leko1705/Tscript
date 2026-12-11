@@ -1,7 +1,9 @@
 package com.tscript.projectfile;
 
+import com.tscript.runtime.tni.ModuleNatives;
 import com.tscript.runtime.tni.NativeClass;
 import com.tscript.runtime.tni.NativeFunction;
+import com.tscript.runtime.tni.NativeModules;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -193,6 +195,15 @@ public class ProjectFile {
 
     private final Set<String> sourcePaths = new HashSet<>();
 
+    /** the natives of library packages by module name */
+    private final Map<String, ModuleNatives> moduleNatives = new HashMap<>();
+
+    /** the library packages whose natives were added */
+    private final Set<String> loadedPackages = new HashSet<>();
+
+    /** the library packages whose files a module includes, by module name */
+    private final Map<String, Set<String>> includedPackages = new HashMap<>();
+
     private String fragmentPath;
 
     private String inspectionPath;
@@ -213,16 +224,94 @@ public class ProjectFile {
 
     private ProjectFile() {}
 
+    /**
+     * @param name the name of a native function
+     * @return its Java implementation of a {@code native} line of the project file (or of a package) or null
+     */
     public NativeFunction getNative(String name) {
         return natives.get(name);
     }
 
     /**
+     * The Java implementation of a native function declared in a module: registered for the
+     * module or a package it is part of ({@link com.tscript.runtime.tni.NativeModule}), for a
+     * library package whose files the module includes, builtin, or of a {@code native} line.
+     * @param module the module that declares the native function
+     * @param name the name of the native function
+     * @return the implementation or null
+     */
+    public NativeFunction getNative(String module, String name) {
+        NativeFunction result = lookup(module, natives -> natives.getFunction(name));
+        if (result == null) result = natives.get(name);
+        return result != null ? result : NativeModules.anyBuiltin(natives -> natives.getFunction(name));
+    }
+
+    /**
      * @param name the name of a native class, as declared in Tscript ({@code native class Name})
-     * @return its Java implementation or null
+     * @return its Java implementation of a {@code native} line of the project file (or of a package) or null
      */
     public NativeClass getNativeClass(String name) {
         return nativeClasses.get(name);
+    }
+
+    /** Like {@link #getNative(String, String)} for a native class. */
+    public NativeClass getNativeClass(String module, String name) {
+        NativeClass result = lookup(module, natives -> natives.getNativeClass(name));
+        if (result == null) result = nativeClasses.get(name);
+        return result != null ? result : NativeModules.anyBuiltin(natives -> natives.getNativeClass(name));
+    }
+
+    private <T> T lookup(String module, java.util.function.Function<ModuleNatives, T> getter) {
+        T result = NativeModules.lookup(moduleNatives, module, getter);
+        if (result != null) return result;
+        Set<String> included = module == null ? null : includedPackages.get(module);
+        if (included != null) {
+            for (ModuleNatives natives : moduleNatives.values()) {
+                for (String packageName : included) {
+                    if (natives.module().equals(packageName) || natives.module().startsWith(packageName + ".")) {
+                        result = getter.apply(natives);
+                        if (result != null) return result;
+                    }
+                }
+            }
+        }
+        return NativeModules.lookup(NativeModules.builtins(), module, getter);
+    }
+
+    /** The builtin native function of a module, for a program run without a project file. */
+    public static NativeFunction getBuiltinNative(String module, String name) {
+        NativeFunction result = NativeModules.lookup(NativeModules.builtins(), module, natives -> natives.getFunction(name));
+        return result != null ? result : NativeModules.anyBuiltin(natives -> natives.getFunction(name));
+    }
+
+    /** The builtin native class of a module, for a program run without a project file. */
+    public static NativeClass getBuiltinNativeClass(String module, String name) {
+        NativeClass result = NativeModules.lookup(NativeModules.builtins(), module, natives -> natives.getNativeClass(name));
+        return result != null ? result : NativeModules.anyBuiltin(natives -> natives.getNativeClass(name));
+    }
+
+    /**
+     * Adds the natives of a package of a library root (once per package).
+     * @param packageName the top-level package, e.g. {@code regex}
+     * @param jars its jars
+     * @throws IllegalStateException if the natives can not be loaded
+     */
+    public void addLibraryPackage(String packageName, List<Path> jars) {
+        if (!loadedPackages.add(packageName)) return;
+        NativeModules.loadPackage(packageName, jars, moduleNatives);
+    }
+
+    /**
+     * The module includes files of a library package: the natives declared in them are part of
+     * the module, their implementations are the ones of the package.
+     */
+    public void addIncludedPackage(String module, String packageName) {
+        includedPackages.computeIfAbsent(module, m -> new LinkedHashSet<>()).add(packageName);
+    }
+
+    /** Adds a directory with compiled modules. */
+    public void addRoot(File root) {
+        roots.add(root);
     }
 
     public File[] getRoots() {

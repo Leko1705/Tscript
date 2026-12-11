@@ -1,9 +1,12 @@
 package com.tscript.projectfile;
 
 import com.tscript.compiler.source.utils.CompileException;
+import com.tscript.compiler.tools.SourceScanner;
 import com.tscript.compiler.tools.SupportedTools;
 import com.tscript.compiler.tools.Tool;
 import com.tscript.compiler.tools.ToolFactory;
+import com.tscript.library.LibraryException;
+import com.tscript.library.TscriptLibraries;
 import com.tscript.runtime.VMFactory;
 import com.tscript.runtime.core.TscriptVM;
 import com.tscript.runtime.debugger.BreakPoint;
@@ -12,9 +15,7 @@ import com.tscript.runtime.debugger.Debugger;
 import java.io.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 public class ProjectFileRunner {
 
@@ -32,6 +33,11 @@ public class ProjectFileRunner {
         Tool compiler = ToolFactory.createDefaultTscriptCompiler();
         Tool inspector = ToolFactory.loadTool(SupportedTools.TSCRIPT_BC_INSPECTOR);
 
+        TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
+        // the names of the modules compiled from the project's sources and the imports of them
+        Set<String> provided = new HashSet<>();
+        Deque<String> imports = new ArrayDeque<>();
+
         try {
             deleteAll(projectFile.getFragmentPath());
             deleteAll(projectFile.getInspectionPath());
@@ -45,7 +51,14 @@ public class ProjectFileRunner {
                 for (Path path : files) {
                     File file = path.toFile();
                     try {
-                        compile(compiler, inspector, projectFile, file, checkstyle);
+                        File outFile = compile(compiler, inspector, projectFile, file, checkstyle);
+                        if (!libraries.isEmpty()) {
+                            String module = readModuleName(outFile);
+                            if (module != null) provided.add(module);
+                            SourceScanner.SourceInfo info = SourceScanner.scan(path);
+                            imports.addAll(info.imports());
+                            addIncludedPackages(projectFile, libraries, module, info.includedFiles());
+                        }
                     }
                     catch (CompileException e) {
                         reportCompileError(file, e);
@@ -53,8 +66,17 @@ public class ProjectFileRunner {
                     }
                 }
             }
+
+            if (!libraries.isEmpty() && projectFile.getFragmentPath() != null) {
+                int exitCode = compileLibraryModules(compiler, projectFile, libraries, provided, imports);
+                if (exitCode != 0) return exitCode;
+            }
         }
         catch (IOException e) {
+            System.err.println("error: " + e.getMessage());
+            return COMPILE_ERROR_EXIT_CODE;
+        }
+        catch (LibraryException | IllegalStateException e) {
             System.err.println("error: " + e.getMessage());
             return COMPILE_ERROR_EXIT_CODE;
         }
@@ -72,7 +94,7 @@ public class ProjectFileRunner {
     /** The exit code of a program that could not be compiled. */
     public static final int COMPILE_ERROR_EXIT_CODE = 1;
 
-    private static void compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file, boolean checkstyle) throws IOException {
+    private static File compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file, boolean checkstyle) throws IOException {
         File outFile = new File(projectFile.getFragmentPath() + File.separator + file.getName() + "c");
         outFile.getParentFile().mkdirs();
         String[] args = checkstyle
@@ -83,11 +105,84 @@ public class ProjectFileRunner {
         }
 
         if (projectFile.getInspectionPath() != null) {
-            outFile = new File(projectFile.getInspectionPath() + File.separator + file.getName() + "i");
-            outFile.getParentFile().mkdirs();
-            try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(outFile)) {
+            File inspectionFile = new File(projectFile.getInspectionPath() + File.separator + file.getName() + "i");
+            inspectionFile.getParentFile().mkdirs();
+            try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(inspectionFile)) {
                 inspector.run(in, out, new String[]{"--source", file.getAbsolutePath()});
             }
+        }
+        return outFile;
+    }
+
+    /** The directory in the output directory that the modules of the library roots are compiled to. */
+    public static final String LIBRARY_OUTPUT = "lib";
+
+    /**
+     * Compiles the modules of the library roots ({@code TSCRIPT_HOME}, {@code TSCRIPT_PATH})
+     * that the project imports (also indirectly) and that are not part of the project, and adds
+     * the natives of their packages.
+     * @param provided the modules compiled already
+     * @param imports the imported names
+     * @return 0 or the exit code of a compile error
+     */
+    private static int compileLibraryModules(Tool compiler, ProjectFile projectFile, TscriptLibraries libraries,
+                                             Set<String> provided, Deque<String> imports) throws IOException {
+        Path output = Path.of(projectFile.getFragmentPath(), LIBRARY_OUTPUT);
+        deleteAll(output.toString());
+        boolean compiledAny = false;
+
+        while (!imports.isEmpty()) {
+            String[] chain = imports.pop().split("[.]");
+            // the longest prefix that is a module, as the runtime imports it
+            for (int length = chain.length; length >= 1; length--) {
+                String name = String.join(".", Arrays.copyOf(chain, length));
+                if (provided.contains(name)) break;
+                TscriptLibraries.LibraryModule module = libraries.findModule(name);
+                if (module == null) continue;
+                provided.add(name);
+
+                File source = module.source().toFile();
+                File outFile = output.resolve(name + ".tscriptc").toFile();
+                outFile.getParentFile().mkdirs();
+                try (InputStream in = new FileInputStream(source); OutputStream out = new FileOutputStream(outFile)) {
+                    compiler.run(in, out, new String[]{"--source", source.getAbsolutePath(), "--library-module", name});
+                    SourceScanner.SourceInfo info = SourceScanner.scan(module.source());
+                    imports.addAll(info.imports());
+                    addIncludedPackages(projectFile, libraries, name, info.includedFiles());
+                }
+                catch (CompileException e) {
+                    reportCompileError(source, e);
+                    return COMPILE_ERROR_EXIT_CODE;
+                }
+                projectFile.addLibraryPackage(module.packageName(), module.nativeJars());
+                compiledAny = true;
+                break;
+            }
+        }
+
+        if (compiledAny) projectFile.addRoot(output.toFile());
+        return 0;
+    }
+
+    /** The natives of library files that a module includes are the ones of their packages. */
+    private static void addIncludedPackages(ProjectFile projectFile, TscriptLibraries libraries, String module, List<Path> includedFiles) {
+        if (module == null) return;
+        for (Path included : includedFiles) {
+            TscriptLibraries.LibraryModule library = libraries.moduleOf(included);
+            if (library == null) continue;
+            projectFile.addLibraryPackage(library.packageName(), library.nativeJars());
+            projectFile.addIncludedPackage(module, library.packageName());
+        }
+    }
+
+    /** The name of the module in a compiled file (stored after the magic number). */
+    private static String readModuleName(File compiled) throws IOException {
+        try (InputStream in = new BufferedInputStream(new FileInputStream(compiled))) {
+            if (in.readNBytes(4).length != 4) return null;
+            ByteArrayOutputStream name = new ByteArrayOutputStream();
+            int b;
+            while ((b = in.read()) > 0) name.write(b);
+            return name.toString(java.nio.charset.StandardCharsets.UTF_8);
         }
     }
 

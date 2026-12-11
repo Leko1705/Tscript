@@ -24,6 +24,9 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
     private final HashMap<String, Integer> moduleIndices;
     private final ArrayList<Module> modules;
 
+    /** the names of modules that were not found (an import tries the prefixes of its name) */
+    private final java.util.Set<String> missing = new java.util.HashSet<>();
+
     public ModuleLoaderImpl(FilePathResolver resolver) {
         this.resolver = resolver;
         this.cache = new HashMap<>();
@@ -37,8 +40,12 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         String canonicalPath = makeCanonicalFilePath(moduleName);
         Module module = cache.get(canonicalPath);
         if (module != null) return module;
+        if (missing.contains(canonicalPath)) throw new ModuleNotFoundException(InternalRuntimeErrorMessages.canNotFindModule(canonicalPath));
         File file = resolver.resolve(rootPaths, moduleName);
-        if (file == null) throw new ModuleLoadingException(InternalRuntimeErrorMessages.canNotFindModule(canonicalPath));
+        if (file == null) {
+            missing.add(canonicalPath);
+            throw new ModuleNotFoundException(InternalRuntimeErrorMessages.canNotFindModule(canonicalPath));
+        }
         module = loadModule(file);
         cache.put(canonicalPath, module);
 

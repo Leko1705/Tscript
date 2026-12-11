@@ -1,0 +1,215 @@
+package com.tscript.library;
+
+import com.tscript.compiler.impl.parse.TscriptTokenType;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+
+/**
+ * The library roots: directories with modules and packages that every project can import or
+ * include, like the standard library and the {@code site-packages} of Python.
+ * <ul>
+ *     <li>{@code TSCRIPT_HOME}: the builtin modules (e.g. {@code std})</li>
+ *     <li>{@code TSCRIPT_PATH}: installed modules, a list of directories separated by
+ *     {@link File#pathSeparator} ({@code :} or {@code ;} on Windows)</li>
+ * </ul>
+ * The system properties {@code tscript.home} and {@code tscript.path} take precedence over
+ * the environment variables (an empty value disables the root). Roots that are not set or do
+ * not exist are ignored.
+ * <p>
+ * In every root, a module is found by its name:
+ * <pre>
+ * colors.tscript             module colors          (natives: colors.jar next to it)
+ * regex/__init__.tscript     module regex           (the package regex)
+ * regex/foo.tscript          module regex.foo
+ * regex/re/__init__.tscript  module regex.re
+ * regex/re/bar.tscript       module regex.re.bar
+ * regex/bin/regex.jar        natives of the package regex (any *.jar in the package folder)
+ * </pre>
+ * The first root that has the module wins; a root that has both {@code a/b.tscript} and
+ * {@code a/b/__init__.tscript} is an error.
+ */
+public final class TscriptLibraries {
+
+    public static final String HOME_VARIABLE = "TSCRIPT_HOME";
+    public static final String PATH_VARIABLE = "TSCRIPT_PATH";
+    public static final String HOME_PROPERTY = "tscript.home";
+    public static final String PATH_PROPERTY = "tscript.path";
+
+    public static final String EXTENSION = ".tscript";
+    /** the name of the file of a package's own module ({@code regex/__init__.tscript} is module {@code regex}) */
+    public static final String INIT = "__init__";
+
+    /**
+     * A module of a library root.
+     * @param name its name, e.g. {@code regex.foo}
+     * @param source its source file
+     * @param root the library root it was found in
+     * @param packageName the top-level package (or single-file module) it belongs to, e.g. {@code regex}:
+     *                    its natives are shared by all modules of the package
+     * @param nativeJars the jars with the natives of the package, in a stable order
+     */
+    public record LibraryModule(String name, Path source, Path root, String packageName, List<Path> nativeJars) {
+    }
+
+    private final List<Path> roots;
+
+    public TscriptLibraries(List<Path> roots) {
+        Set<Path> result = new LinkedHashSet<>();
+        for (Path root : roots) {
+            if (root == null) continue;
+            Path normalized = root.toAbsolutePath().normalize();
+            if (Files.isDirectory(normalized)) result.add(normalized);
+        }
+        this.roots = List.copyOf(result);
+    }
+
+    /** The roots of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} (or of their system properties). */
+    public static TscriptLibraries fromEnvironment() {
+        List<Path> roots = new ArrayList<>();
+        String home = setting(HOME_PROPERTY, HOME_VARIABLE);
+        if (home != null && !home.isBlank()) roots.add(Path.of(home.strip()));
+        String path = setting(PATH_PROPERTY, PATH_VARIABLE);
+        if (path != null) {
+            for (String entry : path.split(File.pathSeparator)) {
+                if (!entry.isBlank()) roots.add(Path.of(entry.strip()));
+            }
+        }
+        return new TscriptLibraries(roots);
+    }
+
+    private static String setting(String property, String variable) {
+        String value = System.getProperty(property);
+        return value != null ? value : System.getenv(variable);
+    }
+
+    /** The existing roots in search order: {@code TSCRIPT_HOME} first, then {@code TSCRIPT_PATH}. */
+    public List<Path> roots() {
+        return roots;
+    }
+
+    public boolean isEmpty() {
+        return roots.isEmpty();
+    }
+
+    /**
+     * Finds the module with the given name.
+     * @param name a dotted name like {@code regex.foo}
+     * @return the module or null if no root has it (or the name can not name a module)
+     * @throws LibraryException if a root has the module twice ({@code a/b.tscript} and {@code a/b/__init__.tscript})
+     */
+    public LibraryModule findModule(String name) {
+        String[] segments = name.split("[.]", -1);
+        for (String segment : segments) {
+            if (!isIdentifier(segment) || segment.equals(INIT)) return null;
+        }
+        String relative = String.join("/", segments);
+        for (Path root : roots) {
+            Path file = find(root, relative);
+            if (file != null) return new LibraryModule(name, file, root, segments[0], nativeJars(root, segments[0]));
+        }
+        return null;
+    }
+
+    /**
+     * Finds the file of an {@code include "path";} directive: {@code path}, {@code path.tscript}
+     * or {@code path/__init__.tscript} in the first root that has one.
+     * @param path a path with '/' as separator, the extension {@code .tscript} is optional
+     * @return the file or null
+     * @throws LibraryException if a root has both {@code path.tscript} and {@code path/__init__.tscript}
+     */
+    public Path findInclude(String path) {
+        if (path.isEmpty() || Path.of(path).isAbsolute()) return null;
+        String relative = path.endsWith(EXTENSION) ? path.substring(0, path.length() - EXTENSION.length()) : path;
+        for (Path root : roots) {
+            Path resolved = root.resolve(path).normalize();
+            if (!resolved.startsWith(root)) continue; // no '..' out of the root
+            if (Files.isRegularFile(resolved)) return resolved;
+            Path file = find(root, relative);
+            if (file != null) return file;
+        }
+        return null;
+    }
+
+    /** {@code root/relative.tscript} or {@code root/relative/__init__.tscript}. */
+    private static Path find(Path root, String relative) {
+        Path module = root.resolve(relative + EXTENSION).normalize();
+        Path init = root.resolve(relative).resolve(INIT + EXTENSION).normalize();
+        if (!module.startsWith(root)) return null;
+        boolean isModule = Files.isRegularFile(module), isPackage = Files.isRegularFile(init);
+        if (isModule && isPackage) {
+            throw new LibraryException("'" + relative.replace('/', '.') + "' is ambiguous: both "
+                    + module + " and " + init + " exist; remove or rename one of them");
+        }
+        return isModule ? module : isPackage ? init : null;
+    }
+
+    /**
+     * The module a source file of a library root is, e.g. {@code <root>/regex/re/bar.tscript}
+     * is module {@code regex.re.bar}.
+     * @return the module or null if the file is in no root or its path names no module
+     */
+    public LibraryModule moduleOf(Path sourceFile) {
+        Path file = sourceFile.toAbsolutePath().normalize();
+        for (Path root : roots) {
+            if (!file.startsWith(root) || file.equals(root)) continue;
+            String name = moduleName(root.relativize(file));
+            if (name == null) return null;
+            return new LibraryModule(name, file, root, name.split("[.]")[0], nativeJars(root, name.split("[.]")[0]));
+        }
+        return null;
+    }
+
+    /** The name of the module of a file relative to a root, or null. */
+    private static String moduleName(Path relative) {
+        String fileName = relative.getFileName().toString();
+        if (!fileName.endsWith(EXTENSION)) return null;
+        List<String> segments = new ArrayList<>();
+        for (int i = 0; i < relative.getNameCount() - 1; i++) segments.add(relative.getName(i).toString());
+        String last = fileName.substring(0, fileName.length() - EXTENSION.length());
+        if (!last.equals(INIT)) segments.add(last);
+        if (segments.isEmpty()) return null; // <root>/__init__.tscript
+        for (String segment : segments) {
+            if (!isIdentifier(segment) || segment.equals(INIT)) return null;
+        }
+        return String.join(".", segments);
+    }
+
+    /**
+     * The jars with the natives of a top-level package or single-file module: every jar in the
+     * folder {@code root/name} (in any sub folder), or {@code root/name.jar}.
+     */
+    public static List<Path> nativeJars(Path root, String packageName) {
+        Path folder = root.resolve(packageName);
+        if (Files.isDirectory(folder)) {
+            try (Stream<Path> files = Files.walk(folder)) {
+                return files.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".jar"))
+                        .sorted()
+                        .toList();
+            }
+            catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        Path jar = root.resolve(packageName + ".jar");
+        return Files.isRegularFile(jar) ? List.of(jar) : List.of();
+    }
+
+    /** Whether the text is an identifier: letters, digits and '_', not starting with a digit, no keyword. */
+    public static boolean isIdentifier(String name) {
+        if (name == null || name.isEmpty()) return false;
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (!Character.isLetter(c) && c != '_' && (i == 0 || !Character.isDigit(c))) return false;
+        }
+        return TscriptTokenType.fromLexeme(name) == TscriptTokenType.IDENTIFIER;
+    }
+}

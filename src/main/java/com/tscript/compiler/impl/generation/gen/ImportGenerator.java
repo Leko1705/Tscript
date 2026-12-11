@@ -19,16 +19,11 @@ public class ImportGenerator extends TCTreeScanner<FunctionGenerator, Void> {
     public Void visitImport(TCTree.TCImportTree node, FunctionGenerator generator) {
         generator.newLine(node);
 
-        Iterator<String> itr = node.accessChain.iterator();
-        String name = itr.next();
-
-        generator.func.getInstructions().add(new Import(PoolPutter.putUtf8(context, name)));
+        // the whole chain: the runtime imports the longest prefix that is a module (e.g. the
+        // module regex.foo) and loads the rest as members of it (e.g. std.Thread)
+        String name = node.accessChain.get(node.accessChain.size() - 1);
+        generator.func.getInstructions().add(new Import(PoolPutter.putUtf8(context, String.join(".", node.accessChain))));
         generator.stackGrows();
-
-        while (itr.hasNext()) {
-            name = itr.next();
-            generator.func.getInstructions().add(new LoadExternal(PoolPutter.putUtf8(context, name)));
-        }
 
         TCTree.TCVariableTree var = new TCTree.TCVariableTree(node.location, name);
         var.sym = node.sym;
@@ -42,22 +37,12 @@ public class ImportGenerator extends TCTreeScanner<FunctionGenerator, Void> {
     public Void visitFromImport(TCTree.TCFromImportTree node, FunctionGenerator generator) {
         generator.newLine(node);
 
-        Iterator<String> itr = node.fromChain.iterator();
-        String name = itr.next();
-
-        generator.func.getInstructions().add(new Import(PoolPutter.putUtf8(context, name)));
+        // as for 'import': 'from regex import foo' may import the module regex.foo
+        java.util.List<String> chain = new java.util.ArrayList<>(node.fromChain);
+        chain.addAll(node.importChain);
+        String name = chain.get(chain.size() - 1);
+        generator.func.getInstructions().add(new Import(PoolPutter.putUtf8(context, String.join(".", chain))));
         generator.stackGrows();
-
-        while (itr.hasNext()) {
-            name = itr.next();
-            generator.func.getInstructions().add(new LoadExternal(PoolPutter.putUtf8(context, name)));
-        }
-
-        itr = node.importChain.iterator();
-        while (itr.hasNext()) {
-            name = itr.next();
-            generator.func.getInstructions().add(new LoadExternal(PoolPutter.putUtf8(context, name)));
-        }
 
         TCTree.TCVariableTree var = new TCTree.TCVariableTree(node.location, name);
         var.sym = node.sym;

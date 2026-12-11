@@ -9,7 +9,9 @@ import com.tscript.compiler.impl.parse.IncludeResolver;
 import com.tscript.compiler.impl.parse.TscriptParser;
 import com.tscript.compiler.impl.utils.DottetClassNameFormatter;
 import com.tscript.compiler.impl.utils.TCTree;
+import com.tscript.compiler.impl.utils.Phase;
 import com.tscript.compiler.source.utils.CompileException;
+import com.tscript.compiler.source.utils.Location;
 import com.tscript.compiler.source.utils.InternalToolException;
 
 import java.io.InputStream;
@@ -33,7 +35,9 @@ public class TscriptCompiler implements Compiler {
             check(tree);
 
             CompiledFile lower = Generator.generate(tree);
+            String declaredModule = lower.getModuleName();
             applySourceFile(lower, args);
+            applyLibraryModule(lower, declaredModule, args);
             Target target = new TscriptBytecode(out);
             target.write(lower);
         }
@@ -78,6 +82,32 @@ public class TscriptCompiler implements Compiler {
             String name = defaultModuleName(source);
             if (name != null) file.setModuleName(name);
         }
+    }
+
+    /**
+     * The name a module of a library root must have ({@code --library-module <name>}): its
+     * path in the root, e.g. {@code regex/foo.tscript} is module {@code regex.foo}.
+     */
+    static String libraryModule(String[] args) {
+        if (args == null) return null;
+        for (int i = 0; i + 1 < args.length; i++) {
+            if (args[i].equals("--library-module")) return args[i + 1];
+        }
+        return null;
+    }
+
+    /**
+     * Names a module of a library root after its path, or checks that its {@code module}
+     * declaration agrees with the path.
+     */
+    static void applyLibraryModule(CompiledFile file, String declared, String[] args) {
+        String expected = libraryModule(args);
+        if (expected == null) return;
+        if (declared != null && !declared.isEmpty() && !declared.equals(expected)) {
+            throw new CompileException("the module is declared as '" + declared + "' but its location in the library makes it module '"
+                    + expected + "'; declare it as 'module " + expected + ";'", new Location(0, 0, 1), Phase.CHECKING, sourceFile(args));
+        }
+        file.setModuleName(expected);
     }
 
     /**
