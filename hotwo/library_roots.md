@@ -154,10 +154,16 @@ installation they are used directly (the last library root). An installation (se
 `$TSCRIPT_HOME/lib`, where they can be seen and are found first:
 
 ```shell
-./gradlew installTscript                       # from the repository (-PtscriptHome=<dir> for another home)
-java -jar build/libs/tscript.jar self install  # the same with the runtime jar (./gradlew tscriptJar)
+./gradlew installTscript                       # from the repository (-PtscriptHome=<dir> for another home,
+                                               # -PnoModifyPath to leave the PATH alone)
+java -jar build/libs/tscript.jar self install --modify-path  # the same with the runtime jar (./gradlew tscriptJar)
 tscript self install                           # an installed runtime installs itself again
 ```
+
+`--modify-path` puts `tscript` on the `PATH` as the install scripts do: nothing if `bin/` is on it
+already, else a link `~/.local/bin/tscript` if `~/.local/bin` is on the `PATH`, else a block
+`# >>> tscript >>>` in the startup file of the shell (`.zshrc`, `.bashrc`, fish's `config.fish`,
+`.profile`); on Windows `bin\` is added to the user's `Path`. `install.sh --uninstall` removes them.
 
 ```
 $TSCRIPT_HOME/                 ~/.tscript, or --home <dir>

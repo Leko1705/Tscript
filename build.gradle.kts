@@ -101,13 +101,16 @@ val tscriptJar by tasks.registering(Jar::class) {
 // machine. End users install a release archive with distribution/install.sh or install.ps1.
 tasks.register<JavaExec>("installTscript") {
     group = "distribution"
-    description = "Installs the runtime and the builtin modules (tdk/) into the Tscript home (default ~/.tscript)."
+    description = "Installs the runtime and the builtin modules (tdk/) into the Tscript home (default ~/.tscript)" +
+        " and puts 'tscript' on the PATH (not with -PnoModifyPath)."
     dependsOn(tscriptJar)
     classpath = files(tscriptJar)
     mainClass.set(application.mainClass.get())
     val home = providers.gradleProperty("tscriptHome")
+    val noModifyPath = providers.gradleProperty("noModifyPath")
     argumentProviders.add(CommandLineArgumentProvider {
-        listOf("self", "install") + (if (home.isPresent) listOf("--home", home.get()) else emptyList())
+        listOf("self", "install") + (if (home.isPresent) listOf("--home", home.get()) else emptyList()) +
+            (if (noModifyPath.isPresent) emptyList() else listOf("--modify-path"))
     })
 }
 

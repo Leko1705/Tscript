@@ -39,6 +39,13 @@ public final class Installer {
      * @param out progress messages
      */
     public static void install(Path home, Path runtimeJar, PrintStream out) throws IOException {
+        install(home, runtimeJar, out, null);
+    }
+
+    /**
+     * @param pathSetup if not null, {@code tscript} is put on the PATH of this environment (see {@link PathSetup})
+     */
+    public static void install(Path home, Path runtimeJar, PrintStream out, PathSetup.Environment pathSetup) throws IOException {
         home = home.toAbsolutePath().normalize();
         if (!Files.isRegularFile(runtimeJar) || !runtimeJar.getFileName().toString().endsWith(".jar"))
             throw new IOException("the runtime is not run from a jar (" + runtimeJar + "): build it with './gradlew tscriptJar'");
@@ -65,7 +72,8 @@ public final class Installer {
         out.println("packages: " + packages + " (unchanged)");
 
         out.println();
-        out.println("Add " + bin + " to your PATH to run 'tscript' in your projects.");
+        if (pathSetup != null) PathSetup.addToPath(bin, pathSetup, out);
+        else out.println("Add " + bin + " to your PATH to run 'tscript' in your projects.");
         Path defaultHome = TscriptLibraries.home();
         if (defaultHome == null || !home.equals(defaultHome.toAbsolutePath().normalize())) {
             out.println("Set TSCRIPT_HOME=" + home + " so that other tools (e.g. the IDE) find this installation.");

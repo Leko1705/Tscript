@@ -181,6 +181,11 @@ public class tscript implements Callable<Integer> {
                 description = "the Tscript home to install into (default: TSCRIPT_HOME or ~/.tscript)")
         java.nio.file.Path home;
 
+        @CommandLine.Option(names = {"--modify-path"},
+                description = "puts 'tscript' on the PATH: a link in ~/.local/bin if that is on the PATH, else an entry"
+                        + " in the startup file of the shell (on Windows: the user's Path)")
+        boolean modifyPath;
+
         @Override
         public Integer call() {
             java.nio.file.Path target = home != null ? home : com.tscript.library.TscriptLibraries.home();
@@ -194,7 +199,7 @@ public class tscript implements Callable<Integer> {
                 return 1;
             }
             try {
-                Installer.install(target, jar, System.out);
+                Installer.install(target, jar, System.out, modifyPath ? PathSetup.Environment.current() : null);
                 return 0;
             }
             catch (java.io.IOException e) {
