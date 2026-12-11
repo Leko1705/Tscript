@@ -99,6 +99,12 @@ public final class JBCUtils {
         return value.getDisplayName();
     }
 
+    /** The value of 'this' (PUSH_OBJECT): as {@link com.tscript.runtime.core.BaseInterpreter#completeObject}. */
+    @JITSensitive
+    public static TObject completeObject(TObject part) {
+        return com.tscript.runtime.core.BaseInterpreter.completeObject(part);
+    }
+
     @JITSensitive
     public static boolean areEqual(TObject first, TObject second) {
         return TNIUtils.areEqual(first, second);

@@ -1406,7 +1406,8 @@ public class Tracer extends InterpreterDecorator {
 
     @Override
     public void pushObject() {
-        unsupported("PUSH_OBJECT");
+        // the uses of the complete object guard its type (it may be an instance of a sub class)
+        rec(() -> push(builder.completeObject(ownerValue())));
         super.pushObject();
     }
 

@@ -1473,6 +1473,13 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
         return null;
     }
 
+    @Override
+    public Void visitCompleteObject(CompleteObject node, Void unused) {
+        load(node.getValue(), Repr.OBJ);
+        callUtils("completeObject", "(" + TOBJECT_DESC + ")" + TOBJECT_DESC);
+        return null;
+    }
+
     private int siteOf(IRValue fixed) {
         for (IRNode user : fixed.getUsers()) {
             if (user instanceof Anchor anchor) return anchor.site;

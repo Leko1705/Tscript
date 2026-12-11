@@ -100,6 +100,8 @@ public interface IRValueVisitor<P, R> {
 
     R visitGetSuper(GetSuper node, P p);
 
+    R visitCompleteObject(CompleteObject node, P p);
+
     R visitNewObject(NewObject node, P p);
 
     R visitNewFunction(NewFunction node, P p);
