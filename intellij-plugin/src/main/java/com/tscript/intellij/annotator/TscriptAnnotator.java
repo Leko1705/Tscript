@@ -41,6 +41,11 @@ public class TscriptAnnotator implements Annotator {
                     .range(TextRange.from(element.getTextRange().getEndOffset(), 0)).afterEndOfLine().create();
             return;
         }
+        if (type == TscriptTokenTypes.IN) {
+            // 'in' is a weak keyword: lexed as identifier, it is a keyword only in for loops (where the parser marks it)
+            highlight(holder, element, TscriptColors.KEYWORD);
+            return;
+        }
         if (type == TscriptElementTypes.VISIBILITY_LABEL) {
             highlight(holder, element.getFirstChild(), TscriptColors.VISIBILITY_LABEL);
             return;

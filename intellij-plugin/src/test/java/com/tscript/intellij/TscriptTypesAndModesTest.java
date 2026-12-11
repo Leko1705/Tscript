@@ -217,6 +217,14 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
                 .map(i -> i.forcedTextAttributesKey).toList();
     }
 
+    public void testInIsAKeywordOnlyInForLoops() {
+        assertEquals(TscriptColors.KEYWORD, keyAt("for var x in [1, 2] do print(x);", "in ["));
+        assertEquals(TscriptColors.KEYWORD, keyAt("var x; for x in [1, 2] do print(x);", "in ["));
+        // elsewhere 'in' is an ordinary name
+        assertNotSame(TscriptColors.KEYWORD, keyAt("var in = 3; print(in);", "in ="));
+        assertEmpty(problems("var in = 3; print(in); for var x in [in] do print(x);"));
+    }
+
     public void testOperatorFunctionsAreColored() {
         String code = "class A { public: operator function __str__() { return \"\"; } }\nvar s = A().__str__();";
         assertEquals(TscriptColors.OPERATOR_FUNCTION, keyAt(code, "__str__()"));
