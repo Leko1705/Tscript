@@ -20,13 +20,11 @@ import com.intellij.psi.PsiFile;
 import com.tscript.intellij.psi.TscriptFile;
 import com.tscript.intellij.run.TscriptCommandLineState;
 import com.tscript.intellij.run.TscriptRunConfigurationProducer;
-import com.tscript.intellij.tdk.TscriptTdk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -66,11 +64,9 @@ public final class ExportRunnableJarAction extends AnAction {
                 "The JAR runs the program with 'java -jar'", "jar");
         FileSaverDialog dialog = FileChooserFactory.getInstance().createSaveFileDialog(descriptor, project);
         VirtualFile baseDir = ProjectUtil.guessProjectDir(project);
-        VirtualFileWrapper target = dialog.save(baseDir, (com.tscript.intellij.project.TscriptProjectFiles.isToml(projectFile) && projectFile.getParent() != null
-                ? projectFile.getParent().getName() : projectFile.getNameWithoutExtension()) + ".jar");
+        VirtualFileWrapper target = dialog.save(baseDir, (projectFile.getParent() != null ? projectFile.getParent().getName() : "program") + ".jar");
         if (target == null) return;
         Path output = target.getFile().toPath();
-        Path workingDirectory = baseDir != null ? Path.of(baseDir.getPath()) : Path.of(projectFile.getParent().getPath());
 
         new Task.Backgroundable(project, "Exporting Tscript program", false) {
             @Override
@@ -80,14 +76,7 @@ public final class ExportRunnableJarAction extends AnAction {
                     for (String entry : TscriptCommandLineState.runtimeClasspath().split(File.pathSeparator)) {
                         if (!entry.isBlank()) classpath.add(Path.of(entry));
                     }
-                    Path tdk;
-                    try {
-                        tdk = TscriptTdk.getDirectory();
-                    }
-                    catch (UncheckedIOException ex) {
-                        tdk = null;
-                    }
-                    RunnableJarExporter.export(Path.of(projectFile.getPath()), workingDirectory, classpath, tdk, output);
+                    RunnableJarExporter.export(Path.of(projectFile.getPath()), classpath, output);
                     showNotification(project, "Exported to " + output + " (run it with: java -jar " + output.getFileName() + ")",
                             NotificationType.INFORMATION);
                 }

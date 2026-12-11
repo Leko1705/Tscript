@@ -97,19 +97,17 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
     public void testBundledTdkIsExtracted() throws Exception {
         Path dir = TscriptTdk.getDirectory();
         assertTrue(Files.isRegularFile(dir.resolve("std.tscript")));
-        // the natives of std are part of the runtime: the tdk needs no project files for them
-        assertFalse(Files.exists(dir.resolve("libs/threading.tsrt")));
         assertEquals(dir, TscriptTdk.getDirectory());
     }
 
     public void testProjectFilesWithOwnTdk() throws Exception {
         Path repository = TscriptTestUtil.repositoryRoot().toPath();
-        Path withTdk = Files.createTempDirectory("tscript-own-tdk").resolve("project.tsrt");
-        Files.writeString(withTdk, "src src\nrun main\npackage " + repository.resolve("tdk") + "\n");
-        assertTrue(TscriptTdk.hasOwnTdk(withTdk, repository));
+        Path withTdk = Files.createTempDirectory("tscript-own-tdk").resolve("tscript.toml");
+        Files.writeString(withTdk, "[dependencies]\ntdk = { path = \"" + repository.resolve("tdk").toString().replace("\\", "/") + "\" }\n\n[run]\nmain = \"main\"\n");
+        assertTrue(TscriptTdk.hasOwnTdk(withTdk, null));
         Path dir = Files.createTempDirectory("tscript-new");
         TscriptProjectTemplate.create(dir);
-        assertFalse(TscriptTdk.hasOwnTdk(dir.resolve(TscriptProjectTemplate.PROJECT_FILE), dir));
+        assertFalse(TscriptTdk.hasOwnTdk(dir.resolve(TscriptProjectTemplate.PROJECT_FILE), null));
     }
 
     public void testBundledTdkIsAnExternalLibraryAndResolves() {

@@ -91,7 +91,8 @@ public final class NativeModules {
         }
     }
 
-    private static void register(Map<String, ModuleNatives> into, NativeModule module) {
+    /** Adds the natives of a module to the registries by module name. */
+    public static void register(Map<String, ModuleNatives> into, NativeModule module) {
         into.computeIfAbsent(module.module(), ModuleNatives::new).register(module);
     }
 

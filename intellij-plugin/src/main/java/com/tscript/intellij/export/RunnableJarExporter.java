@@ -5,7 +5,6 @@ import com.tscript.intellij.tdk.TscriptLibraryRoots;
 import com.tscript.library.LibraryDependencies;
 import com.tscript.library.LibraryException;
 import com.tscript.cli.StandaloneLauncher;
-import com.tscript.intellij.tdk.TscriptTdk;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -31,66 +30,14 @@ public final class RunnableJarExporter {
     }
 
     /**
-     * @param projectFile the project file (.tsrt)
-     * @param workingDirectory the directory relative paths of the project file are resolved against
-     * @param runtimeClasspath the jars (or class directories) of the Tscript runtime
-     * @param tdkDirectory the Tscript Development Kit to add if the project has none of its own, or null
-     * @param output the JAR to write
-     */
-    public static void export(@NotNull Path projectFile, @NotNull Path workingDirectory, @NotNull List<Path> runtimeClasspath,
-                              @Nullable Path tdkDirectory, @NotNull Path output) throws IOException {
-        if (projectFile.getFileName().toString().endsWith(".toml")) {
-            exportToml(projectFile, runtimeClasspath, output);
-            return;
-        }
-        List<String> lines = Files.readAllLines(projectFile, StandardCharsets.UTF_8);
-        Map<String, Path> files = new LinkedHashMap<>();
-        List<String> project = new ArrayList<>();
-        int sources = 0, packages = 0;
-        boolean hasRun = false;
-
-        for (String line : lines) {
-            String[] split = line.trim().split(" ", 2);
-            if (split.length < 2) continue;
-            String argument = split[1].trim();
-            switch (split[0]) {
-                case "src" -> {
-                    String name = "src" + sources++;
-                    addDirectory(resolve(argument, workingDirectory, projectFile), name, files, false);
-                    project.add("src " + StandaloneLauncher.APP_PLACEHOLDER + "/" + name);
-                }
-                case "package" -> {
-                    String name = "pkg" + packages++;
-                    addDirectory(resolve(argument, workingDirectory, projectFile), name, files, true);
-                    project.add("package " + StandaloneLauncher.APP_PLACEHOLDER + "/" + name);
-                }
-                case "run" -> {
-                    hasRun = true;
-                    project.add(line.trim());
-                }
-                case "native", "jit", "checkstyle" -> project.add(line.trim());
-                default -> {
-                    // out, inspection and root refer to the machine the project was written on
-                }
-            }
-        }
-        if (!hasRun) throw new IOException("the project file has no 'run' line");
-        if (tdkDirectory != null && !TscriptTdk.hasOwnTdk(lines, projectFile.getParent(), workingDirectory)) {
-            String name = "pkg" + packages;
-            addDirectory(tdkDirectory, name, files, true);
-            project.add("package " + StandaloneLauncher.APP_PLACEHOLDER + "/" + name);
-        }
-        project.add("out " + StandaloneLauncher.APP_PLACEHOLDER + "/out");
-        addLibraryPackages(files);
-        writeJar(output, runtimeClasspath, StandaloneLauncher.LEGACY_PROJECT_FILE, String.join("\n", project).concat("\n"), files);
-    }
-
-    /**
-     * Exports a project of a {@code tscript.toml}: its sources and those of its dependencies of
+     * Exports the project of a {@code tscript.toml}: its sources and those of its dependencies of
      * paths become the sources of the exported project, its natives are copied. The builtin
      * modules are part of the runtime.
+     * @param projectFile the project file
+     * @param runtimeClasspath the jars (or class directories) of the Tscript runtime
+     * @param output the JAR to write
      */
-    private static void exportToml(@NotNull Path projectFile, @NotNull List<Path> runtimeClasspath, @NotNull Path output) throws IOException {
+    public static void export(@NotNull Path projectFile, @NotNull List<Path> runtimeClasspath, @NotNull Path output) throws IOException {
         com.tscript.projectfile.ProjectFile project;
         try {
             project = com.tscript.projectfile.ProjectFile.check(projectFile, null);
@@ -103,7 +50,7 @@ public final class RunnableJarExporter {
         List<String> sources = new ArrayList<>();
         for (String sourcePath : new TreeSet<>(project.getSourcePaths())) {
             String name = "src" + sources.size();
-            addDirectory(Path.of(sourcePath), name, files, false);
+            addDirectory(Path.of(sourcePath), name, files);
             sources.add(name);
         }
         List<String> natives = new ArrayList<>();
@@ -172,21 +119,13 @@ public final class RunnableJarExporter {
         }
     }
 
-    /** Paths are relative to the working directory of the run, else to the project file. */
-    private static Path resolve(String path, Path workingDirectory, Path projectFile) {
-        Path resolved = workingDirectory.resolve(path);
-        if (Files.isDirectory(resolved) || projectFile.toAbsolutePath().getParent() == null) return resolved;
-        Path besideProjectFile = projectFile.toAbsolutePath().getParent().resolve(path);
-        return Files.isDirectory(besideProjectFile) ? besideProjectFile : resolved;
-    }
-
-    /** Adds the .tscript files (and for packages the .tsrt files) of a directory under the given name. */
-    private static void addDirectory(Path directory, String name, Map<String, Path> files, boolean projectFiles) throws IOException {
+    /** Adds the .tscript files of a directory under the given name. */
+    private static void addDirectory(Path directory, String name, Map<String, Path> files) throws IOException {
         if (!Files.isDirectory(directory)) throw new IOException("directory " + directory + " does not exist");
         try (Stream<Path> stream = Files.walk(directory)) {
             for (Path file : stream.filter(Files::isRegularFile).sorted().toList()) {
                 String fileName = file.getFileName().toString();
-                if (!fileName.endsWith(".tscript") && !(projectFiles && fileName.endsWith(".tsrt"))) continue;
+                if (!fileName.endsWith(".tscript")) continue;
                 String relative = directory.relativize(file).toString().replace(File.separatorChar, '/');
                 files.put(name + "/" + relative, file);
             }

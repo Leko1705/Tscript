@@ -190,16 +190,22 @@ public class NativeDeclarationTest {
         Path root = Files.createTempDirectory("tscript-native-test");
         Path src = Files.createDirectories(root.resolve("src"));
         Files.writeString(src.resolve("main.tscript"), program);
-        String tdk = new File("tdk").getAbsolutePath();
-        Files.writeString(root.resolve("project.tsrt"), String.join("\n",
-                "src " + src,
-                "out " + root.resolve("out"),
-                "run main",
-                "package " + tdk,
-                "native " + Greet.class.getName(),
-                "native " + Me.class.getName(),
-                "jit off",
+        Files.writeString(root.resolve("tscript.toml"), String.join("\n",
+                "[dependencies]",
+                "tdk = { path = \"" + new File("tdk").getAbsolutePath().replace("\\", "/") + "\" }",
+                "",
+                "[run]",
+                "main = \"main\"",
+                "jit = false",
                 ""));
+        ProjectFile project = ProjectFile.parse(root.resolve("tscript.toml").toString());
+        project.addNatives(new com.tscript.runtime.tni.NativeModule() {
+            public String module() { return "main"; }
+            public void register(com.tscript.runtime.tni.NativeRegistry registry) {
+                registry.function(new Greet());
+                registry.function(new Me());
+            }
+        });
 
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         PrintStream stream = new PrintStream(buffer, true, StandardCharsets.UTF_8);
@@ -207,7 +213,7 @@ public class NativeDeclarationTest {
         try {
             System.setOut(stream);
             System.setErr(stream);
-            int exitCode = ProjectFileRunner.runTscriptProject(ProjectFile.parse(root.resolve("project.tsrt").toString()));
+            int exitCode = ProjectFileRunner.runTscriptProject(project);
             stream.println("exit code: " + exitCode);
         }
         finally {

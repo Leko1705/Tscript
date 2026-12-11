@@ -127,8 +127,7 @@ packages may both have a native called `matches`. The natives of library files t
 includes are those of their packages.
 
 The natives of `std` are part of the runtime, so the tdk needs no project files for them. The
-natives of a project itself are jars in `natives` of its `tscript.toml` (`native` lines of the
-former `.tsrt` files still work).
+natives of a project itself are jars in `natives` of its `tscript.toml`.
 
 
 ## Builtin modules and installing Tscript

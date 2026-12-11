@@ -9,7 +9,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-/** Updates "External Libraries" when a project file ({@code tscript.toml}, {@code .tsrt}) changes: it may add or remove its own tdk. */
+/** Updates "External Libraries" when a project file ({@code tscript.toml}) changes: it may add or remove its own tdk. */
 public class TscriptProjectFileListener implements BulkFileListener {
 
     private final Project project;

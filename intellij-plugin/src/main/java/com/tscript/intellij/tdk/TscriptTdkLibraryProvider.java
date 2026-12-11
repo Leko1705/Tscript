@@ -72,18 +72,7 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
     public static boolean usesBundledTdk(@NotNull Project project) {
         if (TscriptLibraryRoots.providesStd()) return false;
         for (VirtualFile projectFile : findProjectFiles(project)) {
-            try {
-                if (TscriptProjectFiles.isToml(projectFile)) {
-                    if (!TscriptTdk.hasOwnTdk(nioPath(projectFile), TscriptProjectFiles.text(projectFile))) return true;
-                    continue;
-                }
-                List<String> lines = VfsUtilCore.loadText(projectFile).lines().toList();
-                if (!hasOwnTdk(lines, projectFile.getParent())) return true;
-            }
-
-            catch (IOException ignored) {
-                // unreadable: ignore it
-            }
+            if (!TscriptTdk.hasOwnTdk(nioPath(projectFile), TscriptProjectFiles.text(projectFile))) return true;
         }
         return false;
     }
@@ -98,7 +87,7 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
         }
     }
 
-    /** The project files ({@code tscript.toml}, {@code .tsrt}) in the content roots and the project directory. */
+    /** The project files ({@code tscript.toml}) in the content roots and the project directory. */
     static @NotNull Set<VirtualFile> findProjectFiles(@NotNull Project project) {
         Set<VirtualFile> dirs = new LinkedHashSet<>(List.of(ProjectRootManager.getInstance(project).getContentRoots()));
         VirtualFile base = ProjectUtil.guessProjectDir(project);
@@ -111,18 +100,6 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
             }
         }
         return result;
-    }
-
-    /** {@link TscriptTdk#hasOwnTdk} for VFS files (paths are relative to the directory of the project file). */
-    private static boolean hasOwnTdk(List<String> lines, @Nullable VirtualFile dir) {
-        for (String line : lines) {
-            String[] parts = line.strip().split("\\s+");
-            if (parts.length != 2 || !parts[0].equals("package")) continue;
-            VirtualFile pkg = dir == null ? null : dir.findFileByRelativePath(parts[1].replace('\\', '/'));
-            if (pkg == null) pkg = LocalFileSystem.getInstance().findFileByPath(parts[1]);
-            if (pkg != null && pkg.findChild(TscriptTdk.STD_FILE) != null) return true;
-        }
-        return false;
     }
 
     /** The bundled tdk or a library root as a library. */

@@ -16,8 +16,8 @@ def run(case):
         if l.startswith('print '): prints += json.loads(l[6:]) + '\n'
         elif l.startswith('error'): experr = True
         elif l.startswith('end '): end = l[4:]
-    proj = d + '/project.tsrt'
-    open(proj, 'w').write('src %s\nout %s/out\nrun main\njit off\n' % (d, d))
+    proj = d + '/tscript.toml'
+    open(proj, 'w').write('[package]\nsrc = "."\n\n[run]\nmain = "main"\njit = false\n')
     os.makedirs(d + '/out', exist_ok=True)
     env = dict(os.environ); env['JAVA_OPTS'] = '-Xmx256m -Djava.awt.headless=true -Dtscript.storage=' + d + '/storage.json'
     try:

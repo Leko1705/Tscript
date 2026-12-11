@@ -103,26 +103,6 @@ public class CLITest {
     }
 
     @Test
-    void testTscriptRunnerCLIFormerProjectFile() throws IOException {
-        Path legacy = dir.resolve("legacy.tsrt");
-        Files.writeString(legacy, "src " + src + "\nout " + out + "\n\nrun main\n");
-        String output = runTscriptRunner("", "run", legacy.toString());
-        Assertions.assertTrue(output.contains("sum: 10"), output);
-        Assertions.assertTrue(output.contains("'tscript migrate " + legacy + "' converts it to tscript.toml"), output);
-    }
-
-    @Test
-    void testTscriptMigrate() throws IOException {
-        Path project = Files.createDirectories(dir.resolve("old"));
-        Path legacy = project.resolve("project.tsrt");
-        Files.writeString(legacy, "src " + src + "\nout " + project.resolve("out") + "\n\nrun main\n");
-        String output = runTscriptRunner("", "migrate", legacy.toString());
-        Assertions.assertTrue(output.contains("written " + project.resolve("tscript.toml")), output);
-        output = runTscriptRunner("", "run", project.toString());
-        Assertions.assertTrue(output.contains("sum: 10"), output);
-    }
-
-    @Test
     void testTscriptRunnerCLIProjectExecDebug() {
         String output = runTscriptRunner("resume\n", "run", dir.resolve("tscript.toml").toString(), "-d");
         Assertions.assertTrue(output.contains("stopped (pause)"), output);

@@ -33,9 +33,9 @@ public class TscriptRunSettingsEditor extends SettingsEditor<TscriptRunConfigura
         jrePath.addBrowseFolderListener(project, FileChooserDescriptorFactory.createSingleFolderDescriptor()
                 .withTitle("Select Java Home"));
         jrePath.getTextField().setToolTipText("Leave empty to use the Java runtime of the IDE");
-        workingDirectory.getTextField().setToolTipText("The working directory of the program. Paths of a .tsrt file are relative to it,"
-                + " those of a tscript.toml to its own directory. Leave empty to use the project directory.");
-        additionalClasspath.getEmptyText().setText("Class path of your own native function implementations");
+        workingDirectory.getTextField().setToolTipText("The working directory of the program (the paths of tscript.toml are relative to its own"
+                + " directory). Leave empty to use the project directory.");
+        additionalClasspath.getEmptyText().setText("Extra class path of the runtime");
 
         panel = FormBuilder.createFormBuilder()
                 .addLabeledComponent("Project file (tscript.toml):", projectFile)

@@ -146,25 +146,6 @@ public final class TscriptTdk {
     // ------------------------------------------------------------------ project files
 
     /**
-     * Whether a project file adds a tdk of its own: a {@code package} line names a directory
-     * with a {@code std.tscript}. Paths of project files are relative to the working directory
-     * of the run; they are also tried relative to the project file.
-     */
-    public static boolean hasOwnTdk(@NotNull Path projectFile, @Nullable Path workingDirectory) {
-        if (projectFile.getFileName() != null && projectFile.getFileName().toString().endsWith(".toml")) {
-            return hasOwnTdk(projectFile, (String) null);
-        }
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(projectFile);
-        }
-        catch (IOException e) {
-            return false;
-        }
-        return hasOwnTdk(lines, projectFile.toAbsolutePath().getParent(), workingDirectory);
-    }
-
-    /**
      * Whether a {@code tscript.toml} adds a tdk of its own: a dependency of a path has a
      * {@code std.tscript} in its sources.
      * @param text the text of the file, or null to read it
@@ -174,21 +155,6 @@ public final class TscriptTdk {
         for (Path dependency : com.tscript.intellij.project.TscriptProjectFiles.pathDependencies(tomlFile, text)) {
             for (Path sources : com.tscript.intellij.project.TscriptProjectFiles.sourceDirectories(dependency)) {
                 if (Files.isRegularFile(sources.resolve(STD_FILE))) return true;
-            }
-        }
-        return false;
-    }
-
-    /** Like {@link #hasOwnTdk(Path, Path)} for the lines of a project file in the given directory. */
-    public static boolean hasOwnTdk(@NotNull List<String> lines, @Nullable Path projectDirectory, @Nullable Path workingDirectory) {
-        // a std in a library root ($TSCRIPT_HOME/lib) replaces the bundled tdk
-        if (TscriptLibraryRoots.providesStd()) return true;
-        for (String line : lines) {
-            String[] parts = line.strip().split("\\s+");
-            if (parts.length != 2 || !parts[0].equals("package")) continue;
-            for (Path base : new Path[]{workingDirectory, projectDirectory}) {
-                Path dir = base == null ? Path.of(parts[1]) : base.resolve(parts[1]);
-                if (Files.isRegularFile(dir.resolve(STD_FILE))) return true;
             }
         }
         return false;

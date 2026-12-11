@@ -9,7 +9,7 @@ public final class TestProjectsAccess {
     private TestProjectsAccess() {
     }
 
-    public static String run(Map<String, String> sources, String... extraLines) throws IOException {
-        return TestProjects.run(sources, extraLines);
+    public static String run(Map<String, String> sources, String... toml) throws IOException {
+        return TestProjects.run(sources, toml);
     }
 }

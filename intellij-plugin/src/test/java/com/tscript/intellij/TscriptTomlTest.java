@@ -108,10 +108,7 @@ public class TscriptTomlTest extends BasePlatformTestCase {
         TscriptProjectTemplate.create(dir);
         Path toml = dir.resolve("tscript.toml");
         assertEmpty(TscriptTomlAnnotator.check(toml, Files.readString(toml)));
-        assertFalse(TscriptTdk.hasOwnTdk(toml, dir));
-        try (var files = Files.walk(dir)) {
-            assertEmpty("no .tsrt file", files.filter(f -> f.toString().endsWith(".tsrt")).toList());
-        }
+        assertFalse(TscriptTdk.hasOwnTdk(toml, null));
         com.tscript.projectfile.ProjectFile project = com.tscript.projectfile.ProjectFile.check(toml, null);
         assertEquals("my_game", project.getPackageInfo().name());
         assertEquals("0.1.0", project.getPackageInfo().version());
@@ -247,7 +244,7 @@ public class TscriptTomlTest extends BasePlatformTestCase {
         Files.createDirectories(dir.resolve("mytdk"));
         Files.writeString(dir.resolve("mytdk/std.tscript"), "");
         Files.writeString(dir.resolve("tscript.toml"), "[dependencies]\nstd = { path = \"mytdk\" }\n");
-        assertTrue(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), dir));
+        assertTrue(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), null));
     }
 
     public void testRenameModuleUpdatesMain() {

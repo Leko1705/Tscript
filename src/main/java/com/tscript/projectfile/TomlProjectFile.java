@@ -205,11 +205,10 @@ final class TomlProjectFile {
                 readProject(toml, null, spec.name());
                 return;
             }
-            // a package folder without a project file, like a 'package' line of the former format
+            // a package folder without a project file: its sources and compiled modules
             if (!read.add(directory.toAbsolutePath().normalize())) return;
             try {
-                project.loaded.add(source);
-                ProjectFile.addPackage(project, directory.toString(), project.loaded);
+                ProjectFile.addPackage(project, directory.toString());
             }
             catch (InvalidProjectFileException e) {
                 throw e;

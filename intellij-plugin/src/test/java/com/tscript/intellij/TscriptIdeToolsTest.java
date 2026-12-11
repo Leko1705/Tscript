@@ -5,7 +5,6 @@ import com.tscript.intellij.docs.TscriptDocsToolWindowFactory;
 import com.tscript.intellij.export.RunnableJarExporter;
 import com.tscript.intellij.graphics.TscriptGraphicsService;
 import com.tscript.intellij.run.TscriptCommandLineState;
-import com.tscript.intellij.tdk.TscriptTdk;
 import com.tscript.runtime.view.View;
 import com.tscript.runtime.view.ViewProtocol;
 
@@ -61,13 +60,13 @@ public class TscriptIdeToolsTest extends BasePlatformTestCase {
         Path project = Files.createTempDirectory("tscript-export");
         Files.createDirectories(project.resolve("src"));
         Files.writeString(project.resolve("src/main.tscript"), "import std.Thread;\nprint(math.sqrt(16) + 1);\n");
-        Files.writeString(project.resolve("project.tsrt"), "src src\nout out\nrun main\njit off\n");
+        Files.writeString(project.resolve("tscript.toml"), "[run]\nmain = \"main\"\njit = false\n");
         List<Path> classpath = new ArrayList<>();
         for (String entry : TscriptCommandLineState.runtimeClasspath().split(File.pathSeparator)) {
             if (!entry.isBlank()) classpath.add(Path.of(entry));
         }
         Path jar = project.resolve("program.jar");
-        RunnableJarExporter.export(project.resolve("project.tsrt"), project, classpath, TscriptTdk.getDirectory(), jar);
+        RunnableJarExporter.export(project.resolve("tscript.toml"), classpath, jar);
 
         String java = TscriptCommandLineState.findJavaExecutable(null);
         Process process = new ProcessBuilder(java, "-Djava.awt.headless=true", "-jar", jar.toString())
@@ -93,7 +92,7 @@ public class TscriptIdeToolsTest extends BasePlatformTestCase {
             if (!entry.isBlank()) classpath.add(Path.of(entry));
         }
         Path jar = workspace.resolve("program.jar");
-        RunnableJarExporter.export(toml, workspace, classpath, TscriptTdk.getDirectory(), jar);
+        RunnableJarExporter.export(toml, classpath, jar);
         try (java.util.jar.JarFile file = new java.util.jar.JarFile(jar.toFile())) {
             assertNotNull(file.getEntry(com.tscript.cli.StandaloneLauncher.PROJECT_FILE));
         }

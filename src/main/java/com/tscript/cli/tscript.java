@@ -20,7 +20,7 @@ import java.util.concurrent.Callable;
         versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
         description = "The runtime of the Tscript programming language: 'tscript run' runs the project of the working directory",
-        subcommands = {tscript.Run.class, tscript.Self.class, tscript.Migrate.class})
+        subcommands = {tscript.Run.class, tscript.Self.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -111,10 +111,6 @@ public class tscript implements Callable<Integer> {
             try {
                 pf = ProjectFile.parse(projectFile.toAbsolutePath().toString());
                 for (File directory : packages) pf.addPackage(directory.getAbsolutePath());
-                if (ProjectFile.isLegacy(projectFile)) {
-                    System.err.println("warning: " + projectFile.getFileName() + " has the former format of project files:"
-                            + " 'tscript migrate " + projectFile + "' converts it to " + ProjectFile.FILE_NAME);
-                }
                 for (String warning : pf.getWarnings()) System.err.println("warning: " + warning);
             }
             catch (Exception e) {
@@ -136,30 +132,6 @@ public class tscript implements Callable<Integer> {
                 vm.setDebugger(debugger);
             }
             return vm.execute(bootModule);
-        }
-    }
-
-    /** {@code tscript migrate}: converts a project file of the former format, see {@link ProjectFileMigration}. */
-    @CommandLine.Command(name = "migrate", mixinStandardHelpOptions = true,
-            description = "converts a project file of the former format (.tsrt) to " + ProjectFile.FILE_NAME
-                    + " in the same directory; relative paths in it are taken as relative to the working directory, as 'tscript run' does")
-    static final class Migrate implements Callable<Integer> {
-
-        @CommandLine.Parameters(paramLabel = "project file", description = "the .tsrt file")
-        java.nio.file.Path legacy;
-
-        @Override
-        public Integer call() {
-            try {
-                java.nio.file.Path written = com.tscript.projectfile.ProjectFileMigration.migrate(legacy,
-                        java.nio.file.Path.of(System.getProperty("user.dir")));
-                System.out.println("written " + written + " (" + legacy.getFileName() + " can be deleted)");
-                return 0;
-            }
-            catch (java.io.IOException | IllegalArgumentException e) {
-                System.err.println("error: " + e.getMessage());
-                return 1;
-            }
         }
     }
 

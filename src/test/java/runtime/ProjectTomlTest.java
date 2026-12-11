@@ -3,7 +3,6 @@ package runtime;
 import com.tscript.library.TscriptLibraries;
 import com.tscript.projectfile.InvalidProjectFileException;
 import com.tscript.projectfile.ProjectFile;
-import com.tscript.projectfile.ProjectFileMigration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-/** The project file tscript.toml: its tables, dependencies and errors, and the migration of .tsrt files. */
+/** The project file tscript.toml: its tables, dependencies and errors. */
 public class ProjectTomlTest {
 
     private Path tscriptHome;
@@ -282,49 +281,4 @@ public class ProjectTomlTest {
         Assertions.assertTrue(error(workspace.resolve("nothing")).contains("can not find file"));
     }
 
-    // ------------------------------------------------------------------ migration
-
-    @Test
-    public void migration() throws Exception {
-        Path app = workspace.resolve("app");
-        write(app, "code/main.tscript", "print(\"migrated\");\n");
-        Files.createDirectories(workspace.resolve("shared"));
-        write(workspace, "shared/helpers.tscript", "module helpers;\n");
-        // relative paths of the former format are relative to the working directory, here the workspace
-        Path legacy = write(app, "project.tsrt", """
-                src app/code
-                out app/out
-                inspection app/out/inspect
-
-                run main
-                jit off
-                checkstyle on
-                package shared
-                native com.example.Natives
-                """);
-        Path written = ProjectFileMigration.migrate(legacy, workspace);
-        Assertions.assertEquals(app.resolve("tscript.toml"), written);
-        Assertions.assertEquals("""
-                [package]
-                name = "app"
-                version = "0.1.0"
-                src = "code"
-                # native com.example.Natives: a native of the former format, by its Java class. Natives are now
-                # registered by a NativeModule in a jar: natives = ["libs/natives.jar"] (see hotwo/writing_native_functions.md)
-
-                [dependencies]
-                shared = { path = "../shared" }
-
-                [run]
-                main = "main"
-                jit = false
-
-                [build]
-                out = "out"
-                inspection = "out/inspect"
-                checkstyle = true
-                """, Files.readString(written));
-        Assertions.assertEquals("migrated\nexit code: 0\n", run(written));
-        Assertions.assertThrows(IllegalArgumentException.class, () -> ProjectFileMigration.migrate(legacy, workspace), "it is not overwritten");
-    }
 }

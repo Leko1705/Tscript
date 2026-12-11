@@ -93,17 +93,6 @@ in /path/to/src/main.tscript (line: 3)
 ```
 and the exit code is 1.
 
-#### The former project files (`.tsrt`)
-
-Project files of the former format (`project.tsrt`: lines like `src src`, `run main`,
-`package <dir>`, `native <class>`, paths relative to the working directory) still work, with a
-warning. `tscript migrate` converts one to a `tscript.toml` next to it:
-```shell
-tscript migrate exampleProject/project.tsrt
-```
-Its paths are taken as relative to the working directory, as `tscript run` does; `native` lines
-become comments, since natives are registered by `NativeModule` jars now.
-
 ### Graphics
 
 Programs that use `canvas` or `turtle` open a window with a tab for each. The window stays
@@ -139,7 +128,6 @@ The command line runtime (`com.tscript.cli.tscript`) has these commands and opti
 | `run -d`, `--debug`      | runs with the command line debugger attached (see [debuggers](writing_debuggers.md))                  |
 | `run --debug-port <port>`| runs controlled by a debugger that connects to this port                                              |
 | `run --package <dir>`    | adds a package to the project (repeatable)                                                            |
-| `migrate <file>`         | converts a project file of the former format to a `tscript.toml`                                      |
 | `self install`           | installs this runtime into the Tscript home                                                           |
 
 Source files can also be compiled without running them with the compiler `com.tscript.cli.tscriptc`

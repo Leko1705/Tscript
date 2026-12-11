@@ -107,7 +107,7 @@ public class TscriptCommandLineState extends CommandLineState {
         parameters.add("run");
         parameters.add(projectFile.getAbsolutePath());
         // the bundled Tscript Development Kit, unless the project brings its own
-        if (!TscriptTdk.hasOwnTdk(projectFile.toPath(), workingDirectory == null ? null : Path.of(workingDirectory))) {
+        if (!TscriptTdk.hasOwnTdk(projectFile.toPath(), null)) {
             try {
                 parameters.add("--package");
                 parameters.add(TscriptTdk.getDirectory().toString());

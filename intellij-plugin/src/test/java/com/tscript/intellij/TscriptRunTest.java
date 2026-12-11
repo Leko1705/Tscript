@@ -22,11 +22,11 @@ public class TscriptRunTest extends BasePlatformTestCase {
         assertTrue(src.mkdirs());
         java.nio.file.Files.writeString(new File(src, "main.tscript").toPath(), "include \"lib.tscript\";\nprint(add(2, 3));\n");
         java.nio.file.Files.writeString(new File(src, "lib.tscript").toPath(), "function add(a, b) { return a + b; }\n");
-        java.nio.file.Files.writeString(new File(root, "project.tsrt").toPath(), "src src\nout out\nrun main\n");
+        java.nio.file.Files.writeString(new File(root, "tscript.toml").toPath(), "[run]\nmain = \"main\"\n");
         RunnerAndConfigurationSettings settings = RunManager.getInstance(getProject())
                 .createConfiguration("example", TscriptRunConfigurationType.getInstance().getFactory());
         TscriptRunConfiguration configuration = (TscriptRunConfiguration) settings.getConfiguration();
-        configuration.setProjectFile("project.tsrt");
+        configuration.setProjectFile(new File(root, "tscript.toml").getAbsolutePath());
         configuration.setWorkingDirectory(root.getAbsolutePath());
         configuration.checkConfiguration();
 

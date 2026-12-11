@@ -19,7 +19,7 @@ public class SideTraceEntryTest {
         String[] keys = {"tscript.jit.threshold", "tscript.jit.threshold2", "tscript.jit.threshold3"};
         for (String key : keys) System.setProperty(key, "2");
         try {
-            String output = runtime.TestProjectsAccess.run(Map.of("main.tscript", program), "jit on");
+            String output = runtime.TestProjectsAccess.run(Map.of("main.tscript", program), "jit = true");
             Assertions.assertEquals("3622\nexit code: 0\n", output);
         }
         finally {

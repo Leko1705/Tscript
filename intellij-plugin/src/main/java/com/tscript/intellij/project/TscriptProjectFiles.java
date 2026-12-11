@@ -4,7 +4,6 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.psi.PsiManager;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.tscript.projectfile.ProjectFile;
@@ -23,8 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The project files of both formats: {@code tscript.toml} and the former {@code .tsrt}.
- * The settings the IDE needs are read without the runtime's checks, so that they are found
+ * The project files {@code tscript.toml}. The settings the IDE needs are read without the runtime's checks, so that they are found
  * while the file is edited and even if it is (still) invalid.
  */
 public final class TscriptProjectFiles {
@@ -35,9 +33,9 @@ public final class TscriptProjectFiles {
     private TscriptProjectFiles() {
     }
 
-    /** Whether the file is a project file: a {@code tscript.toml} or a {@code .tsrt} file. */
+    /** Whether the file is a project file, a {@code tscript.toml}. */
     public static boolean isProjectFile(@Nullable VirtualFile file) {
-        return file != null && !file.isDirectory() && (isToml(file) || TsrtFileType.EXTENSION.equals(file.getExtension()));
+        return isToml(file);
     }
 
     /** Whether the file is a {@code tscript.toml}. */
@@ -47,41 +45,27 @@ public final class TscriptProjectFiles {
 
     /** Whether the path is of a project file. */
     public static boolean isProjectFilePath(@NotNull String path) {
-        return path.endsWith("/" + FILE_NAME) || path.endsWith("\\" + FILE_NAME) || path.equals(FILE_NAME)
-                || path.endsWith("." + TsrtFileType.EXTENSION);
+        return path.endsWith("/" + FILE_NAME) || path.endsWith("\\" + FILE_NAME) || path.equals(FILE_NAME);
     }
 
     /** The project files of the project (in its content). */
     public static @NotNull List<VirtualFile> findAll(@NotNull Project project) {
         GlobalSearchScope scope = GlobalSearchScope.projectScope(project);
-        List<VirtualFile> result = new ArrayList<>(FilenameIndex.getVirtualFilesByName(FILE_NAME, scope));
-        result.addAll(FilenameIndex.getAllFilesByExt(project, TsrtFileType.EXTENSION, scope));
-        return result;
+        return new ArrayList<>(FilenameIndex.getVirtualFilesByName(FILE_NAME, scope));
     }
 
-    /** The module the project file runs ({@code main} of [run], {@code run <module>}), or null. */
+    /** The module the project file runs ({@code main} of [run]), or null. */
     public static @Nullable String mainModule(@NotNull Project project, @NotNull VirtualFile file) {
-        if (isToml(file)) {
-            TomlParseResult toml = parse(file);
-            return toml == null ? null : string(toml, "run", "main");
-        }
-        if (PsiManager.getInstance(project).findFile(file) instanceof TsrtParserDefinition.TsrtFile tsrt) {
-            return tsrt.getValue(TsrtCommand.RUN);
-        }
-        return null;
+        if (!isToml(file)) return null;
+        TomlParseResult toml = parse(file);
+        return toml == null ? null : string(toml, "run", "main");
     }
 
-    /** Whether the project file switches the style checks on ({@code checkstyle} of [build], {@code checkstyle on}). */
+    /** Whether the project file switches the style checks on ({@code checkstyle} of [build]). */
     public static boolean isCheckstyleEnabled(@NotNull Project project, @NotNull VirtualFile file) {
-        if (isToml(file)) {
-            TomlParseResult toml = parse(file);
-            return toml != null && toml.get(List.of("build", "checkstyle")) instanceof Boolean on && on;
-        }
-        if (PsiManager.getInstance(project).findFile(file) instanceof TsrtParserDefinition.TsrtFile tsrt) {
-            String value = tsrt.getValue(TsrtCommand.CHECKSTYLE);
-            return value != null && value.equalsIgnoreCase("on");
-        }
-        return false;
+        if (!isToml(file)) return false;
+        TomlParseResult toml = parse(file);
+        return toml != null && toml.get(List.of("build", "checkstyle")) instanceof Boolean on && on;
     }
 
     /**

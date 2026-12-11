@@ -103,8 +103,6 @@ The jar with the classes names it in `META-INF/services/com.tscript.runtime.tni.
 [package]
 natives = ["libs/greet.jar"]
 ```
-(In a project file of the former format (`.tsrt`), a native is registered by its class on the
-classpath of the VM: `native com.example.NativeGreet`.)
 
 ### Step 4: Done!
 
@@ -117,13 +115,12 @@ greet();          # prints: hello world!
 
 
 ### Important
-Natives registered by `native` lines of former `.tsrt` files work purely <b>by name</b>. This means
-defining two different native functions with the same name won't work, not even across included
-project files. Natives of a `NativeModule` belong to their module.
+Natives of a `NativeModule` belong to their module (and the modules of its package): two
+modules may have natives of the same name. A program that embeds Tscript can register a
+`NativeModule` of its own with `ProjectFile.addNatives`.
 
-Packages of the library roots ship their natives in jars instead, registered by a
-`NativeModule` service and scoped to the package, so no project file is needed and two packages
-may use the same names. See [library roots](library_roots.md#packages-with-natives).
+Packages of the library roots ship their natives in jars the same way, registered by a
+`NativeModule` service and scoped to the package, so two packages may use the same names. See [library roots](library_roots.md#packages-with-natives).
 
 
 ## Native Classes
