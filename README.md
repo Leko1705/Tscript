@@ -33,6 +33,16 @@ Then run the project:
 Relative paths in the project file are resolved against the working directory,
 so the example project is run from the repository root.
 
+#### Installed:
+
+```shell
+./gradlew installTscript          # or: ./gradlew tscriptJar && java -jar build/libs/tscript.jar install
+~/.tscript/bin/tscript -p exampleProject/project.tsrt
+```
+
+This installs the runtime and the builtin modules of [`tdk/`](tdk) into `~/.tscript` (see
+[library roots](hotwo/library_roots.md)); add `~/.tscript/bin` to your `PATH`.
+
 #### From Java Code:
 ```java
 import com.tscript.projectfile.ProjectFile;
@@ -57,6 +67,7 @@ test programs against this implementation.
 
 How to:
 - [Set up a project](hotwo/project_setup.md)
+- [Library roots, builtin modules and installing Tscript](hotwo/library_roots.md)
 - [Use the compiler and VM from Java](hotwo/configure_compiler_and_vm.md)
 - [Write native functions](hotwo/writing_native_functions.md)
 - [Write a debugger](hotwo/writing_debuggers.md)

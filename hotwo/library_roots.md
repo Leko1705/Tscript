@@ -21,7 +21,7 @@ precedence over the environment variables; an empty value switches the setting o
 default home). Directories that do not exist are ignored.
 
 "Installing" a package means copying its folder (or its file) into `$TSCRIPT_HOME/packages`.
-Updating Tscript replaces `lib/` and leaves `packages/` alone.
+Updating Tscript replaces `lib/` and leaves `packages/` alone (see [installing Tscript](#installing-tscript)).
 
 
 ## Structure
@@ -67,7 +67,8 @@ wins:
 4. `$TSCRIPT_HOME/lib` (builtins)
 5. `$TSCRIPT_HOME/packages` (installed)
 6. `TSCRIPT_PATH`, in the order of its entries
-7. the tdk bundled with the IDE plugin (only if no library root has a `std`)
+7. the builtin modules packed into the runtime (so `std` works without an installation; the IDE
+   plugin uses its own copy, only if no library root has a `std`)
 
 So a project can replace a module of a library root with its own copy, and an installed package
 can not replace a builtin one by accident.
@@ -127,6 +128,47 @@ includes are those of their packages.
 
 The natives of `std` are part of the runtime, so the tdk needs no project files (`.tsrt`) for
 them. `native` lines in project files still work for natives of the project itself.
+
+
+## Builtin modules and installing Tscript
+
+The builtin modules are the folder [`tdk/`](../tdk) of the repository, laid out like
+`$TSCRIPT_HOME/lib`:
+
+```
+tdk/
+  std.tscript                 import std;
+  collections/                a builtin package
+    __init__.tscript          import collections;
+    sorting.tscript           import collections.sorting;
+```
+
+To add a builtin, put a module or package folder into `tdk/`. Its natives belong into the runtime,
+like those of `std` (`StdNatives`): a `NativeModule` in `src/main/java` and a line in
+`src/main/resources/META-INF/services/com.tscript.runtime.tni.NativeModule`. They are part of the
+runtime jar then; a jar in the package folder works as well.
+
+The build packs `tdk/` into the runtime, so every runtime brings its builtins: without an
+installation they are used directly (the last library root). An installation copies them to
+`$TSCRIPT_HOME/lib`, where they can be seen and are found first:
+
+```shell
+./gradlew installTscript                       # from the repository (-PtscriptHome=<dir> for another home)
+java -jar build/libs/tscript.jar install       # the same with the runtime jar (./gradlew tscriptJar)
+tscript install                                # an installed runtime installs itself again
+```
+
+```
+$TSCRIPT_HOME/                 ~/.tscript, or --home <dir>
+  bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript -p project.tsrt'
+  runtime/tscript.jar          the runtime with its dependencies
+  lib/                         = tdk/, replaced on every installation (lib/VERSION: its version)
+  packages/                    installed packages, never changed by an installation
+```
+
+The launch scripts use `JAVA_HOME` if it is set (else `java` of the `PATH`), and `TSCRIPT_OPTS`
+for further JVM options. They pass their installation as `tscript.home` unless `TSCRIPT_HOME`
+is set.
 
 
 ## IDE

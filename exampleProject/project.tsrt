@@ -6,6 +6,4 @@ inspection exampleProject/out/inspect
 
 run tetris
 
-package exampleProject/tdk
-
 jit on

@@ -21,6 +21,8 @@ import java.util.stream.Stream;
  *     <li>{@code $TSCRIPT_HOME/packages}: installed packages</li>
  *     <li>{@code $TSCRIPT_PATH}: optional further directories (e.g. packages under development),
  *     separated by {@link File#pathSeparator} ({@code :} or {@code ;} on Windows)</li>
+ *     <li>the tdk bundled with the runtime ({@link BundledTdk}): the builtins of a runtime that
+ *     is not installed (or newer than the installation)</li>
  * </ol>
  * {@code TSCRIPT_HOME} defaults to {@code ~/.tscript}. The system properties {@code tscript.home}
  * and {@code tscript.path} take precedence over the environment variables (an empty value
@@ -80,8 +82,16 @@ public final class TscriptLibraries {
         this.roots = List.copyOf(result);
     }
 
-    /** The roots of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} (or of their system properties). */
+    /** The roots of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} (or of their system properties) and the bundled tdk. */
     public static TscriptLibraries fromEnvironment() {
+        return fromEnvironment(true);
+    }
+
+    /**
+     * @param withBundledTdk whether the tdk bundled with the runtime is the last root
+     * @return the roots of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} (or of their system properties)
+     */
+    public static TscriptLibraries fromEnvironment(boolean withBundledTdk) {
         List<Path> roots = new ArrayList<>();
         Path home = home();
         if (home != null) {
@@ -94,6 +104,7 @@ public final class TscriptLibraries {
                 if (!entry.isBlank()) roots.add(Path.of(entry.strip()));
             }
         }
+        if (withBundledTdk) roots.add(BundledTdk.extracted());
         return new TscriptLibraries(roots);
     }
 

@@ -144,7 +144,7 @@ public class LibraryRootsTest {
         Assertions.assertEquals(expected, TscriptLibraries.home());
         System.setProperty(TscriptLibraries.HOME_PROPERTY, "");
         Assertions.assertNull(TscriptLibraries.home(), "an empty value switches the home off");
-        Assertions.assertEquals(List.of(path.toAbsolutePath().normalize()), TscriptLibraries.fromEnvironment().roots());
+        Assertions.assertEquals(List.of(path.toAbsolutePath().normalize()), TscriptLibraries.fromEnvironment(false).roots());
     }
 
     @Test
@@ -284,7 +284,7 @@ public class LibraryRootsTest {
 
     @Test
     public void stdFromTscriptHomeUsesTheBuiltinNatives() throws Exception {
-        Files.copy(Path.of("exampleProject/tdk/std.tscript"), home.resolve("std.tscript"));
+        Files.copy(Path.of("tdk/std.tscript"), home.resolve("std.tscript"));
         Assertions.assertEquals("in thread\nexit code: 0\n", run("""
                 import std.Thread;
                 var t = Thread(function() { print("in thread"); });
@@ -383,5 +383,55 @@ public class LibraryRootsTest {
                 colors.files().stream().map(f -> home.resolve(f.getFileName())).toList());
         var json = packages.stream().filter(p -> p.name().equals("json")).findFirst().orElseThrow();
         Assertions.assertEquals(3, json.files().size(), json.files().toString());
+    }
+
+    // ------------------------------------------------------------------ the bundled tdk and the installation
+
+    @Test
+    public void theRuntimeBringsItsTdk() throws Exception {
+        Assertions.assertTrue(com.tscript.library.BundledTdk.files().contains("std.tscript"));
+        Path extracted = com.tscript.library.BundledTdk.extracted();
+        Assertions.assertNotNull(extracted);
+        Assertions.assertEquals(extracted, TscriptLibraries.fromEnvironment().roots().get(TscriptLibraries.fromEnvironment().roots().size() - 1),
+                "the bundled tdk is the last root");
+        // std without a package line and without an installation
+        Assertions.assertEquals("in thread\nexit code: 0\n", run("""
+                import std.Thread;
+                var t = Thread(function() { print("in thread"); });
+                t.start();
+                """));
+    }
+
+    @Test
+    public void installedBuiltinsComeBeforeTheBundledOnes() throws Exception {
+        write(home, "std.tscript", "function where() { return \"installed\"; }\n");
+        Assertions.assertEquals("installed\nexit code: 0\n", run("import std;\nprint(std.where());\n"));
+    }
+
+    @Test
+    public void install() throws Exception {
+        Path jar = Files.createTempDirectory("runtime").resolve("tscript-all.jar");
+        Files.writeString(jar, "a jar");
+        write(home, "removed.tscript", "");
+        write(packages, "json/__init__.tscript", "");
+
+        java.io.ByteArrayOutputStream log = new java.io.ByteArrayOutputStream();
+        com.tscript.cli.Installer.install(tscriptHome, jar, new java.io.PrintStream(log, true));
+
+        Assertions.assertEquals("a jar", Files.readString(tscriptHome.resolve("runtime/tscript.jar")));
+        Assertions.assertTrue(Files.isRegularFile(home.resolve("std.tscript")));
+        Assertions.assertTrue(Files.isRegularFile(home.resolve("VERSION")));
+        Assertions.assertFalse(Files.exists(home.resolve("removed.tscript")), "lib is replaced");
+        Assertions.assertTrue(Files.isRegularFile(packages.resolve("json/__init__.tscript")), "packages are kept");
+        Path script = tscriptHome.resolve("bin/tscript");
+        Assertions.assertTrue(Files.readString(script).contains("runtime/tscript.jar"));
+        Assertions.assertTrue(Files.readString(tscriptHome.resolve("bin/tscript.bat")).contains("runtime\\tscript.jar"));
+        if (!System.getProperty("os.name").toLowerCase().contains("win"))
+            Assertions.assertTrue(Files.isExecutable(script));
+        Assertions.assertTrue(log.toString().contains("builtins: " + home), log.toString());
+
+        // installing again: the same result (the jar is already in place)
+        com.tscript.cli.Installer.install(tscriptHome, tscriptHome.resolve("runtime/tscript.jar"), new java.io.PrintStream(log, true));
+        Assertions.assertEquals("a jar", Files.readString(tscriptHome.resolve("runtime/tscript.jar")));
     }
 }

@@ -34,7 +34,8 @@ public final class TscriptLibraryRoots {
                 + "\u0000" + System.getProperty("user.home");
         Cache current = cache;
         if (current != null && current.key().equals(key)) return current.libraries();
-        TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
+        // without the tdk of the runtime: the plugin has its own (TscriptTdk)
+        TscriptLibraries libraries = TscriptLibraries.fromEnvironment(false);
         cache = new Cache(key, libraries);
         return libraries;
     }

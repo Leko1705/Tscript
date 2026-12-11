@@ -19,7 +19,8 @@ import java.util.concurrent.Callable;
         name = "tscript runtime",
         version = "tscript runtime 1.0",
         mixinStandardHelpOptions = true,
-        description = "Compiler of the tscript programming language")
+        description = "Compiler of the tscript programming language",
+        subcommands = {tscript.Install.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -110,5 +111,38 @@ public class tscript implements Callable<Integer> {
             vm.setDebugger(debugger);
         }
         return vm.execute(bootModule);
+    }
+
+    /** {@code tscript install}: installs this runtime and its builtin modules, see {@link Installer}. */
+    @CommandLine.Command(name = "install", mixinStandardHelpOptions = true,
+            description = "installs this runtime: launch scripts, the runtime and the builtin modules into the Tscript home"
+                    + " (TSCRIPT_HOME, default ~/.tscript); installed packages are kept")
+    static final class Install implements Callable<Integer> {
+
+        @CommandLine.Option(names = {"--home"}, paramLabel = "directory",
+                description = "the Tscript home to install into (default: TSCRIPT_HOME or ~/.tscript)")
+        java.nio.file.Path home;
+
+        @Override
+        public Integer call() {
+            java.nio.file.Path target = home != null ? home : com.tscript.library.TscriptLibraries.home();
+            if (target == null) {
+                System.err.println("no Tscript home: set TSCRIPT_HOME or use --home");
+                return 1;
+            }
+            java.nio.file.Path jar = Installer.runningJar();
+            if (jar == null) {
+                System.err.println("the runtime is not run from a jar: build it with './gradlew tscriptJar' and run 'java -jar build/libs/tscript.jar install'");
+                return 1;
+            }
+            try {
+                Installer.install(target, jar, System.out);
+                return 0;
+            }
+            catch (java.io.IOException e) {
+                System.err.println("installation failed: " + e.getMessage());
+                return 1;
+            }
+        }
     }
 }

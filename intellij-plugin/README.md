@@ -48,7 +48,7 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 **Project files and running**
 - *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `project.tsrt`,
   `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
-- The Tscript Development Kit (the `std` module and its natives, from `exampleProject/tdk`) is bundled
+- The Tscript Development Kit (the `std` module and its natives, from `tdk/`) is bundled
   with the plugin. Projects whose project file has no tdk of its own (no `package` line with a
   `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
   (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`

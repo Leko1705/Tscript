@@ -15,9 +15,6 @@ file concerning the project should be stored here.
 configuration for execution and dependency loading.
 - <b>src:</b> the source folder for the actual script files
 to execute. Here the main script is the `test.tscript` file.
-- <b>tdk:</b> the <b>Tscript development kit</b> defines a set
-of commonly used code snippets. This includes features like threading,
-math namespaces, canvas- and turtle namespaces, access to java classes, etc.
 - <b>out:</b> This directory is optional and may be generated on execution
 automatically. In this directory all compiled files are stored for the execution
 process.
@@ -40,7 +37,7 @@ even without these commands.
 | run        | boot module                                            | required   | Defines the module being executed on program start. This is the name declared with `module <name>;`; a file without that line is named after its file (`main.tscript` is module `main`).                                                           |
 | inspection | inspection directory                                   | optional   | Defines the directory where inspection files are stored. Inspection files contain the bytecode in a human readable format. It might be useful for debugging.                     |
 | root       | additional root directory                              | optional   | Defines an additional root path. A root path defines a directory where the Virtual Machine looks up imported modules. May be given multiple times.                               |
-| package    | included directory                                     | optional   | Includes a directory (for example the tdk). All `.tsrt` files in it are included (their native functions are registered) and all directories containing `.tscript` files are compiled as additional source directories. The tdk must be included explicitly. |
+| package    | included directory                                     | optional   | Includes a directory. All `.tsrt` files in it are included (their native functions are registered) and all directories containing `.tscript` files are compiled as additional source directories. The builtin modules (the tdk, e.g. `std`) need no `package` line, see [library roots](library_roots.md). |
 | native     | fully qualified name of native function implementation | optional   | Registers the implementation of a native function (see [native functions](writing_native_functions.md)). <b>There cannot be multiple native functions with the same name, even across inclusions!</b> |
 | jit        | `on` or `off`                                          | optional   | Enables or disables the [JIT compiler](../docs/jit_compiler.md). The JIT is enabled by default.                                                                                 |
 | checkstyle | `on` or `off`                                          | optional   | Enables the style checks of the reference implementation (indentation, braces, names of variables and classes) for the sources of the project (not for packages). Off by default. |
@@ -59,8 +56,6 @@ out exampleProject/out
 inspection exampleProject/out/inspect
 
 run test
-
-package exampleProject/tdk
 
 jit on
 ```

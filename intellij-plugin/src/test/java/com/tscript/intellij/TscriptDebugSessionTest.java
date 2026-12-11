@@ -49,7 +49,7 @@ public class TscriptDebugSessionTest extends BasePlatformTestCase {
     }
 
     public void testStepOverACreatedThread() throws Exception {
-        Path tdk = TscriptTestUtil.repositoryRoot().toPath().resolve("exampleProject/tdk");
+        Path tdk = TscriptTestUtil.repositoryRoot().toPath().resolve("tdk");
         Path dir = Files.createTempDirectory("tscript-debug-session");
         Files.createDirectories(dir.resolve("src"));
         Files.writeString(dir.resolve("src/test.tscript"), """

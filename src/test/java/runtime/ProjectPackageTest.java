@@ -10,7 +10,7 @@ import java.util.Map;
 
 public class ProjectPackageTest {
 
-    private static final String TDK = Path.of("exampleProject/tdk").toAbsolutePath().toString();
+    private static final String TDK = Path.of("tdk").toAbsolutePath().toString();
 
     @Test
     public void packagesCanBeAddedToAProjectFile() throws Exception {

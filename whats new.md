@@ -13,7 +13,9 @@ import regex.foo;      # ~/.tscript/packages/regex/foo.tscript
 include "colors";      # ~/.tscript/packages/colors.tscript (the extension is optional)
 ```
 Packages bring their natives in jars, registered by a `NativeModule` service instead of a
-project file. See [library roots](hotwo/library_roots.md).
+project file. The builtin modules (`tdk/`, e.g. `std`) are packed into the runtime, so projects
+need no `package` line for them, and `./gradlew installTscript` (or `tscript install`) installs
+the runtime and the builtins into `~/.tscript`. See [library roots](hotwo/library_roots.md).
 
 ### Dictionaries
 Dictionaries now allow other key types than `String`, for example:

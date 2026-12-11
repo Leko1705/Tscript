@@ -104,7 +104,9 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
 
     public void testProjectFilesWithOwnTdk() throws Exception {
         Path repository = TscriptTestUtil.repositoryRoot().toPath();
-        assertTrue(TscriptTdk.hasOwnTdk(repository.resolve("exampleProject/project.tsrt"), repository));
+        Path withTdk = Files.createTempDirectory("tscript-own-tdk").resolve("project.tsrt");
+        Files.writeString(withTdk, "src src\nrun main\npackage " + repository.resolve("tdk") + "\n");
+        assertTrue(TscriptTdk.hasOwnTdk(withTdk, repository));
         Path dir = Files.createTempDirectory("tscript-new");
         TscriptProjectTemplate.create(dir);
         assertFalse(TscriptTdk.hasOwnTdk(dir.resolve(TscriptProjectTemplate.PROJECT_FILE), dir));

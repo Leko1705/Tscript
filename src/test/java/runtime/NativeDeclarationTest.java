@@ -190,7 +190,7 @@ public class NativeDeclarationTest {
         Path root = Files.createTempDirectory("tscript-native-test");
         Path src = Files.createDirectories(root.resolve("src"));
         Files.writeString(src.resolve("main.tscript"), program);
-        String tdk = new File("exampleProject/tdk").getAbsolutePath();
+        String tdk = new File("tdk").getAbsolutePath();
         Files.writeString(root.resolve("project.tsrt"), String.join("\n",
                 "src " + src,
                 "out " + root.resolve("out"),
