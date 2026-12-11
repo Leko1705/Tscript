@@ -147,6 +147,7 @@ class Game : Activity{
         }
 
         # handle not allowed canvas reduction
+        return;
         if not getSize()[0] > 1000 or not getSize()[1] > 400 then{
             player.setHidden(true);
             pauseBtn.setHidden(true);
@@ -254,12 +255,6 @@ class Game : Activity{
 }
 
 
-
-
-
-
-
-
 class Pause : Activity{
 
     public: constructor() : super(){
@@ -316,11 +311,6 @@ class Pause : Activity{
     }
 
 }
-
-
-
-
-
 
 
 class Stats : Activity{
