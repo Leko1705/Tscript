@@ -17,7 +17,8 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
     protected void setUp() throws Exception {
         super.setUp();
         myFixture.enableInspections(new TscriptUnusedVariableInspection(),
-                new com.tscript.intellij.inspections.TscriptRedundantFieldInitializerInspection());
+                new com.tscript.intellij.inspections.TscriptRedundantFieldInitializerInspection(),
+                new com.tscript.intellij.inspections.TscriptUnreachableStatementInspection());
     }
 
     private List<String> gutterTooltips() {
@@ -210,6 +211,37 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
                     constructor() { var l = [1]; print(f, this.f); e = l; f = 2; }
                 }
                 """));
+    }
+
+    public void testStatementAfterReturnIsNeverExecuted() {
+        myFixture.configureByText("unreachable.tscript", """
+                function f(x) {
+                    if x then return 1;
+                    print("reached");
+                    switch x then { case 1 do return 2; case 2 do print("case"); default print("default"); }
+                    {
+                        print("block");
+                        return 3;
+                        # a comment in between
+                        print("first");
+                        print("second");
+                    }
+                    return 4;
+                    var y = 5;
+                    function g() {}
+                }
+                function h() {
+                    return 1;
+                    function g() {}
+                    print("after declaration");
+                }
+                """);
+        assertEmpty(com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(myFixture.getFile(), com.intellij.psi.PsiErrorElement.class));
+        List<String> unreachable = myFixture.doHighlighting().stream()
+                .filter(i -> "Statement is never executed (it follows a return statement)".equals(i.getDescription()))
+                .map(i -> myFixture.getEditor().getDocument().getText().substring(i.startOffset, i.endOffset))
+                .toList();
+        assertEquals(List.of("print(\"first\");", "var y = 5;"), unreachable);
     }
 
     public void testRemoveLoopVariable() {

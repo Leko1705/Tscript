@@ -82,6 +82,10 @@
                          displayName="Field initializer overwritten by the constructor"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptRedundantFieldInitializerInspection"/>
+        <localInspection language="Tscript" shortName="TscriptUnreachableStatement"
+                         displayName="Statement after a return statement"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptUnreachableStatementInspection"/>
         <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="Missing module declaration"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>
