@@ -5,6 +5,7 @@ import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.wm.IdeFocusManager;
 import com.intellij.openapi.wm.ToolWindow;
 import com.intellij.openapi.wm.ToolWindowManager;
 import com.tscript.runtime.view.View;
@@ -12,6 +13,7 @@ import com.tscript.runtime.view.ViewProtocol;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import javax.swing.*;
 import java.awt.image.BufferedImage;
 import java.io.*;
 import java.net.InetAddress;
@@ -48,6 +50,9 @@ public final class TscriptGraphicsService implements Disposable {
     private volatile String status = "Run a Tscript program that uses canvas or turtle.";
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private volatile int canvasWidth = 800, canvasHeight = 600;
+    /** the canvas of a new program takes the keyboard focus when the program shows it first */
+    private volatile boolean focusCanvasOnShow = false;
+    private volatile @Nullable JComponent canvasComponent;
 
     public TscriptGraphicsService(@NotNull Project project) {
         this.project = project;
@@ -96,6 +101,7 @@ public final class TscriptGraphicsService implements Disposable {
                     connection = socket;
                     out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
                 }
+                focusCanvasOnShow = true;
                 status = "Program running";
                 sendResize(canvasWidth, canvasHeight);
                 fireChanged();
@@ -123,7 +129,9 @@ public final class TscriptGraphicsService implements Disposable {
                     case ViewProtocol.SHOW -> {
                         View view = ViewProtocol.view(in.readByte());
                         shown = view;
-                        showToolWindow();
+                        boolean focus = view == View.CANVAS && focusCanvasOnShow;
+                        if (focus) focusCanvasOnShow = false;
+                        showToolWindow(focus);
                         fireChanged();
                     }
                     case ViewProtocol.ENDED -> {
@@ -143,11 +151,29 @@ public final class TscriptGraphicsService implements Disposable {
         }
     }
 
-    private void showToolWindow() {
+    /** Registers the component that receives the keyboard events of the canvas. */
+    void setCanvasComponent(@Nullable JComponent component) {
+        canvasComponent = component;
+    }
+
+    /**
+     * Shows the tool window. With {@code focus} it is activated and the canvas takes the keyboard
+     * focus, so that keys go to the program and not to the editor.
+     */
+    private void showToolWindow(boolean focus) {
         ApplicationManager.getApplication().invokeLater(() -> {
             if (project.isDisposed()) return;
             ToolWindow window = ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID);
-            if (window != null && !window.isVisible()) window.show();
+            if (window == null) return;
+            if (focus) {
+                window.activate(() -> {
+                    JComponent canvas = canvasComponent;
+                    if (canvas != null) IdeFocusManager.getInstance(project).requestFocus(canvas, true);
+                }, true);
+            }
+            else if (!window.isVisible()) {
+                window.show();
+            }
         });
     }
 

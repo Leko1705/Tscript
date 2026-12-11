@@ -14,7 +14,9 @@ public final class TscriptGraphicsToolWindowFactory implements ToolWindowFactory
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
         Content content = ContentFactory.getInstance().createContent(null, "", false);
-        content.setComponent(new TscriptGraphicsPanel(TscriptGraphicsService.getInstance(project), content));
+        TscriptGraphicsPanel panel = new TscriptGraphicsPanel(TscriptGraphicsService.getInstance(project), content);
+        content.setComponent(panel);
+        content.setPreferredFocusableComponent(panel.getCanvas());
         toolWindow.getContentManager().addContent(content);
     }
 }

@@ -32,8 +32,15 @@ public final class TscriptGraphicsPanel extends JPanel {
         add(tabs, BorderLayout.CENTER);
         status.setBorder(JBUI.Borders.empty(2, 6));
         add(status, BorderLayout.SOUTH);
+        service.setCanvasComponent(canvas);
+        com.intellij.openapi.util.Disposer.register(parent, () -> service.setCanvasComponent(null));
         service.addListener(this::update, parent);
         update();
+    }
+
+    /** The canvas, which receives the keyboard events for the program. */
+    @NotNull JComponent getCanvas() {
+        return canvas;
     }
 
     private void update() {

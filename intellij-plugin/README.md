@@ -88,7 +88,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 **Graphics, documentation and export**
 - The *Tscript Graphics* tool window shows the canvas and the turtle of the running program; mouse,
   keyboard and resize events of the canvas are sent to the program (the run configuration passes
-  the port with `-Dtscript.view.port`)
+  the port with `-Dtscript.view.port`). When a program shows its canvas, the tool window is
+  activated and the canvas takes the keyboard focus, so keys go to the program instead of the editor
 - The *Tscript Documentation* tool window: a language reference and the documentation of all
   builtin functions, types and namespaces (from the runtime's prelude), with search
 - *Tools | Export Tscript Program as Runnable JAR* packages the program of a project file with the
