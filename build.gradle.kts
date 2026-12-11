@@ -18,7 +18,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     implementation("info.picocli:picocli:4.7.6")
-    implementation("org.ow2.asm:asm:6.0")
+    implementation("org.ow2.asm:asm:9.11.1")
     implementation("org.ow2.asm:asm-util:6.0")
     implementation("org.tomlj:tomlj:1.1.1")
 }
