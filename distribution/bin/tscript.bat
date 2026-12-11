@@ -1,5 +1,5 @@
 @echo off
-rem Runs the Tscript runtime of this installation, e.g.: tscript -p my-project
+rem Runs the Tscript runtime of this installation, e.g.: tscript run my-project
 rem
 rem The installation is the directory above this script. Java: the one bundled with the
 rem installation (runtime\java), else JAVA_HOME, else java of the PATH. TSCRIPT_OPTS: further

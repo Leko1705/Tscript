@@ -101,7 +101,7 @@ warning. `tscript migrate` converts one to a `tscript.toml` next to it:
 ```shell
 tscript migrate exampleProject/project.tsrt
 ```
-Its paths are taken as relative to the working directory, as `tscript -p` does; `native` lines
+Its paths are taken as relative to the working directory, as `tscript run` does; `native` lines
 become comments, since natives are registered by `NativeModule` jars now.
 
 ### Graphics
@@ -114,28 +114,33 @@ In the IntelliJ plugin, they are shown in the *Tscript Graphics* tool window ins
 
 In the project directory (or any directory below it):
 ```shell
-tscript
+tscript run
 ```
-runs the project of the `tscript.toml` there or in the next directory above it. Otherwise:
+runs the project of the `tscript.toml` there or in the next directory above it. A project
+elsewhere is given as a path:
 ```shell
-tscript -p exampleProject              # the directory of the project
-tscript -p exampleProject/tscript.toml # or its project file
+tscript run exampleProject              # the directory of the project
+tscript run exampleProject/tscript.toml # or its project file
 ```
+`tscript` alone only lists the commands.
 
 From the repository root, the example project can be run with Gradle:
 ```shell
-./gradlew run --args="-p exampleProject"
+./gradlew run --args="run exampleProject"
 ```
 
-The command line runtime (`com.tscript.cli.tscript`) supports the following options:
+The command line runtime (`com.tscript.cli.tscript`) has these commands and options:
 
-| Option            | Description                                                                                         |
-|-------------------|-----------------------------------------------------------------------------------------------------|
-| `-p`, `--project` | the project: its `tscript.toml` or its directory (default: found from the working directory upward) |
-| `-m`, `--module`  | runs an already compiled module instead of a project (no native functions)                          |
-| `-r`, `--root`    | the root directory used with `-m` (default: the working directory)                                  |
-| `-d`, `--debug`   | runs with the command line debugger attached (see [debuggers](writing_debuggers.md))                |
-| `migrate <file>`  | converts a project file of the former format to a `tscript.toml`                                    |
+| Command / option         | Description                                                                                           |
+|--------------------------|-------------------------------------------------------------------------------------------------------|
+| `run [project]`          | runs the project: its directory or its `tscript.toml` (default: found from the working directory upward) |
+| `run -m`, `--module`     | runs an already compiled module instead of a project (no native functions)                            |
+| `run -r`, `--root`       | the root directory used with `-m` (default: the working directory)                                    |
+| `run -d`, `--debug`      | runs with the command line debugger attached (see [debuggers](writing_debuggers.md))                  |
+| `run --debug-port <port>`| runs controlled by a debugger that connects to this port                                              |
+| `run --package <dir>`    | adds a package to the project (repeatable)                                                            |
+| `migrate <file>`         | converts a project file of the former format to a `tscript.toml`                                      |
+| `self install`           | installs this runtime into the Tscript home                                                           |
 
 Source files can also be compiled without running them with the compiler `com.tscript.cli.tscriptc`
 (`-f <file or directory>`, `-o <output directory>`, `-i` to write inspection files instead).

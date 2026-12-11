@@ -37,7 +37,7 @@ run() { # name mode opts -> prints "seconds output"
   printf "src $d/src\nout $d/out\nrun $1\njit $2\n" > "$d/project.tsrt"
   local start end out
   start=$(date +%s%N)
-  out=$(cd "$d" && java $3 -cp "$CP" com.tscript.cli.tscript -p "$d/project.tsrt" 2>&1 | grep -v JAVA_TOOL | tail -2 | tr '\n' ' ')
+  out=$(cd "$d" && java $3 -cp "$CP" com.tscript.cli.tscript run "$d/project.tsrt" 2>&1 | grep -v JAVA_TOOL | tail -2 | tr '\n' ' ')
   end=$(date +%s%N)
   echo "$(( (end - start) / 1000000 )) $out"
 }

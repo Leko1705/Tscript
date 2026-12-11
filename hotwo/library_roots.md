@@ -167,7 +167,7 @@ already, else a link `~/.local/bin/tscript` if `~/.local/bin` is on the `PATH`, 
 
 ```
 $TSCRIPT_HOME/                 ~/.tscript, or --home <dir>
-  bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript' in a project
+  bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript run' in a project
   runtime/tscript.jar          the runtime with its dependencies
   runtime/java/                the bundled Java runtime (release archives only)
   lib/                         = tdk/, replaced on every installation (lib/VERSION: its version)

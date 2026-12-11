@@ -27,7 +27,7 @@ Then run the project:
 #### Using Gradle:
 
 ```shell
-./gradlew run --args="-p exampleProject"
+./gradlew run --args="run exampleProject"
 ```
 
 The project file `exampleProject/tscript.toml` says what to compile and run; its paths are

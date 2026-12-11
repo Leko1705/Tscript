@@ -21,7 +21,7 @@ def run(case):
     os.makedirs(d + '/out', exist_ok=True)
     env = dict(os.environ); env['JAVA_OPTS'] = '-Xmx256m -Djava.awt.headless=true -Dtscript.storage=' + d + '/storage.json'
     try:
-        p = subprocess.run([BIN, '-p', proj], capture_output=True, timeout=20, env=env)
+        p = subprocess.run([BIN, 'run', proj], capture_output=True, timeout=20, env=env)
     except subprocess.TimeoutExpired as e:
         return (name, 'timeout', '')
     out = p.stdout.decode('utf-8', 'replace'); err = '\n'.join(l for l in p.stderr.decode('utf-8','replace').splitlines() if not l.startswith('Picked up'))

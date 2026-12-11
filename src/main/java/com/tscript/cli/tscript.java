@@ -16,11 +16,11 @@ import java.util.List;
 import java.util.concurrent.Callable;
 
 @CommandLine.Command(
-        name = "tscript runtime",
+        name = "tscript",
         versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
-        description = "Compiler of the tscript programming language",
-        subcommands = {tscript.Self.class, tscript.Migrate.class})
+        description = "The runtime of the Tscript programming language: 'tscript run' runs the project of the working directory",
+        subcommands = {tscript.Run.class, tscript.Self.class, tscript.Migrate.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -30,104 +30,119 @@ public class tscript implements Callable<Integer> {
         System.exit(exitCode);
     }
 
-    @CommandLine.Option(names = {"-p", "--project"}, paramLabel = "project file",
-            description = "the project to run: its " + ProjectFile.FILE_NAME + " or its directory"
-                    + " (default: the " + ProjectFile.FILE_NAME + " of the working directory or of a directory above it)")
-    File projectFile;
-
-    @CommandLine.Option(names = {"-m", "--module"}, description = "module to execute", paramLabel = "module name")
-    String bootModule;
-
-    @CommandLine.Option(names = {"-r", "--root"}, description = "root directory", paramLabel = "root directory")
-    File root;
-
-    @CommandLine.Option(names = {"-d", "--debug"}, description = "run in debug mode")
-    boolean debug;
-
-    @CommandLine.Option(names = {"--debug-port"}, paramLabel = "port",
-            description = "run in debug mode, controlled by a debugger (e.g. an IDE) that connects to this port")
-    Integer debugPort;
-
-    @CommandLine.Option(names = {"--debug-timeout"}, paramLabel = "seconds", defaultValue = "60",
-            description = "how long to wait for the debugger to connect (with --debug-port; 0 waits forever)")
-    int debugTimeout;
-
-    @CommandLine.Option(names = {"--package"}, paramLabel = "directory",
-            description = "adds a package to the project, like a 'package' line in the project file (repeatable)")
-    List<File> packages = new ArrayList<>();
-
-    private Debugger debugger() {
-        if (debugPort != null) return new SocketDebugger(debugPort, debugTimeout * 1000L, System.err);
-        if (debug) return new ConsoleDebugger();
-        return null;
+    @Override
+    public Integer call() {
+        // running needs 'tscript run': plain 'tscript' only shows what it can do
+        new CommandLine(this).usage(System.out);
+        return 0;
     }
 
-    @Override
-    public Integer call() throws Exception {
+    /**
+     * {@code tscript run [project]}: runs a project, by default the one of the working directory
+     * (its {@code tscript.toml} or the one of a directory above it), or a compiled module with {@code -m}.
+     */
+    @CommandLine.Command(name = "run", mixinStandardHelpOptions = true,
+            description = "runs a project: the " + ProjectFile.FILE_NAME + " of the given directory, or of the working directory"
+                    + " (or of a directory above it); with -m a compiled module instead")
+    static final class Run implements Callable<Integer> {
 
-        if (projectFile != null && bootModule != null) {
-            System.err.println("can not set both options -p and -m");
-            return -1;
+        @CommandLine.Parameters(arity = "0..1", paramLabel = "project",
+                description = "the project to run: its directory or its " + ProjectFile.FILE_NAME
+                        + " (default: the working directory)")
+        File project;
+
+        @CommandLine.Option(names = {"-m", "--module"}, description = "runs this compiled module instead of a project",
+                paramLabel = "module name")
+        String bootModule;
+
+        @CommandLine.Option(names = {"-r", "--root"}, paramLabel = "root directory",
+                description = "the directory of the compiled modules (with -m; default: the working directory)")
+        File root;
+
+        @CommandLine.Option(names = {"-d", "--debug"}, description = "run in debug mode")
+        boolean debug;
+
+        @CommandLine.Option(names = {"--debug-port"}, paramLabel = "port",
+                description = "run in debug mode, controlled by a debugger (e.g. an IDE) that connects to this port")
+        Integer debugPort;
+
+        @CommandLine.Option(names = {"--debug-timeout"}, paramLabel = "seconds", defaultValue = "60",
+                description = "how long to wait for the debugger to connect (with --debug-port; 0 waits forever)")
+        int debugTimeout;
+
+        @CommandLine.Option(names = {"--package"}, paramLabel = "directory",
+                description = "adds a package to the project, like a dependency with a path in " + ProjectFile.FILE_NAME + " (repeatable)")
+        List<File> packages = new ArrayList<>();
+
+        private Debugger debugger() {
+            if (debugPort != null) return new SocketDebugger(debugPort, debugTimeout * 1000L, System.err);
+            if (debug) return new ConsoleDebugger();
+            return null;
         }
-        if (projectFile == null && bootModule == null) {
-            java.nio.file.Path found = ProjectFile.find(java.nio.file.Path.of(System.getProperty("user.dir")));
-            if (found == null) {
-                System.err.println("no " + ProjectFile.FILE_NAME + " in this directory or above it: run 'tscript -p <project>' or 'tscript -m <module>'");
+
+        @Override
+        public Integer call() {
+            java.nio.file.Path workingDirectory = java.nio.file.Path.of(System.getProperty("user.dir"));
+            if (bootModule != null) {
+                if (project != null) {
+                    System.err.println("error: give either a project or a module (-m), not both");
+                    return -1;
+                }
+                return runModule(root != null ? root : workingDirectory.toFile());
+            }
+
+            java.nio.file.Path projectFile;
+            if (project == null) {
+                projectFile = ProjectFile.find(workingDirectory);
+                if (projectFile == null) {
+                    System.err.println("error: no " + ProjectFile.FILE_NAME + " in this directory or above it:"
+                            + " run 'tscript run <project>' or 'tscript run -m <module>'");
+                    return -1;
+                }
+            }
+            else {
+                projectFile = workingDirectory.resolve(project.toPath());
+            }
+            return runProject(projectFile);
+        }
+
+        private int runProject(java.nio.file.Path projectFile) {
+            ProjectFile pf;
+            try {
+                pf = ProjectFile.parse(projectFile.toAbsolutePath().toString());
+                for (File directory : packages) pf.addPackage(directory.getAbsolutePath());
+                if (ProjectFile.isLegacy(projectFile)) {
+                    System.err.println("warning: " + projectFile.getFileName() + " has the former format of project files:"
+                            + " 'tscript migrate " + projectFile + "' converts it to " + ProjectFile.FILE_NAME);
+                }
+                for (String warning : pf.getWarnings()) System.err.println("warning: " + warning);
+            }
+            catch (Exception e) {
+                System.err.println("error: " + e.getMessage());
                 return -1;
             }
-            projectFile = found.toFile();
-        }
 
-        if (root == null) {
-            root = new File(System.getProperty("user.dir"));
-        }
-
-        if (projectFile != null){
-            return runProjectFile();
-        }
-        else {
-            return runCustom();
-        }
-    }
-
-    private int runProjectFile(){
-        ProjectFile pf;
-        try {
-            pf = ProjectFile.parse(projectFile.getAbsolutePath());
-            for (File directory : packages) pf.addPackage(directory.getAbsolutePath());
-            if (ProjectFile.isLegacy(projectFile.toPath())) {
-                System.err.println("warning: " + projectFile.getName() + " has the former format of project files:"
-                        + " 'tscript migrate " + projectFile.getPath() + "' converts it to " + ProjectFile.FILE_NAME);
+            Debugger debugger = debugger();
+            if (debugger != null) {
+                return ProjectFileRunner.runDebugTscriptProject(pf, debugger, new HashSet<>());
             }
-            for (String warning : pf.getWarnings()) System.err.println("warning: " + warning);
-        }
-        catch (Exception e){
-            System.err.println("error: " + e.getMessage());
-            return -1;
-        }
-
-        Debugger debugger = debugger();
-        if (debugger != null){
-            return ProjectFileRunner.runDebugTscriptProject(pf, debugger, new HashSet<>());
-        }
-        else {
             return ProjectFileRunner.runTscriptProject(pf);
         }
-    }
 
-    private int runCustom(){
-        TscriptVM vm = VMFactory.newRunnableTscriptVM(root, System.out, System.err);
-        Debugger debugger = debugger();
-        if (debugger != null){
-            vm.setDebugger(debugger);
+        private int runModule(File root) {
+            TscriptVM vm = VMFactory.newRunnableTscriptVM(root, System.out, System.err);
+            Debugger debugger = debugger();
+            if (debugger != null) {
+                vm.setDebugger(debugger);
+            }
+            return vm.execute(bootModule);
         }
-        return vm.execute(bootModule);
     }
 
     /** {@code tscript migrate}: converts a project file of the former format, see {@link ProjectFileMigration}. */
     @CommandLine.Command(name = "migrate", mixinStandardHelpOptions = true,
             description = "converts a project file of the former format (.tsrt) to " + ProjectFile.FILE_NAME
-                    + " in the same directory; relative paths in it are taken as relative to the working directory, as 'tscript -p' does")
+                    + " in the same directory; relative paths in it are taken as relative to the working directory, as 'tscript run' does")
     static final class Migrate implements Callable<Integer> {
 
         @CommandLine.Parameters(paramLabel = "project file", description = "the .tsrt file")

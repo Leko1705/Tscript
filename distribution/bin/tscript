@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs the Tscript runtime of this installation, e.g.: tscript -p my-project
+# Runs the Tscript runtime of this installation, e.g.: tscript run my-project
 #
 # The installation is the directory above this script (symbolic links to the script are
 # followed). Java: the one bundled with the installation (runtime/java), else JAVA_HOME, else

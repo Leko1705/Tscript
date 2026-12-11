@@ -75,7 +75,7 @@ ProjectFileRunner.runDebugTscriptProject(projectFile, new MyDebugger(), new Hash
 From the command line, a project can be run with the `ConsoleDebugger` attached
 by passing the `-d` flag:
 ```shell
-tscript -p . -d
+tscript run -d
 ```
 
 
@@ -84,7 +84,7 @@ tscript -p . -d
 `com.tscript.runtime.debugger.remote.SocketDebugger` lets another process control the program
 over a local socket (line based JSON, see `Protocol`):
 ```shell
-tscript -p . --debug-port 5005
+tscript run --debug-port 5005
 ```
 The program waits (up to `--debug-timeout` seconds, default 60) for a client to connect.
 `DebugClient` is that client in Java: it implements `DebugSession` and reports the stops to

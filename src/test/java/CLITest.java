@@ -53,23 +53,23 @@ public class CLITest {
     @Test
     void testTscriptRunnerCLI() {
         runTscriptc("-f", src.resolve("main.tscript").toString(), "-o", out.toString());
-        String output = runTscriptRunner("", "-m", "main", "-r", out.toString());
+        String output = runTscriptRunner("", "run", "-m", "main", "-r", out.toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
     @Test
     void testTscriptRunnerCLIDebug() {
         runTscriptc("-f", src.resolve("main.tscript").toString(), "-o", out.toString());
-        String output = runTscriptRunner("resume\n", "-m", "main", "-r", out.toString(), "-d");
+        String output = runTscriptRunner("resume\n", "run", "-m", "main", "-r", out.toString(), "-d");
         Assertions.assertTrue(output.contains("stopped (pause)"), output);
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
     @Test
     void testTscriptRunnerCLIProjectExec() {
-        String output = runTscriptRunner("", "-p", dir.resolve("tscript.toml").toString());
+        String output = runTscriptRunner("", "run", dir.resolve("tscript.toml").toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
-        output = runTscriptRunner("", "-p", dir.toString());
+        output = runTscriptRunner("", "run", dir.toString());
         Assertions.assertTrue(output.contains("sum: 10"), "a project directory: " + output);
     }
 
@@ -78,8 +78,24 @@ public class CLITest {
         String oldDir = System.getProperty("user.dir");
         try {
             System.setProperty("user.dir", src.toString());
-            String output = runTscriptRunner("");
+            String output = runTscriptRunner("", "run");
             Assertions.assertTrue(output.contains("sum: 10"), output);
+        }
+        finally {
+            System.setProperty("user.dir", oldDir);
+        }
+    }
+
+    @Test
+    void testTscriptWithoutRunDoesNotRun() {
+        String oldDir = System.getProperty("user.dir");
+        try {
+            System.setProperty("user.dir", dir.toString());
+            String output = runTscriptRunner("");
+            Assertions.assertFalse(output.contains("sum: 10"), output);
+            Assertions.assertTrue(output.contains("run"), "the usage names the run command: " + output);
+            output = runTscriptRunner("", "run", "src/..");
+            Assertions.assertTrue(output.contains("sum: 10"), "a path relative to the working directory: " + output);
         }
         finally {
             System.setProperty("user.dir", oldDir);
@@ -90,7 +106,7 @@ public class CLITest {
     void testTscriptRunnerCLIFormerProjectFile() throws IOException {
         Path legacy = dir.resolve("legacy.tsrt");
         Files.writeString(legacy, "src " + src + "\nout " + out + "\n\nrun main\n");
-        String output = runTscriptRunner("", "-p", legacy.toString());
+        String output = runTscriptRunner("", "run", legacy.toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
         Assertions.assertTrue(output.contains("'tscript migrate " + legacy + "' converts it to tscript.toml"), output);
     }
@@ -102,13 +118,13 @@ public class CLITest {
         Files.writeString(legacy, "src " + src + "\nout " + project.resolve("out") + "\n\nrun main\n");
         String output = runTscriptRunner("", "migrate", legacy.toString());
         Assertions.assertTrue(output.contains("written " + project.resolve("tscript.toml")), output);
-        output = runTscriptRunner("", "-p", project.toString());
+        output = runTscriptRunner("", "run", project.toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
     @Test
     void testTscriptRunnerCLIProjectExecDebug() {
-        String output = runTscriptRunner("resume\n", "-p", dir.resolve("tscript.toml").toString(), "-d");
+        String output = runTscriptRunner("resume\n", "run", dir.resolve("tscript.toml").toString(), "-d");
         Assertions.assertTrue(output.contains("stopped (pause)"), output);
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }

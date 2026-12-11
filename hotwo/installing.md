@@ -19,7 +19,7 @@ Windows (PowerShell):
 irm https://github.com/Leko1705/Tscript/releases/latest/download/install.ps1 | iex
 ```
 
-Then open a new terminal and run `tscript --version`.
+Then open a new terminal and run `tscript --version`, and `tscript run` in a project directory to run it.
 
 Options, for a downloaded script (`sh install.sh --help`):
 

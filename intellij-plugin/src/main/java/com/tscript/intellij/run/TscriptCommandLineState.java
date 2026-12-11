@@ -24,7 +24,7 @@ import java.util.Set;
 
 /**
  * Starts the Tscript runtime that is bundled with the plugin:
- * {@code java -cp <runtime> com.tscript.cli.tscript -p <project file>}.
+ * {@code java -cp <runtime> com.tscript.cli.tscript run <project file>}.
  */
 public class TscriptCommandLineState extends CommandLineState {
 
@@ -104,7 +104,7 @@ public class TscriptCommandLineState extends CommandLineState {
         parameters.add("-cp");
         parameters.add(classpath);
         parameters.add(MAIN_CLASS);
-        parameters.add("-p");
+        parameters.add("run");
         parameters.add(projectFile.getAbsolutePath());
         // the bundled Tscript Development Kit, unless the project brings its own
         if (!TscriptTdk.hasOwnTdk(projectFile.toPath(), workingDirectory == null ? null : Path.of(workingDirectory))) {
