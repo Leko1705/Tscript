@@ -303,9 +303,21 @@ public class CheckTest {
                     }
                 }
                 """, false);
+        // like in the reference implementation 'this.x' finds public members of super classes
         check("""
                 class X {
                 public: var x;
+                }
+                class Y: X {
+                    public:
+                    function f(){
+                        print(this.x);
+                    }
+                }
+                """, true);
+        check("""
+                class X {
+                private: var x;
                 }
                 class Y: X {
                     public:

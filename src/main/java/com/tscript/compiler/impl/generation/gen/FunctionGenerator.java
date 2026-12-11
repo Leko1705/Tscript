@@ -461,10 +461,22 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitMemberAccess(TCMemberAccessTree node, Void unused) {
 
-        if (node.expression instanceof ThisTree){
+        if (node.expression instanceof ThisTree && node.sym != null){
             stackGrows();
             newLine(node);
-            func.getInstructions().add(new LoadInternal(node.sym.address));
+            String name = node.getMemberName();
+            if (node.sym instanceof Symbol.FunctionSymbol funcSym && funcSym.isAbstract()) {
+                func.getInstructions().add(new LoadAbstract(PoolPutter.putUtf8(context, name)));
+            }
+            else if (node.sym.isStatic()) {
+                func.getInstructions().add(new LoadStatic(PoolPutter.putUtf8(context, name)));
+            }
+            else if (node.sym.inSuperClass) {
+                func.getInstructions().add(new LoadSuper(PoolPutter.putUtf8(context, name)));
+            }
+            else {
+                func.getInstructions().add(new LoadInternal(node.sym.address));
+            }
             return null;
         }
 

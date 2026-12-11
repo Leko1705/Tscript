@@ -58,4 +58,47 @@ public class ObjectAndConstantTest {
                 """));
         Assertions.assertEquals("C\nB\nexit code: 0\n", output);
     }
+
+    @Test
+    public void thisAccessesStaticAndInheritedMembers() throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", """
+                class A { public: var a1 = 5; static var sa = 7; function f() { return "A.f"; } }
+                class B : A {
+                public:
+                    var b = 1;
+                    static var s = [10, 20];
+                    constructor() : super() {
+                        print(this.s[this.b]);
+                        print([this.a1, this.sa, this.f()]);
+                        this.s = [1]; this.a1 = 6; this.sa = 8; this.b += 2;
+                        print([B.s, a1, A.sa, this.b]);
+                    }
+                }
+                B();
+                abstract class C { public: function h() { return this.g(); } protected: abstract function g; }
+                class D : C { protected: function g() { return "D.g"; } }
+                print(D().h());
+                """));
+        Assertions.assertEquals("20\n[5,7,A.f]\n[[1],6,8,3]\nD.g\nexit code: 0\n", output);
+    }
+
+    @Test
+    public void thisCanNotAccessPrivateMembersOfTheSuperClass() throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", """
+                class A { private: var p = 1; }
+                class B : A { public: function f() { return this.p; } }
+                """));
+        Assertions.assertTrue(output.contains("private"), output);
+    }
+
+    @Test
+    public void abstractClassesDoNotShareTheAddressOfOtherGlobals() throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", """
+                class A { public: static var sa = 7; }
+                print(A.sa);
+                abstract class C { protected: abstract function g; }
+                print(A);
+                """));
+        Assertions.assertEquals("7\n<Type A>\nexit code: 0\n", output);
+    }
 }

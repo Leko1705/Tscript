@@ -308,6 +308,21 @@ public class UsageApplier {
             if (node.expression instanceof ThisTree){
                 Scope.ClassScope clsScope = scope.owner;
                 node.sym = clsScope.symbols.get(node.memberName);
+                if (node.sym == null && hasSuperClass(scope)) {
+                    // like in the reference implementation, 'this.x' also finds the
+                    // (non-private) members inherited from the super classes
+                    if (superClassIsImported(scope))
+                        return null; // resolved dynamically at runtime
+                    Symbol.ClassSymbol superSym = (Symbol.ClassSymbol) clsScope.sym.superClass;
+                    Symbol sym = superSym.subScope.accept(new SuperSymbolResolver(node.memberName));
+                    if (sym != null) {
+                        if (sym.modifiers.contains(Modifier.PRIVATE))
+                            throw Errors.memberIsNotVisible(node.location, Modifier.PRIVATE, node.memberName);
+                        sym = sym.clone();
+                        sym.inSuperClass = true;
+                        node.sym = sym;
+                    }
+                }
                 if (node.sym == null)
                     throw Errors.noSuchMemberFound(node.location, clsScope.sym.name, node.memberName);
             }
