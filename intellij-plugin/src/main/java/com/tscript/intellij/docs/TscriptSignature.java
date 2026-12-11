@@ -38,6 +38,7 @@ final class TscriptSignature {
         return this;
     }
 
+    /** @param inferredResult the inferred result type of a function or type of a variable without hint (or null) */
     static @NotNull TscriptSignature of(@NotNull TscriptNamedElement element, @Nullable String inferredResult) {
         TscriptSignature s = new TscriptSignature();
         TscriptVisibility visibility = TscriptMember.getContainingType(element) instanceof TscriptClassDeclaration
@@ -63,8 +64,7 @@ final class TscriptSignature {
         else if (element instanceof TscriptVariable variable) {
             if (variable.isStatic()) s.code("static ");
             s.code(variable.isConstant() ? "const " : "var ").named(variable.getName(), TscriptAnnotator.declarationColorOf(variable));
-            TscriptTypeHint hint = variable.getTypeHint();
-            if (hint != null) s.code(": " + hint.getPresentableText());
+            s.result(variable.getTypeHint(), inferredResult);
             PsiElement initializer = variable.getInitializer();
             if (initializer != null) s.code(" = " + StringUtil.shortenTextWithEllipsis(initializer.getText(), 60, 0));
         }
@@ -104,7 +104,7 @@ final class TscriptSignature {
         return this;
     }
 
-    /** The result type: the hint, or the type inferred by the IDE (if known). */
+    /** The result type (or variable type): the hint, or the type inferred by the IDE (if known). */
     private TscriptSignature result(@Nullable TscriptTypeHint hint, @Nullable String inferred) {
         if (hint != null) return code(": " + hint.getPresentableText());
         if (inferred != null) return code(": " + inferred);

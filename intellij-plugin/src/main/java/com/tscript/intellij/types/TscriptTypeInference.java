@@ -344,6 +344,16 @@ public final class TscriptTypeInference {
         return null;
     }
 
+    /**
+     * The type the IDE infers for a declaration without hint as text, or null: the result type of
+     * a function, the type of a variable or field.
+     */
+    public static @Nullable String inferredTypeText(@NotNull PsiElement element) {
+        if (element instanceof TscriptVariable variable && variable.getTypeHint() == null)
+            return typeOfVariable(variable).getPresentableText();
+        return inferredResultText(element);
+    }
+
     public static boolean isBuiltin(@NotNull TscriptTypeDeclaration type) {
         return TscriptBuiltins.isBuiltinsFile(type.getContainingFile());
     }

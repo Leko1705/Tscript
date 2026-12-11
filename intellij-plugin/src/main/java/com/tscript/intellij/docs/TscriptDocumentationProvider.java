@@ -34,9 +34,12 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
                 + (loc.isEmpty() ? "" : "<br>" + StringUtil.escapeXmlEntities(loc.trim()));
     }
 
-    /** The result type the IDE infers for functions without result hint (null if unknown). */
+    /**
+     * The type the IDE infers for declarations without hint: the result type of functions, the
+     * type of variables and fields (null if there is none).
+     */
     static @Nullable String inferredResult(@NotNull PsiElement element) {
-        return com.tscript.intellij.types.TscriptTypeInference.inferredResultText(element);
+        return com.tscript.intellij.types.TscriptTypeInference.inferredTypeText(element);
     }
 
     @Override

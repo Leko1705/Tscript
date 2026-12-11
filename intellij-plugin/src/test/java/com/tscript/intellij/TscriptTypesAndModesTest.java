@@ -252,6 +252,29 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         assertTrue(text, text.contains("function size(s: String): Integer"));
     }
 
+    public void testVariableTypesInDocumentation() {
+        PsiFile file = myFixture.configureByText("test.tscript", """
+                class X {
+                    public: var x; var y; var h: String | Null;
+                    constructor(p) { this.x = 2; this.y = p; }
+                }
+                function f() { var local = "s"; var n; return local; }
+                """);
+        java.util.Map<String, String> docs = new java.util.HashMap<>();
+        java.util.Map<String, String> hovers = new java.util.HashMap<>();
+        TscriptDocumentationProvider provider = new TscriptDocumentationProvider();
+        for (TscriptVariable v : PsiTreeUtil.findChildrenOfType(file, TscriptVariable.class)) {
+            docs.put(v.getName(), provider.generateDoc(v, null).replaceAll("<[^>]+>", "").replace("&#32;", " "));
+            hovers.put(v.getName(), provider.getQuickNavigateInfo(v, null).replaceAll("<[^>]+>", "").replace("&#32;", " "));
+        }
+        assertTrue(docs.get("x"), docs.get("x").contains("public var x: Integer"));
+        assertTrue(hovers.get("x"), hovers.get("x").contains("public var x: Integer"));
+        assertTrue(docs.get("y"), docs.get("y").contains("var y: Any"));
+        assertTrue(docs.get("h"), docs.get("h").contains("var h: String | Null"));
+        assertTrue(docs.get("local"), docs.get("local").contains("var local: String = \"s\""));
+        assertTrue(hovers.get("n"), hovers.get("n").contains("var n: Null"));
+    }
+
     // ---------------------------------------------------------------- colors
 
     private TextAttributesKey keyAt(String text, String marker) {

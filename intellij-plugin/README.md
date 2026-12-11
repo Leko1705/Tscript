@@ -71,7 +71,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   and resolved; `Any` allows every type. Only the IDE analyzes them (the compiler ignores them).
 - The result types of functions without hint are inferred from their return statements (a function
   that can end without `return` returns `Null`, e.g. `Integer | Null`); unknown types are `Any`.
-  Quick documentation and Ctrl+hover show the inferred result types, highlighted like the editor.
+  Quick documentation and Ctrl+hover show the inferred result types and the inferred types of
+  variables and fields without hint (`var x: Integer`), highlighted like the editor.
 - Fields without hint get the types of the values assigned to them (as in PyCharm): `var x;` with
   `this.x = 2` in the constructor is an `Integer`. The `null` of a field without initializer does not
   count; a field that is never assigned, or gets a value of unknown type, is `Any`, and members
