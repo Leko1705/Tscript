@@ -15,15 +15,16 @@ import java.util.stream.Stream;
 
 /**
  * The library roots: directories with modules and packages that every project can import or
- * include, like the standard library and the {@code site-packages} of Python.
- * <ul>
- *     <li>{@code TSCRIPT_HOME}: the builtin modules (e.g. {@code std})</li>
- *     <li>{@code TSCRIPT_PATH}: installed modules, a list of directories separated by
- *     {@link File#pathSeparator} ({@code :} or {@code ;} on Windows)</li>
- * </ul>
- * The system properties {@code tscript.home} and {@code tscript.path} take precedence over
- * the environment variables (an empty value disables the root). Roots that are not set or do
- * not exist are ignored.
+ * include, like the standard library and the {@code site-packages} of Python. In search order:
+ * <ol>
+ *     <li>{@code $TSCRIPT_HOME/lib}: the builtin modules, shipped with Tscript (e.g. {@code std})</li>
+ *     <li>{@code $TSCRIPT_HOME/packages}: installed packages</li>
+ *     <li>{@code $TSCRIPT_PATH}: optional further directories (e.g. packages under development),
+ *     separated by {@link File#pathSeparator} ({@code :} or {@code ;} on Windows)</li>
+ * </ol>
+ * {@code TSCRIPT_HOME} defaults to {@code ~/.tscript}. The system properties {@code tscript.home}
+ * and {@code tscript.path} take precedence over the environment variables (an empty value
+ * switches the setting off). Roots that do not exist are ignored.
  * <p>
  * In every root, a module is found by its name:
  * <pre>
@@ -43,6 +44,13 @@ public final class TscriptLibraries {
     public static final String PATH_VARIABLE = "TSCRIPT_PATH";
     public static final String HOME_PROPERTY = "tscript.home";
     public static final String PATH_PROPERTY = "tscript.path";
+
+    /** the folder of the builtin modules in {@code TSCRIPT_HOME} */
+    public static final String BUILTINS_FOLDER = "lib";
+    /** the folder of the installed packages in {@code TSCRIPT_HOME} */
+    public static final String PACKAGES_FOLDER = "packages";
+    /** the default of {@code TSCRIPT_HOME}, in the user's home directory */
+    public static final String DEFAULT_HOME = ".tscript";
 
     public static final String EXTENSION = ".tscript";
     /** the name of the file of a package's own module ({@code regex/__init__.tscript} is module {@code regex}) */
@@ -75,8 +83,11 @@ public final class TscriptLibraries {
     /** The roots of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} (or of their system properties). */
     public static TscriptLibraries fromEnvironment() {
         List<Path> roots = new ArrayList<>();
-        String home = setting(HOME_PROPERTY, HOME_VARIABLE);
-        if (home != null && !home.isBlank()) roots.add(Path.of(home.strip()));
+        Path home = home();
+        if (home != null) {
+            roots.add(home.resolve(BUILTINS_FOLDER));
+            roots.add(home.resolve(PACKAGES_FOLDER));
+        }
         String path = setting(PATH_PROPERTY, PATH_VARIABLE);
         if (path != null) {
             for (String entry : path.split(File.pathSeparator)) {
@@ -86,12 +97,25 @@ public final class TscriptLibraries {
         return new TscriptLibraries(roots);
     }
 
+    /**
+     * {@code TSCRIPT_HOME}: the setting, else {@code ~/.tscript}.
+     * @return the directory (it need not exist) or null if it is switched off
+     */
+    public static Path home() {
+        String home = setting(HOME_PROPERTY, HOME_VARIABLE);
+        if (home == null) {
+            String user = System.getProperty("user.home");
+            return user == null || user.isBlank() ? null : Path.of(user, DEFAULT_HOME);
+        }
+        return home.isBlank() ? null : Path.of(home.strip());
+    }
+
     private static String setting(String property, String variable) {
         String value = System.getProperty(property);
         return value != null ? value : System.getenv(variable);
     }
 
-    /** The existing roots in search order: {@code TSCRIPT_HOME} first, then {@code TSCRIPT_PATH}. */
+    /** The existing roots in search order: {@code TSCRIPT_HOME/lib}, {@code TSCRIPT_HOME/packages}, then {@code TSCRIPT_PATH}. */
     public List<Path> roots() {
         return roots;
     }

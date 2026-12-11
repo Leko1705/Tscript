@@ -25,14 +25,22 @@ import java.util.stream.Stream;
  */
 public class LibraryRootsTest {
 
+    /** $TSCRIPT_HOME */
+    private Path tscriptHome;
+    /** the builtins: $TSCRIPT_HOME/lib */
     private Path home;
+    /** the installed packages: $TSCRIPT_HOME/packages */
+    private Path packages;
+    /** $TSCRIPT_PATH */
     private Path path;
 
     @BeforeEach
     public void createRoots() throws IOException {
-        home = Files.createTempDirectory("tscript-home");
+        tscriptHome = Files.createTempDirectory("tscript-home");
+        home = Files.createDirectories(tscriptHome.resolve("lib"));
+        packages = Files.createDirectories(tscriptHome.resolve("packages"));
         path = Files.createTempDirectory("tscript-path");
-        System.setProperty(TscriptLibraries.HOME_PROPERTY, home.toString());
+        System.setProperty(TscriptLibraries.HOME_PROPERTY, tscriptHome.toString());
         System.setProperty(TscriptLibraries.PATH_PROPERTY, path.toString());
     }
 
@@ -108,6 +116,35 @@ public class LibraryRootsTest {
         write(home, "colors.tscript", "function where() { return \"home\"; }\n");
         write(path, "colors.tscript", "function where() { return \"path\"; }\n");
         Assertions.assertEquals("home\nexit code: 0\n", run("import colors;\nprint(colors.where());\n"));
+    }
+
+    @Test
+    public void builtinsBeforePackagesBeforePath() throws Exception {
+        write(packages, "colors.tscript", "function where() { return \"packages\"; }\n");
+        write(path, "colors.tscript", "function where() { return \"path\"; }\n");
+        write(path, "tools.tscript", "function where() { return \"path\"; }\n");
+        write(packages, "json/__init__.tscript", "function where() { return \"packages\"; }\n");
+        Assertions.assertEquals("packages\npath\npackages\nexit code: 0\n", run("""
+                import colors;
+                import tools;
+                import json;
+                print(colors.where());
+                print(tools.where());
+                print(json.where());
+                """));
+        write(home, "colors.tscript", "function where() { return \"lib\"; }\n");
+        Assertions.assertEquals("lib\nexit code: 0\n", run("import colors;\nprint(colors.where());\n"));
+    }
+
+    @Test
+    public void homeDefaultsToDotTscript() {
+        System.clearProperty(TscriptLibraries.HOME_PROPERTY);
+        if (System.getenv(TscriptLibraries.HOME_VARIABLE) != null) return; // set on this machine
+        Path expected = Path.of(System.getProperty("user.home"), ".tscript");
+        Assertions.assertEquals(expected, TscriptLibraries.home());
+        System.setProperty(TscriptLibraries.HOME_PROPERTY, "");
+        Assertions.assertNull(TscriptLibraries.home(), "an empty value switches the home off");
+        Assertions.assertEquals(List.of(path.toAbsolutePath().normalize()), TscriptLibraries.fromEnvironment().roots());
     }
 
     @Test

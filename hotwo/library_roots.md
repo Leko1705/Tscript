@@ -1,19 +1,27 @@
 # Library roots: TSCRIPT_HOME and TSCRIPT_PATH
 
 Modules and packages that should be available to every project, without copying them into it
-or naming them in its project file, live in a **library root**. Like Python's standard library
-and `site-packages`, there are two kinds:
+or naming them in its project file, live in a **library root**. Like a Python installation, with
+its standard library and `site-packages`, the Tscript home directory has two of them:
 
-| Variable       | Meaning                                                                                       |
-|----------------|-----------------------------------------------------------------------------------------------|
-| `TSCRIPT_HOME` | the builtin modules (for example `std.tscript`)                                               |
-| `TSCRIPT_PATH` | installed modules: one or more directories, separated by `:` (`;` on Windows), like `PATH`   |
+```
+$TSCRIPT_HOME/              default: ~/.tscript
+  lib/                      builtin modules, shipped with Tscript (e.g. std.tscript)
+  packages/                 installed packages
+  storage.json              the storage of save/load (no library root)
+```
 
-Both are optional: a variable that is not set (or a directory that does not exist) is ignored.
+| Setting        | Meaning                                                                                              |
+|----------------|------------------------------------------------------------------------------------------------------|
+| `TSCRIPT_HOME` | the home directory; optional, it defaults to `~/.tscript`                                            |
+| `TSCRIPT_PATH` | optional further roots, e.g. packages you are developing (like `PYTHONPATH`): one or more directories, separated by `:` (`;` on Windows) |
+
 The system properties `tscript.home` and `tscript.path` (`java -Dtscript.home=...`) take
-precedence over the environment variables; an empty value switches a root off.
+precedence over the environment variables; an empty value switches the setting off (also the
+default home). Directories that do not exist are ignored.
 
-"Installing" a package means copying its folder (or its file) into one of the roots.
+"Installing" a package means copying its folder (or its file) into `$TSCRIPT_HOME/packages`.
+Updating Tscript replaces `lib/` and leaves `packages/` alone.
 
 
 ## Structure
@@ -22,7 +30,7 @@ The name of a module is its path in the root. A folder is a package; its own mod
 file `__init__.tscript`:
 
 ```
-$TSCRIPT_PATH/
+$TSCRIPT_HOME/packages/       (the same in lib/ and in the directories of TSCRIPT_PATH)
   colors.tscript              module colors          import colors;        include "colors";
   colors.jar                  natives of colors (optional)
   regex/
@@ -56,9 +64,10 @@ wins:
 1. the directory of the including file (`include` only; the extension `.tscript` may be left out)
 2. the `src` directories of the project
 3. the `package` directories of the project
-4. `TSCRIPT_HOME`
-5. `TSCRIPT_PATH`, in the order of its entries
-6. the tdk bundled with the IDE plugin (only if `TSCRIPT_HOME` has no `std`)
+4. `$TSCRIPT_HOME/lib` (builtins)
+5. `$TSCRIPT_HOME/packages` (installed)
+6. `TSCRIPT_PATH`, in the order of its entries
+7. the tdk bundled with the IDE plugin (only if no library root has a `std`)
 
 So a project can replace a module of a library root with its own copy, and an installed package
 can not replace a builtin one by accident.
@@ -122,13 +131,14 @@ them. `native` lines in project files still work for natives of the project itse
 
 ## IDE
 
-The IntelliJ plugin uses the `TSCRIPT_HOME` and `TSCRIPT_PATH` of the IDE's environment (or
-`-Dtscript.home=...` and `-Dtscript.path=...` in the IDE's VM options): the roots are shown under
-*External Libraries*, their modules are resolved and completed, and programs run with them. If
-`TSCRIPT_HOME` has a `std`, it replaces the bundled tdk.
+The IntelliJ plugin uses the `TSCRIPT_HOME` (default `~/.tscript`) and `TSCRIPT_PATH` of the
+IDE's environment (or `-Dtscript.home=...` and `-Dtscript.path=...` in the IDE's VM options): the
+roots are shown under *External Libraries*, their modules are resolved and completed, and
+programs run with them. If `$TSCRIPT_HOME/lib` has a `std`, it replaces the bundled tdk.
 
 Note that an IDE started from the desktop (instead of a terminal) often does not see variables
-set in shell profiles; use the VM options then.
+set in shell profiles; with the default home `~/.tscript` no variable is needed, else use the VM
+options.
 
 *Export as Runnable JAR* copies the packages of the library roots the program uses (with their
 jars) into the JAR, so the exported program does not depend on the library roots of the machine

@@ -23,15 +23,17 @@ import java.util.List;
 /** The library roots TSCRIPT_HOME and TSCRIPT_PATH in the IDE (set by system properties here). */
 public class TscriptLibraryRootsTest extends BasePlatformTestCase {
 
+    /** the builtins: $TSCRIPT_HOME/lib */
     private Path home;
     private Path path;
 
     @Override
     protected void setUp() throws Exception {
         super.setUp();
-        home = Files.createTempDirectory("tscript-home");
+        Path tscriptHome = Files.createTempDirectory("tscript-home");
+        home = Files.createDirectories(tscriptHome.resolve(TscriptLibraries.BUILTINS_FOLDER));
         path = Files.createTempDirectory("tscript-path");
-        System.setProperty(TscriptLibraries.HOME_PROPERTY, home.toString());
+        System.setProperty(TscriptLibraries.HOME_PROPERTY, tscriptHome.toString());
         System.setProperty(TscriptLibraries.PATH_PROPERTY, path.toString());
     }
 

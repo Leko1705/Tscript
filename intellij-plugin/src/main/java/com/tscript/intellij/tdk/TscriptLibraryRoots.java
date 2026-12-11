@@ -12,9 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The library roots of the IDE: {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} of the IDE's
- * environment (or the system properties {@code tscript.home} and {@code tscript.path}, e.g. set
- * in the IDE's VM options), see {@link TscriptLibraries}.
+ * The library roots of the IDE: {@code $TSCRIPT_HOME/lib}, {@code $TSCRIPT_HOME/packages} and
+ * {@code TSCRIPT_PATH} of the IDE's environment (or the system properties {@code tscript.home}
+ * and {@code tscript.path}, e.g. set in the IDE's VM options); {@code TSCRIPT_HOME} defaults to
+ * {@code ~/.tscript}. See {@link TscriptLibraries}.
  */
 public final class TscriptLibraryRoots {
 
@@ -29,7 +30,8 @@ public final class TscriptLibraryRoots {
     /** The library roots (cached until the variables or properties change). */
     public static @NotNull TscriptLibraries libraries() {
         String key = System.getProperty(TscriptLibraries.HOME_PROPERTY) + "\u0000" + System.getenv(TscriptLibraries.HOME_VARIABLE)
-                + "\u0000" + System.getProperty(TscriptLibraries.PATH_PROPERTY) + "\u0000" + System.getenv(TscriptLibraries.PATH_VARIABLE);
+                + "\u0000" + System.getProperty(TscriptLibraries.PATH_PROPERTY) + "\u0000" + System.getenv(TscriptLibraries.PATH_VARIABLE)
+                + "\u0000" + System.getProperty("user.home");
         Cache current = cache;
         if (current != null && current.key().equals(key)) return current.libraries();
         TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
@@ -37,7 +39,7 @@ public final class TscriptLibraryRoots {
         return libraries;
     }
 
-    /** Whether {@code TSCRIPT_HOME} (or {@code TSCRIPT_PATH}) has the module {@code std}: it replaces the bundled tdk. */
+    /** Whether a library root (normally {@code $TSCRIPT_HOME/lib}) has the module {@code std}: it replaces the bundled tdk. */
     public static boolean providesStd() {
         try {
             return libraries().findModule(TscriptTdk.STD_MODULE) != null;

@@ -4,12 +4,13 @@
 This section shows all new features this tscript implementation provides.
 
 ### Library roots (TSCRIPT_HOME, TSCRIPT_PATH)
-Modules and packages in the directories `TSCRIPT_HOME` (builtins) and `TSCRIPT_PATH` (installed
-packages) can be imported and included by every project, Python style:
+Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.tscript`), in its
+folders `lib/` (builtins) and `packages/` (installed packages), and in the optional directories of
+`TSCRIPT_PATH` can be imported and included by every project, Python style:
 ```javascript
-import regex;          # $TSCRIPT_PATH/regex/__init__.tscript
-import regex.foo;      # $TSCRIPT_PATH/regex/foo.tscript
-include "colors";      # $TSCRIPT_PATH/colors.tscript (the extension is optional)
+import regex;          # ~/.tscript/packages/regex/__init__.tscript
+import regex.foo;      # ~/.tscript/packages/regex/foo.tscript
+include "colors";      # ~/.tscript/packages/colors.tscript (the extension is optional)
 ```
 Packages bring their natives in jars, registered by a `NativeModule` service instead of a
 project file. See [library roots](hotwo/library_roots.md).
