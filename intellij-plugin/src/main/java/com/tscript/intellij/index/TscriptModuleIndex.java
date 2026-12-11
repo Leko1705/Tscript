@@ -35,7 +35,11 @@ public class TscriptModuleIndex extends ScalarIndexExtension<String> {
         return content -> {
             String module = readModuleName(content.getContentAsText());
             // without a declaration, the file is the module named like the file
-            if (module == null && !hasModuleKeyword(content.getContentAsText())) module = TscriptFile.defaultModuleName(content.getFileName());
+            if (module == null && !hasModuleKeyword(content.getContentAsText())) {
+                // files of library roots are named after their path (regex/__init__.tscript is module regex)
+                module = com.tscript.intellij.tdk.TscriptLibraryRoots.moduleNameOf(content.getFile());
+                if (module == null) module = TscriptFile.defaultModuleName(content.getFileName());
+            }
             return module == null ? Collections.emptyMap() : Collections.singletonMap(module, null);
         };
     }
@@ -83,7 +87,7 @@ public class TscriptModuleIndex extends ScalarIndexExtension<String> {
 
     @Override
     public int getVersion() {
-        return 2;
+        return 3;
     }
 
     @Override

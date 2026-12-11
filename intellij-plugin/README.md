@@ -52,6 +52,11 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   with the plugin. Projects whose project file has no tdk of its own (no `package` line with a
   `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
   (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
+- The library roots `TSCRIPT_HOME` and `TSCRIPT_PATH` of the IDE's environment (or `-Dtscript.home`
+  and `-Dtscript.path` in the IDE's VM options) are shown under *External Libraries* as well: their
+  modules are resolved (`regex/__init__.tscript` is module `regex`), includes are found in them, runs
+  use them, and *Export as Runnable JAR* copies the packages a program uses into the JAR. A `std` in
+  `TSCRIPT_HOME` replaces the bundled tdk. See [library roots](../hotwo/library_roots.md)
 - A file without `module` declaration is the module named after the file (`main.tscript` is module
   `main`), the same as for the compiler. The name must be a valid module name (letters, digits and `_`)
 - Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the

@@ -46,6 +46,9 @@ even without these commands.
 | checkstyle | `on` or `off`                                          | optional   | Enables the style checks of the reference implementation (indentation, braces, names of variables and classes) for the sources of the project (not for packages). Off by default. |
 
 Relative paths are resolved against the current working directory, not against the location of the project file.
+
+Modules and packages that every project can use without a `package` line live in the library
+roots `TSCRIPT_HOME` and `TSCRIPT_PATH`, see [library roots](library_roots.md).
 Compiled files are stored flat in the output directory (named after the source file), so
 source files in different directories must have different file names.
 

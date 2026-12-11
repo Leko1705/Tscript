@@ -1,5 +1,9 @@
 package com.tscript.intellij.export;
 
+import com.tscript.compiler.source.utils.CompileException;
+import com.tscript.intellij.tdk.TscriptLibraryRoots;
+import com.tscript.library.LibraryDependencies;
+import com.tscript.library.LibraryException;
 import com.tscript.cli.StandaloneLauncher;
 import com.tscript.intellij.tdk.TscriptTdk;
 import org.jetbrains.annotations.NotNull;
@@ -73,6 +77,7 @@ public final class RunnableJarExporter {
             project.add("package " + StandaloneLauncher.APP_PLACEHOLDER + "/" + name);
         }
         project.add("out " + StandaloneLauncher.APP_PLACEHOLDER + "/out");
+        addLibraryPackages(files);
 
         Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
@@ -85,6 +90,28 @@ public final class RunnableJarExporter {
             putEntry(jar, written, StandaloneLauncher.FILE_LIST, String.join("\n", files.keySet()).concat("\n").getBytes(StandardCharsets.UTF_8));
             for (Map.Entry<String, Path> file : files.entrySet()) {
                 putEntry(jar, written, StandaloneLauncher.FILES + file.getKey(), Files.readAllBytes(file.getValue()));
+            }
+        }
+    }
+
+    /**
+     * Adds the packages of the library roots ({@code TSCRIPT_HOME}, {@code TSCRIPT_PATH}) that
+     * the sources use, with their jars: the exported program does not depend on the library
+     * roots of the machine it runs on.
+     */
+    private static void addLibraryPackages(Map<String, Path> files) throws IOException {
+        List<Path> sources = files.values().stream().filter(f -> f.getFileName().toString().endsWith(".tscript")).toList();
+        Set<LibraryDependencies.LibraryPackage> packages;
+        try {
+            packages = LibraryDependencies.collect(TscriptLibraryRoots.libraries(), sources);
+        }
+        catch (LibraryException | CompileException e) {
+            throw new IOException(e instanceof CompileException c ? c.message : e.getMessage(), e);
+        }
+        for (LibraryDependencies.LibraryPackage library : packages) {
+            for (Path file : library.files()) {
+                String relative = library.root().relativize(file).toString().replace(File.separatorChar, '/');
+                files.putIfAbsent(StandaloneLauncher.LIBRARIES + "/" + relative, file);
             }
         }
     }

@@ -326,4 +326,25 @@ public class LibraryRootsTest {
         Assertions.assertEquals(path.resolve("a/b.tscript").toAbsolutePath().normalize(), libraries.findInclude("a/b"));
         Assertions.assertNull(libraries.findInclude("../outside"));
     }
+
+    @Test
+    public void dependenciesOfAProgram() throws Exception {
+        write(path, "json/__init__.tscript", "import json.parse;\n");
+        write(path, "json/parse.tscript", "import colors;\n");
+        write(path, "json/bin/json.jar", "");
+        write(home, "colors.tscript", "");
+        write(home, "colors.jar", "");
+        write(path, "snippets/my-snippets.tscript", "var x = 1;\n");
+        write(path, "unused/__init__.tscript", "");
+        Path main = Files.createTempDirectory("program").resolve("main.tscript");
+        Files.writeString(main, "import json;\ninclude \"snippets/my-snippets\";\n");
+
+        var packages = com.tscript.library.LibraryDependencies.collect(TscriptLibraries.fromEnvironment(), List.of(main));
+        Assertions.assertEquals(List.of("snippets", "json", "colors"), packages.stream().map(p -> p.name()).toList());
+        var colors = packages.stream().filter(p -> p.name().equals("colors")).findFirst().orElseThrow();
+        Assertions.assertEquals(List.of(home.resolve("colors.tscript"), home.resolve("colors.jar")),
+                colors.files().stream().map(f -> home.resolve(f.getFileName())).toList());
+        var json = packages.stream().filter(p -> p.name().equals("json")).findFirst().orElseThrow();
+        Assertions.assertEquals(3, json.files().size(), json.files().toString());
+    }
 }

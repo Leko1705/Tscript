@@ -32,17 +32,29 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
 
     public static final String LIBRARY_NAME = "Tscript Development Kit";
 
+    /** the name of the library of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} */
+    public static final String LIBRARY_ROOTS_NAME = "Tscript Libraries";
+
     @Override
     public @NotNull Collection<SyntheticLibrary> getAdditionalProjectLibraries(@NotNull Project project) {
-        if (!usesBundledTdk(project)) return List.of();
-        VirtualFile root = bundledRoot();
-        return root == null ? List.of() : List.of(new TdkLibrary(root));
+        List<SyntheticLibrary> result = new java.util.ArrayList<>();
+        // the modules of TSCRIPT_HOME and TSCRIPT_PATH, which every project can import
+        for (VirtualFile root : TscriptLibraryRoots.virtualRoots()) {
+            result.add(new TdkLibrary(root, LIBRARY_ROOTS_NAME + " (" + root.getPresentableUrl() + ")"));
+        }
+        if (usesBundledTdk(project)) {
+            VirtualFile root = bundledRoot();
+            if (root != null) result.add(new TdkLibrary(root, LIBRARY_NAME));
+        }
+        return result;
     }
 
     @Override
     public @NotNull Collection<VirtualFile> getRootsToWatch(@NotNull Project project) {
+        List<VirtualFile> result = new java.util.ArrayList<>(TscriptLibraryRoots.virtualRoots());
         VirtualFile root = bundledRoot();
-        return root == null ? List.of() : List.of(root);
+        if (root != null) result.add(root);
+        return result;
     }
 
     /** The bundled tdk in the VFS; {@code null} until it is extracted and refreshed (see {@link TscriptTdkStartupActivity}). */
@@ -57,6 +69,7 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
 
     /** Whether a project file at the top of the project does not add a tdk of its own. */
     public static boolean usesBundledTdk(@NotNull Project project) {
+        if (TscriptLibraryRoots.providesStd()) return false;
         for (VirtualFile projectFile : findProjectFiles(project)) {
             try {
                 List<String> lines = VfsUtilCore.loadText(projectFile).lines().toList();
@@ -96,14 +109,16 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
         return false;
     }
 
-    /** The bundled tdk as a library. */
+    /** The bundled tdk or a library root as a library. */
     static final class TdkLibrary extends SyntheticLibrary implements ItemPresentation {
 
         private final VirtualFile root;
+        private final String name;
 
-        TdkLibrary(@NotNull VirtualFile root) {
-            super("tscript-tdk", null);
+        TdkLibrary(@NotNull VirtualFile root, @NotNull String name) {
+            super("tscript-library:" + root.getPath(), null);
             this.root = root;
+            this.name = name;
         }
 
         @Override
@@ -113,7 +128,7 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
 
         @Override
         public @NotNull String getPresentableText() {
-            return LIBRARY_NAME;
+            return name;
         }
 
         @Override

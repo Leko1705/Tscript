@@ -100,8 +100,12 @@ greet();          # prints: hello world!
 
 
 ### Important
-The native api purely works <b>by name</b>. This means defining two different
+Natives registered by `native` lines work purely <b>by name</b>. This means defining two different
 native functions with the same name won't work, not even across included project files.
+
+Packages of the library roots ship their natives in jars instead, registered by a
+`NativeModule` service and scoped to the package, so no project file is needed and two packages
+may use the same names. See [library roots](library_roots.md#packages-with-natives).
 
 
 ## Native Classes

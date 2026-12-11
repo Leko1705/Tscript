@@ -34,6 +34,8 @@ public final class TscriptTdk {
 
     /** the module that marks a directory as a tdk */
     public static final String STD_FILE = "std.tscript";
+    /** the module of the tdk */
+    public static final String STD_MODULE = "std";
 
     private static volatile Path directory;
 
@@ -161,6 +163,8 @@ public final class TscriptTdk {
 
     /** Like {@link #hasOwnTdk(Path, Path)} for the lines of a project file in the given directory. */
     public static boolean hasOwnTdk(@NotNull List<String> lines, @Nullable Path projectDirectory, @Nullable Path workingDirectory) {
+        // a std in TSCRIPT_HOME (or TSCRIPT_PATH) replaces the bundled tdk
+        if (TscriptLibraryRoots.providesStd()) return true;
         for (String line : lines) {
             String[] parts = line.strip().split("\\s+");
             if (parts.length != 2 || !parts[0].equals("package")) continue;

@@ -1,0 +1,82 @@
+package com.tscript.intellij.tdk;
+
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.tscript.library.LibraryException;
+import com.tscript.library.TscriptLibraries;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The library roots of the IDE: {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} of the IDE's
+ * environment (or the system properties {@code tscript.home} and {@code tscript.path}, e.g. set
+ * in the IDE's VM options), see {@link TscriptLibraries}.
+ */
+public final class TscriptLibraryRoots {
+
+    private TscriptLibraryRoots() {
+    }
+
+    private record Cache(String key, TscriptLibraries libraries) {
+    }
+
+    private static volatile Cache cache;
+
+    /** The library roots (cached until the variables or properties change). */
+    public static @NotNull TscriptLibraries libraries() {
+        String key = System.getProperty(TscriptLibraries.HOME_PROPERTY) + "\u0000" + System.getenv(TscriptLibraries.HOME_VARIABLE)
+                + "\u0000" + System.getProperty(TscriptLibraries.PATH_PROPERTY) + "\u0000" + System.getenv(TscriptLibraries.PATH_VARIABLE);
+        Cache current = cache;
+        if (current != null && current.key().equals(key)) return current.libraries();
+        TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
+        cache = new Cache(key, libraries);
+        return libraries;
+    }
+
+    /** Whether {@code TSCRIPT_HOME} (or {@code TSCRIPT_PATH}) has the module {@code std}: it replaces the bundled tdk. */
+    public static boolean providesStd() {
+        try {
+            return libraries().findModule(TscriptTdk.STD_MODULE) != null;
+        }
+        catch (LibraryException e) {
+            return true; // a std (twice): not the bundled one
+        }
+    }
+
+    /** The roots in the VFS. */
+    public static @NotNull List<VirtualFile> virtualRoots() {
+        List<VirtualFile> result = new ArrayList<>();
+        for (Path root : libraries().roots()) {
+            VirtualFile file = LocalFileSystem.getInstance().findFileByNioFile(root);
+            if (file != null && file.isDirectory()) result.add(file);
+        }
+        return result;
+    }
+
+    /**
+     * The name of the module of a file of a library root without a {@code module} declaration,
+     * e.g. {@code regex/__init__.tscript} is module {@code regex}; null for other files.
+     */
+    public static @Nullable String moduleNameOf(@Nullable VirtualFile file) {
+        if (file == null || !file.isInLocalFileSystem()) return null;
+        TscriptLibraries libraries = libraries();
+        if (libraries.isEmpty()) return null;
+        TscriptLibraries.LibraryModule module = libraries.moduleOf(file.toNioPath());
+        return module == null ? null : module.name();
+    }
+
+    /** The file of an include in the library roots, see {@link TscriptLibraries#findInclude(String)}. */
+    public static @Nullable VirtualFile findInclude(@NotNull String name) {
+        try {
+            Path path = libraries().findInclude(name);
+            return path == null ? null : LocalFileSystem.getInstance().findFileByNioFile(path);
+        }
+        catch (LibraryException e) {
+            return null;
+        }
+    }
+}

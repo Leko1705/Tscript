@@ -1,5 +1,6 @@
 package com.tscript.cli;
 
+import com.tscript.library.TscriptLibraries;
 import com.tscript.projectfile.ProjectFile;
 import com.tscript.projectfile.ProjectFileRunner;
 import com.tscript.runtime.view.GraphicsContext;
@@ -21,7 +22,10 @@ import java.util.stream.Stream;
  * tscript-app/project.tsrt   the project file, paths start with ${APP}
  * tscript-app/files.txt      the files of the program, one path (relative to tscript-app/files) per line
  * tscript-app/files/...      the sources of the program and of its packages (e.g. the tdk)
+ * tscript-app/files/libs/... the packages of the library roots the program uses (with their jars)
  * </pre>
+ * If the program uses packages of library roots, the exported ones replace the library roots of
+ * the machine it runs on ({@code TSCRIPT_HOME}, {@code TSCRIPT_PATH}).
  * The files are extracted to a temporary directory (which replaces ${APP}) and the project
  * is compiled and run as by the command line runtime.
  */
@@ -32,6 +36,8 @@ public final class StandaloneLauncher {
     public static final String FILE_LIST = BASE + "files.txt";
     public static final String FILES = BASE + "files/";
     public static final String APP_PLACEHOLDER = "${APP}";
+    /** the directory in the files with the exported packages of the library roots */
+    public static final String LIBRARIES = "libs";
 
     private StandaloneLauncher() {
     }
@@ -71,6 +77,11 @@ public final class StandaloneLauncher {
             String appPath = directory.toAbsolutePath().toString();
             Path projectFile = directory.resolve("project.tsrt");
             Files.writeString(projectFile, project.replace(APP_PLACEHOLDER, appPath), StandardCharsets.UTF_8);
+            Path libraries = directory.resolve(LIBRARIES);
+            if (Files.isDirectory(libraries)) {
+                System.setProperty(TscriptLibraries.HOME_PROPERTY, "");
+                System.setProperty(TscriptLibraries.PATH_PROPERTY, libraries.toAbsolutePath().toString());
+            }
             ProjectFile parsed = ProjectFile.parse(projectFile.toString());
             return ProjectFileRunner.runTscriptProject(parsed);
         }

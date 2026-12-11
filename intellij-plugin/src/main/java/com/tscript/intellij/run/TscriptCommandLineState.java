@@ -81,6 +81,12 @@ public class TscriptCommandLineState extends CommandLineState {
         parameters.add("-Dfile.encoding=UTF-8");
         parameters.add("-Dstdout.encoding=UTF-8");
         parameters.add("-Dstderr.encoding=UTF-8");
+        // the library roots of the IDE (the program inherits TSCRIPT_HOME and TSCRIPT_PATH of
+        // the IDE's environment; settings by system properties of the IDE are passed on)
+        for (String property : new String[]{com.tscript.library.TscriptLibraries.HOME_PROPERTY, com.tscript.library.TscriptLibraries.PATH_PROPERTY}) {
+            String value = System.getProperty(property);
+            if (value != null) parameters.add("-D" + property + "=" + value);
+        }
         if (!StringUtil.isEmptyOrSpaces(configuration.getVmOptions())) parameters.addParametersString(configuration.getVmOptions());
         // canvas and turtle are shown in the "Tscript Graphics" tool window
         try {
