@@ -104,10 +104,106 @@ public class TscriptTomlTest extends BasePlatformTestCase {
 
     public void testNewProjectsHaveATscriptToml() throws Exception {
         assertEquals("tscript.toml", TscriptProjectTemplate.PROJECT_FILE);
-        Path dir = Files.createTempDirectory("tscript-new-toml");
+        Path dir = Files.createDirectories(Files.createTempDirectory("tscript-new-toml").resolve("my-game"));
         TscriptProjectTemplate.create(dir);
-        assertEmpty(TscriptTomlAnnotator.check(dir.resolve("tscript.toml"), Files.readString(dir.resolve("tscript.toml"))));
-        assertFalse(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), dir));
+        Path toml = dir.resolve("tscript.toml");
+        assertEmpty(TscriptTomlAnnotator.check(toml, Files.readString(toml)));
+        assertFalse(TscriptTdk.hasOwnTdk(toml, dir));
+        try (var files = Files.walk(dir)) {
+            assertEmpty("no .tsrt file", files.filter(f -> f.toString().endsWith(".tsrt")).toList());
+        }
+        com.tscript.projectfile.ProjectFile project = com.tscript.projectfile.ProjectFile.check(toml, null);
+        assertEquals("my_game", project.getPackageInfo().name());
+        assertEquals("0.1.0", project.getPackageInfo().version());
+        assertEquals("main", project.getBootModule());
+        assertEquals(java.util.Set.of(dir.resolve("src").toString()), project.getSourcePaths());
+        assertTrue(Files.isRegularFile(dir.resolve(TscriptProjectTemplate.MAIN_FILE)));
+
+        assertEquals("_2048", TscriptProjectTemplate.packageName("2048"));
+        assertNull(TscriptProjectTemplate.packageName("--"));
+        assertFalse(TscriptProjectTemplate.files(null).get("tscript.toml").contains("name ="));
+    }
+
+    /** The project runs as the wizard made it. */
+    public void testNewProjectRuns() throws Exception {
+        Path dir = Files.createDirectories(Files.createTempDirectory("tscript-new-run").resolve("hello"));
+        TscriptProjectTemplate.create(dir);
+        com.intellij.execution.RunnerAndConfigurationSettings settings = com.intellij.execution.RunManager.getInstance(getProject())
+                .createConfiguration("hello", com.tscript.intellij.run.TscriptRunConfigurationType.getInstance().getFactory());
+        var configuration = (com.tscript.intellij.run.TscriptRunConfiguration) settings.getConfiguration();
+        configuration.setProjectFile(dir.resolve(TscriptProjectTemplate.PROJECT_FILE).toString());
+        configuration.setWorkingDirectory(dir.toString());
+        configuration.checkConfiguration();
+        var output = new com.intellij.execution.process.CapturingProcessHandler(
+                com.tscript.intellij.run.TscriptCommandLineState.createCommandLine(configuration)).runProcess(120_000);
+        assertEquals(output.getStderr(), 0, output.getExitCode());
+        assertEquals("Hello, Tscript!", output.getStdout().strip());
+        assertFalse("no warning about the format: " + output.getStderr(), output.getStderr().contains("warning"));
+    }
+
+    // ------------------------------------------------------------------ dependency completion
+
+    private Path useLibraryRoots() throws Exception {
+        Path home = Files.createTempDirectory("tscript-home");
+        Files.createDirectories(home.resolve("packages/regex"));
+        Files.writeString(home.resolve("packages/regex/__init__.tscript"), "");
+        Files.createDirectories(home.resolve("packages/.installed/regex"));
+        Files.writeString(home.resolve("packages/.installed/regex/tscript.toml"), "[package]\nname = \"regex\"\nversion = \"1.2.0\"\n");
+        Files.writeString(home.resolve("packages/colors.tscript"), "");
+        Files.createDirectories(home.resolve("packages/empty"));
+        Files.createDirectories(home.resolve("lib"));
+        Files.writeString(home.resolve("lib/maths.tscript"), "");
+        System.setProperty(com.tscript.library.TscriptLibraries.HOME_PROPERTY, home.toString());
+        System.setProperty(com.tscript.library.TscriptLibraries.PATH_PROPERTY, "");
+        return home;
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        try {
+            System.clearProperty(com.tscript.library.TscriptLibraries.HOME_PROPERTY);
+            System.clearProperty(com.tscript.library.TscriptLibraries.PATH_PROPERTY);
+        }
+        finally {
+            super.tearDown();
+        }
+    }
+
+    public void testDependencyNamesAreCompleted() throws Exception {
+        useLibraryRoots();
+        myFixture.configureByText("tscript.toml", "[dependencies]\ncolors = \"*\"\n<caret>\n");
+        myFixture.completeBasic();
+        List<String> lookups = myFixture.getLookupElementStrings();
+        assertNotNull(lookups);
+        assertContainsElements(lookups, "regex", "maths", "std");
+        assertDoesntContain(lookups, "colors", "empty", ".installed", "__init__");
+    }
+
+    public void testCompletedDependencyGetsItsVersion() throws Exception {
+        useLibraryRoots();
+        myFixture.configureByText("tscript.toml", "[dependencies]\nreg<caret>\n");
+        myFixture.completeBasic();
+        myFixture.checkResult("[dependencies]\nregex = \"1.2.0\"<caret>\n");
+
+        myFixture.configureByText("tscript.toml", "[dependencies]\nmat<caret>\n");
+        myFixture.completeBasic();
+        myFixture.checkResult("[dependencies]\nmaths = \"*\"<caret>\n");
+
+        myFixture.configureByText("tscript.toml", "[dependencies]\nreg<caret> = \"2\"\n");
+        myFixture.completeBasic();
+        myFixture.checkResult("[dependencies]\nregex<caret> = \"2\"\n");
+    }
+
+    public void testNoDependencyCompletionElsewhere() throws Exception {
+        useLibraryRoots();
+        myFixture.configureByText("tscript.toml", "[run]\nreg<caret>\n");
+        myFixture.completeBasic();
+        List<String> lookups = myFixture.getLookupElementStrings();
+        if (lookups != null) assertDoesntContain(lookups, "regex");
+        myFixture.configureByText("Cargo.toml", "[dependencies]\nreg<caret>\n");
+        myFixture.completeBasic();
+        lookups = myFixture.getLookupElementStrings();
+        if (lookups != null) assertDoesntContain(lookups, "regex");
     }
 
     public void testOwnTdkOfAPathDependency() throws Exception {

@@ -46,7 +46,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   (`for var i in 0:10 do` → `for 0:10 do`)
 
 **Project files and running**
-- *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `tscript.toml`,
+- *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `tscript.toml`
+  (named after the project directory),
   `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
 - The Tscript Development Kit (the `std` module and its natives, from `tdk/`) is bundled
   with the plugin. Projects whose project file has no tdk of its own (no dependency of a path or
@@ -69,7 +70,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   runtime's checks while typing (unknown keys, wrong types, missing directories, dependencies that
   are not installed, ignored settings of dependencies); `main` of `[run]` refers to its module
   and the paths (`src`, `natives`, `path` of dependencies, `out`, `inspection`, `roots`) to their
-  files and directories (navigation, completion, rename)
+  files and directories (navigation, completion, rename); the names of `[dependencies]` are completed
+  from the installed packages and builtin modules, with their installed version (`regex = "1.2.0"`)
 - Highlighting, completion, documentation and validation for the former `.tsrt` project files;
   paths and the `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled

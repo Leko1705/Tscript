@@ -233,6 +233,20 @@ public class ProjectTomlTest {
         Assertions.assertNull(TscriptLibraries.fromEnvironment(false).findModule("regex"));
     }
 
+    @Test
+    public void availablePackages() throws Exception {
+        write(packages, "regex/__init__.tscript", "");
+        write(packages, TscriptLibraries.INSTALLED_FOLDER + "/regex/tscript.toml", "[package]\nname = \"regex\"\nversion = \"1.2.0\"\n");
+        write(packages, "colors.tscript", "");
+        write(packages, "bin/readme.txt", "");
+        write(tscriptHome, "lib/maths.tscript", "");
+        var available = TscriptLibraries.fromEnvironment(false).availablePackages();
+        Assertions.assertEquals(List.of("colors", "maths", "regex"), List.copyOf(available.keySet()));
+        Assertions.assertEquals("1.2.0", available.get("regex").version());
+        Assertions.assertNull(available.get("colors").version());
+        Assertions.assertEquals(tscriptHome.resolve("lib"), available.get("maths").root());
+    }
+
     // ------------------------------------------------------------------ errors
 
     @Test

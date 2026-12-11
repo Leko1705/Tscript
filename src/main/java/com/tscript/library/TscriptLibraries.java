@@ -142,6 +142,61 @@ public final class TscriptLibraries {
     }
 
     /**
+     * A package (or single-file module) that can be imported from a library root, e.g. for a
+     * dependency of a {@code tscript.toml}.
+     * @param name its name, e.g. {@code regex}
+     * @param root the library root
+     * @param version the version of {@code packages/.installed/<name>/tscript.toml}, or null
+     */
+    public record AvailablePackage(String name, Path root, String version) {
+    }
+
+    /** The packages and single-file modules of all roots, by name (the first root of a name wins). */
+    public java.util.Map<String, AvailablePackage> availablePackages() {
+        java.util.Map<String, AvailablePackage> result = new java.util.TreeMap<>();
+        for (Path root : roots) {
+            java.util.List<Path> children;
+            try (var stream = Files.list(root)) {
+                children = stream.sorted().toList();
+            }
+            catch (java.io.IOException e) {
+                continue;
+            }
+            for (Path child : children) {
+                String fileName = child.getFileName().toString();
+                String name = Files.isDirectory(child) ? fileName
+                        : fileName.endsWith(EXTENSION) ? fileName.substring(0, fileName.length() - EXTENSION.length()) : null;
+                if (name == null || !isIdentifier(name) || name.equals(INIT) || result.containsKey(name)) continue;
+                if (Files.isDirectory(child) && !containsSources(child)) continue;
+                result.put(name, new AvailablePackage(name, root, installedVersion(root, name)));
+            }
+        }
+        return result;
+    }
+
+    private static boolean containsSources(Path directory) {
+        try (var files = Files.walk(directory)) {
+            return files.anyMatch(file -> file.getFileName().toString().endsWith(EXTENSION));
+        }
+        catch (java.io.IOException | java.io.UncheckedIOException e) {
+            return false;
+        }
+    }
+
+    /** The version of an installed package of the package manager ({@code .installed/<name>/tscript.toml}), or null. */
+    static String installedVersion(Path root, String name) {
+        Path metadata = root.resolve(INSTALLED_FOLDER).resolve(name).resolve("tscript.toml");
+        if (!Files.isRegularFile(metadata)) return null;
+        try {
+            Object version = org.tomlj.Toml.parse(metadata).get(java.util.List.of("package", "version"));
+            return version instanceof String v ? v : null;
+        }
+        catch (java.io.IOException e) {
+            return null;
+        }
+    }
+
+    /**
      * Finds the module with the given name.
      * @param name a dotted name like {@code regex.foo}
      * @return the module or null if no root has it (or the name can not name a module)

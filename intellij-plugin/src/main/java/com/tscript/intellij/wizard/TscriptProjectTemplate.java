@@ -24,13 +24,23 @@ public final class TscriptProjectTemplate {
     private TscriptProjectTemplate() {
     }
 
-    /** The files of a new project (path relative to the project directory to content). */
+    /** The files of a new project without a name. */
     public static @NotNull Map<String, String> files() {
+        return files(null);
+    }
+
+    /**
+     * The files of a new project (path relative to the project directory to content).
+     * @param projectName the name of the project (e.g. its directory), made a valid package name, or null
+     */
+    public static @NotNull Map<String, String> files(@org.jetbrains.annotations.Nullable String projectName) {
         Map<String, String> files = new LinkedHashMap<>();
+        String name = packageName(projectName);
         files.put(PROJECT_FILE, """
                 # The Tscript project: paths are relative to this file.
 
                 [package]
+                """ + (name == null ? "" : "name = \"" + name + "\"\n") + """
                 version = "0.1.0"
                 src = "src"
 
@@ -65,11 +75,24 @@ public final class TscriptProjectTemplate {
     /** Writes the files of a new project into the directory; existing files are kept. */
     public static void create(@NotNull Path projectDir) throws IOException {
         Files.createDirectories(projectDir);
-        for (Map.Entry<String, String> file : files().entrySet()) {
+        Path dirName = projectDir.toAbsolutePath().normalize().getFileName();
+        for (Map.Entry<String, String> file : files(dirName == null ? null : dirName.toString()).entrySet()) {
             Path path = projectDir.resolve(file.getKey());
             if (Files.exists(path)) continue;
             Files.createDirectories(path.getParent());
             Files.writeString(path, file.getValue(), StandardCharsets.UTF_8);
         }
+    }
+
+    /**
+     * A valid package name (letters, digits and _, not starting with a digit) for a project name:
+     * {@code my-game} is {@code my_game}; null if nothing is left.
+     */
+    public static @org.jetbrains.annotations.Nullable String packageName(@org.jetbrains.annotations.Nullable String projectName) {
+        if (projectName == null) return null;
+        String name = projectName.strip().replaceAll("[^A-Za-z0-9_]", "_");
+        if (name.isEmpty() || name.chars().allMatch(c -> c == '_')) return null;
+        if (Character.isDigit(name.charAt(0))) name = "_" + name;
+        return com.tscript.library.TscriptLibraries.isIdentifier(name) ? name : null;
     }
 }
