@@ -34,6 +34,8 @@ public final class TscriptTypeInference {
     /** The type of an expression. */
     public static @NotNull TscriptType typeOf(@Nullable PsiElement expression) {
         if (expression == null) return TscriptType.ANY;
+        // inside a function whose flow analysis is running, types depend on the state of the analysis
+        if (TscriptFlowAnalysis.isAnalyzing(expression)) return guarded(expression, () -> compute(expression));
         return guarded(expression, () -> CachedValuesManager.getCachedValue(expression, () ->
                 CachedValueProvider.Result.create(compute(expression), PsiModificationTracker.MODIFICATION_COUNT)));
     }
@@ -82,7 +84,12 @@ public final class TscriptTypeInference {
             }
             return TscriptType.ANY;
         }
-        if (expression instanceof TscriptReferenceExpression ref) return typeOfValue(ref, ref.resolveDeep());
+        if (expression instanceof TscriptReferenceExpression ref) {
+            PsiElement target = ref.resolveDeep();
+            // parameters and local variables: the type where they are read (after assignments and type checks)
+            TscriptType flow = TscriptFlowAnalysis.typeAt(ref, target);
+            return flow != null ? flow : typeOfValue(ref, target);
+        }
         if (expression instanceof TscriptCallExpression call) return typeOfCall(call);
         return TscriptType.ANY;
     }
@@ -301,21 +308,33 @@ public final class TscriptTypeInference {
     // ------------------------------------------------------------------------------- members
 
     /**
-     * The names of the members a function uses on a parameter: {@code p.name} directly on the
-     * parameter (not after an assignment to it).
+     * A member the function uses on a parameter ({@code p.name}).
+     *
+     * @param filters the type checks the passed value went through to get to the use (e.g.
+     *                {@code p != null}): a passed value that does not pass them never gets there
      */
-    public static @NotNull Set<String> membersUsedOn(@NotNull TscriptParameter parameter) {
+    public record MemberUse(@NotNull String name, @NotNull Set<TscriptTypeFilter> filters) {
+    }
+
+    /**
+     * The members a function uses on a parameter: {@code p.name} directly on the parameter, where
+     * it still holds the passed value (not after an assignment to it).
+     */
+    public static @NotNull List<MemberUse> memberUsesOn(@NotNull TscriptParameter parameter) {
         PsiElement owner = parameter.getParent() == null ? null : parameter.getParent().getParent();
         TscriptBlock body = owner instanceof TscriptFunctionDeclaration f ? f.getBody()
                 : owner instanceof TscriptLambdaExpression l ? l.getBody()
                 : owner instanceof TscriptConstructorDeclaration c ? PsiTreeUtil.getChildOfType(c, TscriptBlock.class) : null;
-        if (body == null) return Set.of();
-        Set<String> result = new LinkedHashSet<>();
+        if (body == null) return List.of();
+        List<MemberUse> result = new ArrayList<>();
         for (TscriptReferenceExpression ref : PsiTreeUtil.findChildrenOfType(body, TscriptReferenceExpression.class)) {
             if (!(ref.getQualifier() instanceof TscriptReferenceExpression qualifier) || qualifier.getQualifier() != null) continue;
             if (!Objects.equals(qualifier.getReferenceName(), parameter.getName())) continue;
-            if (qualifier.resolveDeep() != parameter) continue;
-            if (ref.getReferenceName() != null) result.add(ref.getReferenceName());
+            if (qualifier.resolveDeep() != parameter || ref.getReferenceName() == null) continue;
+            TscriptFlowValue value = TscriptFlowAnalysis.valueAt(qualifier, parameter);
+            if (value == null) result.add(new MemberUse(ref.getReferenceName(), Set.of()));
+            else if (value.entryFilters() != null) result.add(new MemberUse(ref.getReferenceName(), value.entryFilters()));
+            // otherwise the parameter holds an assigned value there
         }
         return result;
     }

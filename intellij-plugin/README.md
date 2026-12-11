@@ -73,6 +73,13 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   that can end without `return` returns `Null`, e.g. `Integer | Null`); unknown types are `Any`.
   Quick documentation and Ctrl+hover show the inferred result types and the inferred types of
   variables and fields without hint (`var x: Integer`), highlighted like the editor.
+- Flow analysis: inside a function, parameters and local variables have the type of the place
+  where they are read. Assignments change it from there on, and type checks narrow it in the
+  branches and after early exits: `x != null`, `x == null`, `x typeof T`, `Type(x) == T` and
+  `Type(x) != T` (also `typeof x == T`), combined with `and`, `or` and `not`
+  (`if x == null or x.size() == 0 then return;`). Each function is analyzed once per change.
+  Members a function uses on a parameter behind such a check (`if p != null then p.run();`) are
+  only checked for the arguments that pass it.
 - Fields without hint get the types of the values assigned to them (as in PyCharm): `var x;` with
   `this.x = 2` in the constructor is an `Integer`. The `null` of a field without initializer does not
   count; a field that is never assigned, or gets a value of unknown type, is `Any`, and members

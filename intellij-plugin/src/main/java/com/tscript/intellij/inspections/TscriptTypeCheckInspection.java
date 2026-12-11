@@ -76,9 +76,13 @@ public class TscriptTypeCheckInspection extends LocalInspectionTool {
 
             // members the function uses on the parameter (only without hint: a hint is the declared contract)
             if (parameter.getTypeHint() != null) continue;
-            for (String member : TscriptTypeInference.membersUsedOn(parameter)) {
+            for (TscriptTypeInference.MemberUse use : TscriptTypeInference.memberUsesOn(parameter)) {
+                String member = use.name();
                 for (TscriptTypeDeclaration alternative : actual.getAlternatives()) {
-                    if (!TscriptTypeInference.hasMember(alternative, member)) {
+                    // a value the type checks on the way to the use sort out (e.g. 'p != null') never gets there
+                    java.util.Set<TscriptTypeDeclaration> arriving = com.tscript.intellij.types.TscriptTypeFilter.applyAll(
+                            java.util.Set.of(alternative), use.filters());
+                    if (arriving.stream().anyMatch(type -> !TscriptTypeInference.hasMember(type, member))) {
                         holder.registerProblem(value, "Type '" + alternative.getName() + "' has no member '" + member
                                 + "' (used on parameter '" + parameter.getName() + "' of '" + nameOf(called) + "')",
                                 ProblemHighlightType.WARNING);

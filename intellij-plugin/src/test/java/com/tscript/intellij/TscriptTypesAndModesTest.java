@@ -117,6 +117,95 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         assertEquals("Null | Integer", TscriptTypeInference.inferredResultType(init).getPresentableText());
     }
 
+    // ---------------------------------------------------------------- flow analysis
+
+    private String result(String code, String name) {
+        return TscriptTypeInference.inferredResultType(function(code, name)).getPresentableText();
+    }
+
+    public void testNullChecksNarrowTypes() {
+        assertEquals("String | Integer", result("""
+                function f(x: String | Null) { if x != null then return x; return 1; }
+                """, "f"));
+        // early exit
+        assertEquals("Integer | String", result("""
+                function f(x: String | Null) { if x == null then return 1; return x; }
+                """, "f"));
+        // not, and, or
+        assertEquals("String | Integer", result("""
+                function f(x: String | Null) { if not (x == null) and x.size() > 0 then return x; return 0; }
+                """, "f"));
+        assertEquals("Integer | String", result("""
+                function f(x: String | Null) { if x == null or x.size() == 0 then return 0; return x; }
+                """, "f"));
+        // the right operand of 'and'/'or' is narrowed, too: no warning for x.size()
+        assertNoProblem("""
+                function f(x: String | Null) { return x != null and x.size() > 0; }
+                function g(x: String | Null) { return x == null or x.size() > 0; }
+                """, "Can not find member");
+    }
+
+    public void testTypeChecksNarrowTypes() {
+        assertEquals("String | Null", result("""
+                function f(x) { if x typeof String then return x; return null; }
+                """, "f"));
+        assertEquals("Integer | String", result("""
+                function f(x) { if Type(x) == Integer then return x; return "s"; }
+                """, "f"));
+        assertEquals("Integer | String", result("""
+                function f(x) { if Integer == Type(x) then return x; return "s"; }
+                """, "f"));
+        assertEquals("Real | String", result("""
+                function f(x: Integer | Real) { if Type(x) != Integer then return x; return "s"; }
+                """, "f"));
+        // subclasses: 'typeof' matches them, Type(x) == C only C itself
+        assertEquals("B", result("""
+                class A {} class B : A {}
+                function f(x: A) { if x typeof B then return x; return B(); }
+                """, "f"));
+        // members of the narrowed type are found
+        assertNoProblem("""
+                class A { public: function a() {} }
+                function f(x) { if x typeof A then x.a(); }
+                """, "Can not find member");
+    }
+
+    public void testAssignmentsChangeTheTypeFromThereOn() {
+        assertEquals("String", result("""
+                function f() { var a = 1; print(a); a = "s"; return a; }
+                """, "f"));
+        assertEquals("Null | Integer", result("""
+                function f() { var a = null; for var i in 0:3 do a = i; return a; }
+                """, "f"));
+        assertEquals("Integer | String", result("""
+                function f(c) { var a = 1; while c do { if c then break; a = "s"; } return a; }
+                """, "f"));
+        assertEquals("Integer | String", result("""
+                function f(c) { var a = 1; try { a = "s"; f(c); } catch var e do return a; return 2; }
+                """, "f"));
+    }
+
+    public void testNullGuardsSkipTheParameterMemberCheck() {
+        String types = "class T { public: var type = 1; }\n";
+        assertNoProblem(types + """
+                function g(h = null) { if h != null then print(h.type); }
+                g(null); g(T());
+                """, "has no member");
+        assertNoProblem(types + """
+                function g(h) { if h == null then return; print(h.type); }
+                g(null);
+                """, "has no member");
+        assertProblem(types + """
+                function g(h) { print(h.type); }
+                g(null);
+                """, "Type 'Null' has no member 'type'");
+        // a value that gets through the check is still checked
+        assertProblem(types + """
+                function g(h) { if h != null then print(h.kind); }
+                g(T());
+                """, "Type 'T' has no member 'kind'");
+    }
+
     // ---------------------------------------------------------------- syntax
 
     public void testTypeHintsParse() {
