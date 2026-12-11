@@ -102,7 +102,9 @@ public final class TscriptTypeInference {
 
     /**
      * The type of a variable: its hint, otherwise the union of the types of all values assigned
-     * to it (the initializer, null without initializer, and the '=' assignments).
+     * to it (the initializer, null for a local variable without initializer, and the '='
+     * assignments, also 'this.x = ...' in the constructor). A field without initializer that is
+     * never assigned is Any.
      */
     public static @NotNull TscriptType typeOfVariable(@NotNull TscriptVariable variable) {
         TscriptTypeHint hint = variable.getTypeHint();
@@ -115,7 +117,10 @@ public final class TscriptTypeInference {
     private static TscriptType computeVariableType(TscriptVariable variable) {
         List<TscriptType> types = new ArrayList<>();
         PsiElement initializer = variable.getInitializer();
-        types.add(initializer != null ? typeOf(initializer) : builtin(variable, "Null"));
+        // the null of a field without initializer is only a placeholder until the constructor (or
+        // another method) assigns the real value, so like in PyCharm only the assigned values count
+        if (initializer != null) types.add(typeOf(initializer));
+        else if (!variable.isField()) types.add(builtin(variable, "Null"));
         PsiElement scope = variable.isField() ? variable.getContainingFile()
                 : PsiTreeUtil.getParentOfType(variable, TscriptFunctionDeclaration.class, TscriptLambdaExpression.class,
                 TscriptConstructorDeclaration.class);
@@ -131,6 +136,7 @@ public final class TscriptTypeInference {
                 return TscriptType.ANY;
             types.add(typeOf(operands.get(1)));
         }
+        // a field that is never assigned in the file may be set from anywhere (e.g. another module)
         return TscriptType.union(types);
     }
 

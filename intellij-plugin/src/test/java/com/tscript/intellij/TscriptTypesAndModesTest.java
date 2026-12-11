@@ -64,6 +64,59 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         throw new AssertionError(name);
     }
 
+    // ---------------------------------------------------------------- fields
+
+    public void testFieldsOfUnknownTypeDoNotCheckMembers() {
+        // assigned a parameter without hint in the constructor: Any
+        assertNoProblem("""
+                class X {
+                    public: var x;
+                    constructor(x) { this.x = x; }
+                    function foo() { return x.bar(); }
+                }
+                """, "bar");
+        // never assigned in the file: may be set from anywhere, Any
+        assertNoProblem("""
+                class X {
+                    public: var x;
+                    function foo() { return x.bar(); }
+                }
+                """, "bar");
+    }
+
+    public void testFieldTypeComesFromTheConstructorAssignment() {
+        String code = """
+                class X {
+                    public: var x;
+                    constructor(x) { this.x = 2; }
+                    function foo() { return x; }
+                    function bar() { return x.baz(); }
+                }
+                """;
+        TscriptFunctionDeclaration foo = function(code, "foo");
+        assertEquals("Integer", TscriptTypeInference.inferredResultType(foo).getPresentableText());
+        assertProblem(code, "Can not find member 'baz'");
+        // assigned in the constructor and in a method: the union of both
+        TscriptFunctionDeclaration get = function("""
+                class X {
+                    public: var x;
+                    constructor() { this.x = 2; }
+                    function set() { x = "s"; }
+                    function get() { return x; }
+                }
+                """, "get");
+        assertEquals("Integer | String", TscriptTypeInference.inferredResultType(get).getPresentableText());
+        // with an initializer the initial value counts, too
+        TscriptFunctionDeclaration init = function("""
+                class X {
+                    public: var x = null;
+                    constructor() { this.x = 2; }
+                    function get() { return x; }
+                }
+                """, "get");
+        assertEquals("Null | Integer", TscriptTypeInference.inferredResultType(init).getPresentableText());
+    }
+
     // ---------------------------------------------------------------- syntax
 
     public void testTypeHintsParse() {
