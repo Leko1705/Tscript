@@ -35,7 +35,7 @@ public class CLITest {
         src = Files.createDirectories(dir.resolve("src"));
         out = Files.createDirectories(dir.resolve("out"));
         Files.writeString(src.resolve("main.tscript"), PROGRAM);
-        Files.writeString(dir.resolve("project.tsrt"), "src " + src + "\nout " + out + "\n\nrun main\n");
+        Files.writeString(dir.resolve("tscript.toml"), "[run]\nmain = \"main\"\n");
     }
 
     @Test
@@ -67,13 +67,48 @@ public class CLITest {
 
     @Test
     void testTscriptRunnerCLIProjectExec() {
-        String output = runTscriptRunner("", "-p", dir.resolve("project.tsrt").toString());
+        String output = runTscriptRunner("", "-p", dir.resolve("tscript.toml").toString());
+        Assertions.assertTrue(output.contains("sum: 10"), output);
+        output = runTscriptRunner("", "-p", dir.toString());
+        Assertions.assertTrue(output.contains("sum: 10"), "a project directory: " + output);
+    }
+
+    @Test
+    void testTscriptRunnerCLIFindsTheProjectFile() {
+        String oldDir = System.getProperty("user.dir");
+        try {
+            System.setProperty("user.dir", src.toString());
+            String output = runTscriptRunner("");
+            Assertions.assertTrue(output.contains("sum: 10"), output);
+        }
+        finally {
+            System.setProperty("user.dir", oldDir);
+        }
+    }
+
+    @Test
+    void testTscriptRunnerCLIFormerProjectFile() throws IOException {
+        Path legacy = dir.resolve("legacy.tsrt");
+        Files.writeString(legacy, "src " + src + "\nout " + out + "\n\nrun main\n");
+        String output = runTscriptRunner("", "-p", legacy.toString());
+        Assertions.assertTrue(output.contains("sum: 10"), output);
+        Assertions.assertTrue(output.contains("'tscript migrate " + legacy + "' converts it to tscript.toml"), output);
+    }
+
+    @Test
+    void testTscriptMigrate() throws IOException {
+        Path project = Files.createDirectories(dir.resolve("old"));
+        Path legacy = project.resolve("project.tsrt");
+        Files.writeString(legacy, "src " + src + "\nout " + project.resolve("out") + "\n\nrun main\n");
+        String output = runTscriptRunner("", "migrate", legacy.toString());
+        Assertions.assertTrue(output.contains("written " + project.resolve("tscript.toml")), output);
+        output = runTscriptRunner("", "-p", project.toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
     @Test
     void testTscriptRunnerCLIProjectExecDebug() {
-        String output = runTscriptRunner("resume\n", "-p", dir.resolve("project.tsrt").toString(), "-d");
+        String output = runTscriptRunner("resume\n", "-p", dir.resolve("tscript.toml").toString(), "-d");
         Assertions.assertTrue(output.contains("stopped (pause)"), output);
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }

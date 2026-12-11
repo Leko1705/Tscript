@@ -81,6 +81,11 @@ public class ProjectFileRunner {
             return COMPILE_ERROR_EXIT_CODE;
         }
 
+        if (projectFile.getBootModule() == null) {
+            System.err.println("error: the project has no module to run: set 'main' in [run] of " + ProjectFile.FILE_NAME);
+            return COMPILE_ERROR_EXIT_CODE;
+        }
+
         TscriptVM vm = VMFactory.newRunnableTscriptVM(projectFile.getRoots(), System.out, System.err);
         vm.setBuildFile(projectFile);
         vm.setJitEnabled(projectFile.isJitEnabled());

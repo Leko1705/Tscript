@@ -50,6 +50,15 @@ public final class NativeModules {
      * @throws IllegalStateException if a {@link NativeModule} is not of the package or registers a native twice
      */
     public static void loadPackage(String packageName, List<Path> jars, Map<String, ModuleNatives> into) {
+        loadPackage(packageName, packageName, jars, into);
+    }
+
+    /**
+     * Like {@link #loadPackage(String, List, Map)}, for the natives of a project.
+     * @param name a name of the jars (of their class loader)
+     * @param packageName the package the {@link NativeModule}s must be of, or null for any module
+     */
+    public static void loadPackage(String name, String packageName, List<Path> jars, Map<String, ModuleNatives> into) {
         if (jars.isEmpty()) return;
         URL[] urls = new URL[jars.size()];
         for (int i = 0; i < urls.length; i++) {
@@ -60,7 +69,7 @@ public final class NativeModules {
                 throw new UncheckedIOException(e);
             }
         }
-        URLClassLoader loader = new URLClassLoader("tscript-package-" + packageName, urls, NativeModules.class.getClassLoader());
+        URLClassLoader loader = new URLClassLoader("tscript-package-" + name, urls, NativeModules.class.getClassLoader());
         ServiceLoader<NativeModule> services = ServiceLoader.load(NativeModule.class, loader);
         Iterator<ServiceLoader.Provider<NativeModule>> providers = services.stream().iterator();
         try {
@@ -69,16 +78,16 @@ public final class NativeModules {
                 // services of the runtime itself are visible through the parent: they are builtins
                 if (provider.type().getClassLoader() != loader) continue;
                 NativeModule module = provider.get();
-                String name = module.module();
-                if (name == null || !(name.equals(packageName) || name.startsWith(packageName + "."))) {
+                String moduleName = module.module();
+                if (moduleName == null || packageName != null && !(moduleName.equals(packageName) || moduleName.startsWith(packageName + "."))) {
                     throw new IllegalStateException("the natives " + provider.type().getName() + " in the package '" + packageName
-                            + "' are for the module '" + name + "', which is not part of the package");
+                            + "' are for the module '" + moduleName + "', which is not part of the package");
                 }
                 register(into, module);
             }
         }
         catch (ServiceConfigurationError e) {
-            throw new IllegalStateException("can not load the natives of the package '" + packageName + "': " + e.getMessage(), e);
+            throw new IllegalStateException("can not load the natives of '" + name + "': " + e.getMessage(), e);
         }
     }
 

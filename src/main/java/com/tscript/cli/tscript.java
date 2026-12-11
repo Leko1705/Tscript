@@ -20,7 +20,7 @@ import java.util.concurrent.Callable;
         versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
         description = "Compiler of the tscript programming language",
-        subcommands = {tscript.Self.class})
+        subcommands = {tscript.Self.class, tscript.Migrate.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -30,7 +30,9 @@ public class tscript implements Callable<Integer> {
         System.exit(exitCode);
     }
 
-    @CommandLine.Option(names = {"-p", "--project"}, description = "project file to execute", paramLabel = "project file")
+    @CommandLine.Option(names = {"-p", "--project"}, paramLabel = "project file",
+            description = "the project to run: its " + ProjectFile.FILE_NAME + " or its directory"
+                    + " (default: the " + ProjectFile.FILE_NAME + " of the working directory or of a directory above it)")
     File projectFile;
 
     @CommandLine.Option(names = {"-m", "--module"}, description = "module to execute", paramLabel = "module name")
@@ -63,13 +65,17 @@ public class tscript implements Callable<Integer> {
     @Override
     public Integer call() throws Exception {
 
-        if (projectFile == null && bootModule == null) {
-            System.err.println("required either -p or -f option");
+        if (projectFile != null && bootModule != null) {
+            System.err.println("can not set both options -p and -m");
             return -1;
         }
-        if (projectFile != null && bootModule != null) {
-            System.err.println("can not set both options -p and -f");
-            return -1;
+        if (projectFile == null && bootModule == null) {
+            java.nio.file.Path found = ProjectFile.find(java.nio.file.Path.of(System.getProperty("user.dir")));
+            if (found == null) {
+                System.err.println("no " + ProjectFile.FILE_NAME + " in this directory or above it: run 'tscript -p <project>' or 'tscript -m <module>'");
+                return -1;
+            }
+            projectFile = found.toFile();
         }
 
         if (root == null) {
@@ -89,9 +95,14 @@ public class tscript implements Callable<Integer> {
         try {
             pf = ProjectFile.parse(projectFile.getAbsolutePath());
             for (File directory : packages) pf.addPackage(directory.getAbsolutePath());
+            if (ProjectFile.isLegacy(projectFile.toPath())) {
+                System.err.println("warning: " + projectFile.getName() + " has the former format of project files:"
+                        + " 'tscript migrate " + projectFile.getPath() + "' converts it to " + ProjectFile.FILE_NAME);
+            }
+            for (String warning : pf.getWarnings()) System.err.println("warning: " + warning);
         }
         catch (Exception e){
-            System.err.println(e.getMessage());
+            System.err.println("error: " + e.getMessage());
             return -1;
         }
 
@@ -111,6 +122,30 @@ public class tscript implements Callable<Integer> {
             vm.setDebugger(debugger);
         }
         return vm.execute(bootModule);
+    }
+
+    /** {@code tscript migrate}: converts a project file of the former format, see {@link ProjectFileMigration}. */
+    @CommandLine.Command(name = "migrate", mixinStandardHelpOptions = true,
+            description = "converts a project file of the former format (.tsrt) to " + ProjectFile.FILE_NAME
+                    + " in the same directory; relative paths in it are taken as relative to the working directory, as 'tscript -p' does")
+    static final class Migrate implements Callable<Integer> {
+
+        @CommandLine.Parameters(paramLabel = "project file", description = "the .tsrt file")
+        java.nio.file.Path legacy;
+
+        @Override
+        public Integer call() {
+            try {
+                java.nio.file.Path written = com.tscript.projectfile.ProjectFileMigration.migrate(legacy,
+                        java.nio.file.Path.of(System.getProperty("user.dir")));
+                System.out.println("written " + written + " (" + legacy.getFileName() + " can be deleted)");
+                return 0;
+            }
+            catch (java.io.IOException | IllegalArgumentException e) {
+                System.err.println("error: " + e.getMessage());
+                return 1;
+            }
+        }
     }
 
     /** {@code tscript --version}: the release of the runtime. */

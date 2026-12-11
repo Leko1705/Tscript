@@ -11,12 +11,12 @@ import java.util.Map;
 
 /**
  * The files of a new Tscript project, laid out like the example project of the repository:
- * {@code project.tsrt}, the sources in {@code src} and the compiled modules in {@code out}.
- * The Tscript Development Kit is not copied: the IDE provides it (External Libraries).
+ * {@code tscript.toml}, the sources in {@code src} and the compiled modules in {@code out}.
+ * The Tscript Development Kit is not copied: the runtime and the IDE provide it.
  */
 public final class TscriptProjectTemplate {
 
-    public static final String PROJECT_FILE = "project.tsrt";
+    public static final String PROJECT_FILE = com.tscript.projectfile.ProjectFile.FILE_NAME;
     public static final String MAIN_MODULE = "main";
     public static final String MAIN_FILE = "src/" + MAIN_MODULE + ".tscript";
     public static final String OUT_DIR = "out";
@@ -28,17 +28,23 @@ public final class TscriptProjectTemplate {
     public static @NotNull Map<String, String> files() {
         Map<String, String> files = new LinkedHashMap<>();
         files.put(PROJECT_FILE, """
-                # Tscript project file: paths are relative to the working directory of the run
-                # (the project directory). The Tscript Development Kit (module 'std') is provided by
-                # the IDE; outside of it, add it with 'package <tdk directory>' or 'tscript --package <tdk directory>'.
+                # The Tscript project: paths are relative to this file.
 
-                src src
-                out out
-                inspection out/inspect
+                [package]
+                version = "0.1.0"
+                src = "src"
 
-                run main
+                [dependencies]
+                # regex = "1.2"                   an installed package
+                # mylib = { path = "../mylib" }   a project in a directory
 
-                jit on
+                [run]
+                main = "main"
+                jit = true
+
+                [build]
+                out = "out"
+                inspection = "out/inspect"
                 """);
         files.put(MAIN_FILE, """
                 #*

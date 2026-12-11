@@ -21,7 +21,14 @@ public class CreateTscriptFileAction extends CreateFileFromTemplateAction implem
     protected void buildDialog(@NotNull Project project, @NotNull PsiDirectory directory, CreateFileFromTemplateDialog.@NotNull Builder builder) {
         builder.setTitle("New Tscript File")
                 .addKind("Tscript file", TscriptIcons.FILE, FILE_TEMPLATE)
-                .addKind("Tscript project file (.tsrt)", TscriptIcons.PROJECT_FILE, PROJECT_TEMPLATE);
+                .addKind("Tscript project file (tscript.toml)", TscriptIcons.PROJECT_FILE, PROJECT_TEMPLATE);
+    }
+
+    /** A project file is always named tscript.toml, whatever name was entered. */
+    @Override
+    protected com.intellij.psi.PsiFile createFileFromTemplate(String name, com.intellij.ide.fileTemplates.FileTemplate template, PsiDirectory dir) {
+        if (PROJECT_TEMPLATE.equals(template.getName())) name = "tscript";
+        return super.createFileFromTemplate(name, template, dir);
     }
 
     @Override

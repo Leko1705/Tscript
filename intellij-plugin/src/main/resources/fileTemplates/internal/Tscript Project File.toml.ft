@@ -1,0 +1,16 @@
+# The Tscript project: paths are relative to this file.
+
+[package]
+version = "0.1.0"
+src = "src"
+
+[dependencies]
+# regex = "1.2"                   an installed package
+# mylib = { path = "../mylib" }   a project in a directory
+
+[run]
+main = "main"
+jit = true
+
+[build]
+out = "out"

@@ -46,12 +46,12 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   (`for var i in 0:10 do` → `for 0:10 do`)
 
 **Project files and running**
-- *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `project.tsrt`,
+- *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `tscript.toml`,
   `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
 - The Tscript Development Kit (the `std` module and its natives, from `tdk/`) is bundled
-  with the plugin. Projects whose project file has no tdk of its own (no `package` line with a
-  `std.tscript`) get it under *External Libraries*, and the run configuration passes it to the runtime
-  (`--package`). Outside the IDE, add it with `package <tdk directory>` or `tscript --package <tdk directory>`
+  with the plugin. Projects whose project file has no tdk of its own (no dependency of a path or
+  `package` line with a `std.tscript`) get it under *External Libraries*, and the run configuration
+  passes it to the runtime (`--package`). Outside the IDE, the runtime brings it
 - The library roots `$TSCRIPT_HOME/lib`, `$TSCRIPT_HOME/packages` (`TSCRIPT_HOME` defaults to
   `~/.tscript`) and `TSCRIPT_PATH` of the IDE's environment (or `-Dtscript.home` and `-Dtscript.path`
   in the IDE's VM options) are shown under *External Libraries* as well: their modules are resolved
@@ -64,12 +64,16 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
   names, attributes like `stack=`, builtins like `Function<print>` (colors under
   *Settings | Editor | Color Scheme | Tscript Bytecode*)
-- Highlighting, completion, documentation and validation for `.tsrt` project files; paths and the
-  `run` module are references (navigation, completion, rename)
+- `tscript.toml` project files (see [project setup](../hotwo/project_setup.md)): completion and
+  documentation of their tables and keys (a JSON schema for the IDE's TOML support), and the
+  runtime's checks while typing (unknown keys, wrong types, missing directories, dependencies that
+  are not installed, ignored settings of dependencies)
+- Highlighting, completion, documentation and validation for the former `.tsrt` project files;
+  paths and the `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
   with the plugin. Run icons appear next to `module` declarations, on the first line of a
-  file without one that a project file runs, and next to `run` lines; right click a
-  `.tsrt` file or a Tscript file to run it.
+  file without one that a project file runs, next to `main` of `[run]` and `run` lines; right
+  click a project file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
 
 **Types, operator functions and web-tscript**
@@ -121,7 +125,7 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   builtin functions, types and namespaces (from the runtime's prelude), with search
 - *Tools | Export Tscript Program as Runnable JAR* packages the program of a project file with the
   runtime; the JAR runs with `java -jar`
-- `checkstyle on` in the project file enables the style checks of the reference implementation,
+- `checkstyle = true` in `[build]` (`checkstyle on` in a `.tsrt` file) enables the style checks of the reference implementation,
   also while typing
 
 **Debugging**
@@ -152,10 +156,11 @@ Install the zip with *Settings | Plugins | ⚙ | Install Plugin from Disk...*.
 
 ## Notes
 
-- Relative paths in project files are resolved against the working directory. The run configuration
-  uses the project directory as working directory unless another one is configured.
-- Native functions of your own (`native com.example.MyFunction` in a project file) must be on the
-  class path: add them under *Additional class path* in the run configuration.
+- Paths in a `tscript.toml` are relative to it; those of a `.tsrt` file to the working directory,
+  which is the project directory unless another one is configured.
+- Renaming a module does not update `main` of a `tscript.toml` (it does for `run` of a `.tsrt` file).
+- Native functions of your own are jars in `natives` of `[package]`. Those of `native` lines of a
+  `.tsrt` file must be on the class path: add them under *Additional class path* in the run configuration.
 - The Java runtime of the IDE is used to run programs unless a *Java home* is configured.
 
 ## Structure
@@ -169,5 +174,5 @@ Install the zip with *Settings | Plugins | ⚙ | Install Plugin from Disk...*.
 | `index`       | Module name and symbol indexes, Go to Symbol/Class                      |
 | `highlighting`, `annotator`, `inspections` | Colors and error checking                  |
 | `completion`, `docs`, `editor`, `structure`, `formatter` | Editor features                |
-| `project`     | `.tsrt` project file language                                           |
+| `project`     | Project files: `tscript.toml` (schema, checks), the `.tsrt` language    |
 | `run`         | Run configuration, producer, gutter icons, console links                |

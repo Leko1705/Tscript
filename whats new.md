@@ -18,6 +18,26 @@ need no `package` line for them, and the install scripts of a release (`install.
 Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PATH`. See
 [library roots](hotwo/library_roots.md) and [installing Tscript](hotwo/installing.md).
 
+### The project file tscript.toml
+A project is described by a `tscript.toml` (paths relative to it), like Python's
+`pyproject.toml` or Rust's `Cargo.toml`:
+```toml
+[package]
+name = "tetris"
+version = "0.1.0"
+
+[dependencies]
+regex = "1.2"                   # an installed package
+mylib = { path = "../mylib" }   # a project in a directory
+
+[run]
+main = "tetris"
+```
+`[package]` and `[dependencies]` are also read from dependencies; `[run]` and `[build]` only from
+the project that is run. `tscript` without `-p` runs the project of the working directory (or of a
+directory above it), and `tscript migrate project.tsrt` converts a project file of the former
+format, which still works. See [project setup](hotwo/project_setup.md).
+
 ### Dictionaries
 Dictionaries now allow other key types than `String`, for example:
 ```javascript

@@ -1,0 +1,120 @@
+package com.tscript.intellij;
+
+import com.intellij.execution.lineMarker.RunLineMarkerContributor;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+import com.jetbrains.jsonSchema.extension.JsonSchemaFileProvider;
+import com.tscript.intellij.project.TscriptProjectFiles;
+import com.tscript.intellij.project.TscriptTomlAnnotator;
+import com.tscript.intellij.project.TscriptTomlSchemaProviderFactory;
+import com.tscript.intellij.psi.TscriptFile;
+import com.tscript.intellij.run.TscriptRunConfigurationProducer;
+import com.tscript.intellij.run.TscriptTomlRunLineMarkerContributor;
+import com.tscript.intellij.tdk.TscriptTdk;
+import com.tscript.intellij.wizard.TscriptProjectTemplate;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+/** The project file tscript.toml in the IDE. */
+public class TscriptTomlTest extends BasePlatformTestCase {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        // the schema is a resource of the plugin's jar, which tests may not read otherwise
+        String jar = com.intellij.openapi.application.PathManager.getJarPathForClass(TscriptTomlSchemaProviderFactory.class);
+        if (jar != null) com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(getTestRootDisposable(), jar);
+    }
+
+    public void testProjectFileIsFoundForTheMainModule() {
+        PsiFile toml = myFixture.addFileToProject("app/tscript.toml", "[package]\nname = \"app\"\n\n[run]\nmain = \"main\"\n");
+        PsiFile main = myFixture.addFileToProject("app/src/main.tscript", "print(1);\n");
+        assertTrue(TscriptProjectFiles.isToml(toml.getVirtualFile()));
+        assertTrue(TscriptProjectFiles.isProjectFile(toml.getVirtualFile()));
+        assertEquals("main", TscriptProjectFiles.mainModule(getProject(), toml.getVirtualFile()));
+        assertEquals(toml.getVirtualFile(), TscriptRunConfigurationProducer.findProjectFileRunning((TscriptFile) main));
+        assertEquals(toml.getVirtualFile(), TscriptRunConfigurationProducer.findProjectFileFor((TscriptFile) main));
+    }
+
+    public void testCheckstyleSetting() {
+        PsiFile toml = myFixture.addFileToProject("tscript.toml", "[build]\ncheckstyle = true\n");
+        assertTrue(TscriptProjectFiles.isCheckstyleEnabled(getProject(), toml.getVirtualFile()));
+        PsiFile off = myFixture.addFileToProject("other/tscript.toml", "[build]\ncheckstyle = false\n");
+        assertFalse(TscriptProjectFiles.isCheckstyleEnabled(getProject(), off.getVirtualFile()));
+    }
+
+    public void testRunMarkerAtMain() {
+        PsiFile toml = myFixture.configureByText("tscript.toml", "[package]\nname = \"main\"\n\n[run]\nmain = \"main\"\n");
+        RunLineMarkerContributor contributor = new TscriptTomlRunLineMarkerContributor();
+        int marked = 0;
+        for (PsiElement leaf : PsiTreeUtil.collectElements(toml, e -> e.getFirstChild() == null)) {
+            if (contributor.getInfo(leaf) != null) {
+                marked++;
+                assertEquals(toml.getText().indexOf("main = "), leaf.getTextOffset());
+            }
+        }
+        assertEquals("only 'main' of [run]", 1, marked);
+    }
+
+    public void testSchema() {
+        PsiFile toml = myFixture.configureByText("tscript.toml", "[run]\nmain = \"main\"\n");
+        JsonSchemaFileProvider provider = new TscriptTomlSchemaProviderFactory().getProviders(getProject()).get(0);
+        assertTrue(provider.isAvailable(toml.getVirtualFile()));
+        assertNotNull(provider.getSchemaFile());
+        PsiFile other = myFixture.addFileToProject("Cargo.toml", "[package]\n");
+        assertFalse(provider.isAvailable(other.getVirtualFile()));
+    }
+
+    public void testSchemaCompletion() {
+        myFixture.configureByText("tscript.toml", "[run]\nmain = \"main\"\n<caret>\n");
+        myFixture.completeBasic();
+        List<String> lookups = myFixture.getLookupElementStrings();
+        assertNotNull(lookups);
+        assertTrue(lookups.toString(), lookups.contains("jit"));
+    }
+
+    public void testAnnotatorChecksAsTheRuntime() throws Exception {
+        Path dir = Files.createTempDirectory("tscript-toml-check");
+        Files.createDirectories(dir.resolve("src"));
+        Path toml = dir.resolve("tscript.toml");
+        assertEmpty(TscriptTomlAnnotator.check(toml, "[run]\nmain = \"main\"\n"));
+
+        List<TscriptTomlAnnotator.Problem> problems = TscriptTomlAnnotator.check(toml, "[run]\nmain = \"main\"\njitt = true\n");
+        assertEquals(1, problems.size());
+        assertEquals(3, problems.get(0).line());
+        assertTrue(problems.get(0).error());
+        assertEquals("unknown key 'jitt' in [run] (known: main, jit)", problems.get(0).message());
+
+        problems = TscriptTomlAnnotator.check(toml, "[dependencies]\nnothere = \"1.0\"\n");
+        assertEquals(2, problems.get(0).line());
+        assertTrue(problems.get(0).message(), problems.get(0).message().contains("not installed"));
+
+        // the [run] of a dependency is ignored: a weak warning
+        Path lib = Files.createDirectories(dir.resolve("lib/src"));
+        Files.writeString(lib.getParent().resolve("tscript.toml"), "[run]\nmain = \"demo\"\n");
+        problems = TscriptTomlAnnotator.check(toml, "[dependencies]\nlib = { path = \"lib\" }\n");
+        assertEquals(1, problems.size());
+        assertFalse(problems.get(0).error());
+        assertTrue(problems.get(0).message(), problems.get(0).message().contains("[run] is ignored"));
+    }
+
+    public void testNewProjectsHaveATscriptToml() throws Exception {
+        assertEquals("tscript.toml", TscriptProjectTemplate.PROJECT_FILE);
+        Path dir = Files.createTempDirectory("tscript-new-toml");
+        TscriptProjectTemplate.create(dir);
+        assertEmpty(TscriptTomlAnnotator.check(dir.resolve("tscript.toml"), Files.readString(dir.resolve("tscript.toml"))));
+        assertFalse(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), dir));
+    }
+
+    public void testOwnTdkOfAPathDependency() throws Exception {
+        Path dir = Files.createTempDirectory("tscript-toml-tdk");
+        Files.createDirectories(dir.resolve("mytdk"));
+        Files.writeString(dir.resolve("mytdk/std.tscript"), "");
+        Files.writeString(dir.resolve("tscript.toml"), "[dependencies]\nstd = { path = \"mytdk\" }\n");
+        assertTrue(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), dir));
+    }
+}

@@ -15,7 +15,7 @@
       <li>Code formatter with configurable code style, commenter, brace matching, live templates</li>
       <li>Inspections: unresolved references, unused variables, missing module declarations</li>
       <li>Highlighting for the readable bytecode (<code>.tscripti</code>)</li>
-      <li>Support for project files (<code>.tsrt</code>) and a run configuration with a bundled Tscript runtime</li>
+      <li>Support for project files (<code>tscript.toml</code>, and the former <code>.tsrt</code>) and a run configuration with a bundled Tscript runtime</li>
       <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
       <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
       <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
@@ -30,6 +30,9 @@
     <depends>com.intellij.modules.platform</depends>
     <depends>com.intellij.modules.lang</depends>
     <depends>com.intellij.modules.xdebugger</depends>
+    <!-- tscript.toml: both are bundled with the IDE -->
+    <depends>org.toml.lang</depends>
+    <depends>com.intellij.modules.json</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <!-- Tscript language -->
@@ -103,7 +106,7 @@
                                        implementationClass="com.tscript.intellij.bytecode.TscriptBytecodeSyntaxHighlighter$Factory"/>
         <colorSettingsPage implementation="com.tscript.intellij.bytecode.TscriptBytecodeColorSettingsPage"/>
 
-        <!-- Tscript project files (.tsrt) -->
+        <!-- Tscript project files of the former format (.tsrt) -->
         <fileType name="Tscript Project" implementationClass="com.tscript.intellij.project.TsrtFileType" fieldName="INSTANCE"
                   language="TscriptProject" extensions="tsrt"/>
         <lang.parserDefinition language="TscriptProject" implementationClass="com.tscript.intellij.project.TsrtParserDefinition"/>
@@ -121,6 +124,10 @@
         <runConfigurationProducer implementation="com.tscript.intellij.run.TscriptRunConfigurationProducer"/>
         <runLineMarkerContributor language="Tscript" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
         <runLineMarkerContributor language="TscriptProject" implementationClass="com.tscript.intellij.run.TscriptRunLineMarkerContributor"/>
+
+        <!-- tscript.toml -->
+        <runLineMarkerContributor language="TOML" implementationClass="com.tscript.intellij.run.TscriptTomlRunLineMarkerContributor"/>
+        <externalAnnotator language="TOML" implementationClass="com.tscript.intellij.project.TscriptTomlAnnotator"/>
 
         <!-- new projects and the bundled Tscript Development Kit -->
         <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
@@ -169,4 +176,8 @@
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </action>
     </actions>
+
+    <extensions defaultExtensionNs="JavaScript.JsonSchema">
+        <ProviderFactory implementation="com.tscript.intellij.project.TscriptTomlSchemaProviderFactory"/>
+    </extensions>
 </idea-plugin>

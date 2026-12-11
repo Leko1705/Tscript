@@ -39,6 +39,10 @@ public final class RunnableJarExporter {
      */
     public static void export(@NotNull Path projectFile, @NotNull Path workingDirectory, @NotNull List<Path> runtimeClasspath,
                               @Nullable Path tdkDirectory, @NotNull Path output) throws IOException {
+        if (projectFile.getFileName().toString().endsWith(".toml")) {
+            exportToml(projectFile, runtimeClasspath, output);
+            return;
+        }
         List<String> lines = Files.readAllLines(projectFile, StandardCharsets.UTF_8);
         Map<String, Path> files = new LinkedHashMap<>();
         List<String> project = new ArrayList<>();
@@ -78,7 +82,59 @@ public final class RunnableJarExporter {
         }
         project.add("out " + StandaloneLauncher.APP_PLACEHOLDER + "/out");
         addLibraryPackages(files);
+        writeJar(output, runtimeClasspath, StandaloneLauncher.LEGACY_PROJECT_FILE, String.join("\n", project).concat("\n"), files);
+    }
 
+    /**
+     * Exports a project of a {@code tscript.toml}: its sources and those of its dependencies of
+     * paths become the sources of the exported project, its natives are copied. The builtin
+     * modules are part of the runtime.
+     */
+    private static void exportToml(@NotNull Path projectFile, @NotNull List<Path> runtimeClasspath, @NotNull Path output) throws IOException {
+        com.tscript.projectfile.ProjectFile project;
+        try {
+            project = com.tscript.projectfile.ProjectFile.check(projectFile, null);
+        }
+        catch (com.tscript.projectfile.InvalidProjectFileException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+        if (project.getBootModule() == null) throw new IOException("the project file has no 'main' in [run]");
+        Map<String, Path> files = new LinkedHashMap<>();
+        List<String> sources = new ArrayList<>();
+        for (String sourcePath : new TreeSet<>(project.getSourcePaths())) {
+            String name = "src" + sources.size();
+            addDirectory(Path.of(sourcePath), name, files, false);
+            sources.add(name);
+        }
+        List<String> natives = new ArrayList<>();
+        for (Path jar : project.getNativeJars()) {
+            String name = "natives/" + natives.size() + "-" + jar.getFileName();
+            files.put(name, jar);
+            natives.add(name);
+        }
+        addLibraryPackages(files);
+
+        StringBuilder toml = new StringBuilder("[package]\n");
+        if (project.getPackageInfo() != null && project.getPackageInfo().name() != null) {
+            toml.append("name = ").append(quote(project.getPackageInfo().name())).append('\n');
+        }
+        toml.append("src = ").append(array(sources)).append('\n');
+        if (!natives.isEmpty()) toml.append("natives = ").append(array(natives)).append('\n');
+        toml.append("\n[run]\nmain = ").append(quote(project.getBootModule())).append('\n');
+        toml.append("jit = ").append(project.isJitEnabled()).append('\n');
+        writeJar(output, runtimeClasspath, StandaloneLauncher.PROJECT_FILE, toml.toString(), files);
+    }
+
+    private static String quote(String value) {
+        return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static String array(List<String> values) {
+        return "[" + String.join(", ", values.stream().map(RunnableJarExporter::quote).toList()) + "]";
+    }
+
+    private static void writeJar(Path output, List<Path> runtimeClasspath, String projectFileEntry, String projectFileText,
+                                 Map<String, Path> files) throws IOException {
         Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         manifest.getMainAttributes().put(Attributes.Name.MAIN_CLASS, StandaloneLauncher.class.getName());
@@ -86,7 +142,7 @@ public final class RunnableJarExporter {
         try (JarOutputStream jar = new JarOutputStream(new BufferedOutputStream(Files.newOutputStream(output)), manifest)) {
             Set<String> written = new HashSet<>(Set.of("META-INF/", "META-INF/MANIFEST.MF"));
             for (Path entry : runtimeClasspath) copyClasspathEntry(entry, jar, written);
-            putEntry(jar, written, StandaloneLauncher.PROJECT_FILE, String.join("\n", project).concat("\n").getBytes(StandardCharsets.UTF_8));
+            putEntry(jar, written, projectFileEntry, projectFileText.getBytes(StandardCharsets.UTF_8));
             putEntry(jar, written, StandaloneLauncher.FILE_LIST, String.join("\n", files.keySet()).concat("\n").getBytes(StandardCharsets.UTF_8));
             for (Map.Entry<String, Path> file : files.entrySet()) {
                 putEntry(jar, written, StandaloneLauncher.FILES + file.getKey(), Files.readAllBytes(file.getValue()));

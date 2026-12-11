@@ -11,11 +11,62 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.*;
 
+/**
+ * The settings of a Tscript project: its project file {@value #FILE_NAME} (see
+ * {@link TomlProjectFile}), or a project file of the former format ({@code .tsrt}: lines like
+ * {@code src src}, {@code run main}).
+ */
 public class ProjectFile {
 
+    /** the name of the project file */
+    public static final String FILE_NAME = "tscript.toml";
 
+    /** the extension of project files of the former format */
+    public static final String LEGACY_EXTENSION = ".tsrt";
+
+    /**
+     * Reads a project file.
+     * @param filePath a {@value #FILE_NAME} (or another {@code .toml} file), a directory with a
+     *                 {@value #FILE_NAME}, or a project file of the former format ({@code .tsrt})
+     * @throws InvalidProjectFileException if the project file can not be read or is invalid
+     */
     public static ProjectFile parse(String filePath){
+        Path path = Path.of(filePath);
+        if (Files.isDirectory(path)) path = path.resolve(FILE_NAME);
+        if (path.getFileName() != null && path.getFileName().toString().endsWith(".toml")) {
+            return TomlProjectFile.read(path);
+        }
         return parse(filePath, new HashSet<>());
+    }
+
+    /**
+     * Checks a {@value #FILE_NAME} as {@link #parse} reads it, without loading its natives (e.g.
+     * for an editor).
+     * @param file the project file
+     * @param text its text, or null to read it
+     * @return the project
+     * @throws InvalidProjectFileException if it is invalid ({@link InvalidProjectFileException#getLine()})
+     */
+    public static ProjectFile check(Path file, String text) {
+        return TomlProjectFile.read(file, text, false);
+    }
+
+    /**
+     * The project file of a directory or of the next directory above it that has one, as
+     * {@code tscript} finds it when it is run without a project file.
+     * @return the {@value #FILE_NAME} or null
+     */
+    public static Path find(Path directory) {
+        for (Path dir = directory.toAbsolutePath().normalize(); dir != null; dir = dir.getParent()) {
+            Path candidate = dir.resolve(FILE_NAME);
+            if (Files.isRegularFile(candidate)) return candidate;
+        }
+        return null;
+    }
+
+    /** Whether the file is a project file of the former format ({@code .tsrt}). */
+    public static boolean isLegacy(Path file) {
+        return file.getFileName() != null && file.getFileName().toString().endsWith(LEGACY_EXTENSION);
     }
 
     private static ProjectFile parse(String fileName, Set<File> loaded) {
@@ -23,6 +74,7 @@ public class ProjectFile {
         try {
             ProjectFile projectFile = new ProjectFile();
             projectFile.loaded = loaded;
+            projectFile.file = Path.of(fileName).toAbsolutePath();
 
             List<String> lines = Files.readAllLines(Path.of(fileName));
 
@@ -116,6 +168,9 @@ public class ProjectFile {
         catch (NoSuchFileException e){
             throw new InvalidProjectFileException("can not find file " + fileName, e);
         }
+        catch (InvalidProjectFileException e) {
+            throw e;
+        }
         catch (Exception e) {
             throw new InvalidProjectFileException("In line " + lineNum + ": " + e.getMessage(), e);
         }
@@ -125,7 +180,7 @@ public class ProjectFile {
      * Adds a package (a directory like the Tscript Development Kit): its project files (natives),
      * the directories of its sources and of its compiled modules.
      */
-    private static void addPackage(ProjectFile projectFile, String dirName, Set<File> loaded) throws Exception {
+    static void addPackage(ProjectFile projectFile, String dirName, Set<File> loaded) throws Exception {
         if (!Files.isDirectory(Path.of(dirName))) throw new Exception("package directory " + dirName + " does not exist");
         try (var paths = Files.walk(Path.of(dirName))) {
             paths.forEach(path -> {
@@ -189,14 +244,14 @@ public class ProjectFile {
 
 
 
-    private final Map<String, NativeFunction> natives = new HashMap<>();
+    final Map<String, NativeFunction> natives = new HashMap<>();
 
-    private final Map<String, NativeClass> nativeClasses = new HashMap<>();
+    final Map<String, NativeClass> nativeClasses = new HashMap<>();
 
-    private final Set<String> sourcePaths = new HashSet<>();
+    final Set<String> sourcePaths = new HashSet<>();
 
     /** the natives of library packages by module name */
-    private final Map<String, ModuleNatives> moduleNatives = new HashMap<>();
+    final Map<String, ModuleNatives> moduleNatives = new HashMap<>();
 
     /** the library packages whose natives were added */
     private final Set<String> loadedPackages = new HashSet<>();
@@ -204,25 +259,82 @@ public class ProjectFile {
     /** the library packages whose files a module includes, by module name */
     private final Map<String, Set<String>> includedPackages = new HashMap<>();
 
-    private String fragmentPath;
+    String fragmentPath;
 
-    private String inspectionPath;
+    String inspectionPath;
 
-    private final Set<File> roots = new HashSet<>();
+    final Set<File> roots = new HashSet<>();
 
-    private String bootModule;
+    String bootModule;
 
-    private boolean jitEnabled = true;
+    boolean jitEnabled = true;
 
-    private boolean checkstyle = false;
+    boolean checkstyle = false;
 
     /** the source directories of packages (e.g. the tdk), they are not style checked */
-    private final Set<String> packageSourcePaths = new HashSet<>();
+    final Set<String> packageSourcePaths = new HashSet<>();
 
     /** the project files of packages that were loaded already */
-    private Set<File> loaded = new HashSet<>();
+    Set<File> loaded = new HashSet<>();
 
-    private ProjectFile() {}
+    /** the project's [package] of a {@value #FILE_NAME}, null for the former format */
+    PackageInfo packageInfo;
+
+    /** the [dependencies] of a {@value #FILE_NAME}, by name */
+    final Map<String, Dependency> dependencies = new LinkedHashMap<>();
+
+    /** the jars of {@code natives} of the project and its dependencies */
+    final List<Path> nativeJars = new ArrayList<>();
+
+    /** hints about the project file, e.g. settings of a dependency that are ignored */
+    final List<String> warnings = new ArrayList<>();
+
+    /** the project file */
+    Path file;
+
+    ProjectFile() {}
+
+    /**
+     * The [package] of a {@value #FILE_NAME}: what the project is (needed to publish it as a package).
+     * @param name its name, e.g. {@code regex} (null if not set)
+     * @param version e.g. {@code 1.2.0} (null if not set)
+     */
+    public record PackageInfo(String name, String version, String description, List<String> authors, String license) {
+    }
+
+    /**
+     * A dependency of the [dependencies] of a {@value #FILE_NAME}.
+     * @param name the name of the package, e.g. {@code regex}
+     * @param version the required version of an installed package ({@code regex = "1.2"}), or null
+     * @param path the directory of a dependency of a path ({@code mylib = { path = "../mylib" }}), or null
+     */
+    public record Dependency(String name, String version, Path path) {
+    }
+
+    /** The project file, or null for a project made in code. */
+    public Path getFile() {
+        return file;
+    }
+
+    /** The [package] of a {@value #FILE_NAME}, or null (a project file of the former format). */
+    public PackageInfo getPackageInfo() {
+        return packageInfo;
+    }
+
+    /** The [dependencies] of a {@value #FILE_NAME} (only the project's own, not those of its dependencies). */
+    public Map<String, Dependency> getDependencies() {
+        return Collections.unmodifiableMap(dependencies);
+    }
+
+    /** The jars with natives ({@code natives} of [package]) of the project and of its dependencies. */
+    public List<Path> getNativeJars() {
+        return Collections.unmodifiableList(nativeJars);
+    }
+
+    /** Hints about the project file (not errors), e.g. settings of a dependency that are ignored. */
+    public List<String> getWarnings() {
+        return Collections.unmodifiableList(warnings);
+    }
 
     /**
      * @param name the name of a native function

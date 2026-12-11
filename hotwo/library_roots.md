@@ -126,8 +126,9 @@ The natives of a package belong to the package: a `native function matches(patte
 packages may both have a native called `matches`. The natives of library files that a module
 includes are those of their packages.
 
-The natives of `std` are part of the runtime, so the tdk needs no project files (`.tsrt`) for
-them. `native` lines in project files still work for natives of the project itself.
+The natives of `std` are part of the runtime, so the tdk needs no project files for them. The
+natives of a project itself are jars in `natives` of its `tscript.toml` (`native` lines of the
+former `.tsrt` files still work).
 
 
 ## Builtin modules and installing Tscript
@@ -160,7 +161,7 @@ tscript self install                           # an installed runtime installs i
 
 ```
 $TSCRIPT_HOME/                 ~/.tscript, or --home <dir>
-  bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript -p project.tsrt'
+  bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript' in a project
   runtime/tscript.jar          the runtime with its dependencies
   runtime/java/                the bundled Java runtime (release archives only)
   lib/                         = tdk/, replaced on every installation (lib/VERSION: its version)

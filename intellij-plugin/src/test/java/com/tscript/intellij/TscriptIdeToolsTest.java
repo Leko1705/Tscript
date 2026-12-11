@@ -77,4 +77,33 @@ public class TscriptIdeToolsTest extends BasePlatformTestCase {
         assertEquals(output, 0, process.exitValue());
         assertTrue(output, output.lines().anyMatch(line -> line.equals("5")));
     }
+
+    /** A project of a tscript.toml with a dependency of a path and natives is exported. */
+    public void testExportRunnableJarOfTscriptToml() throws Exception {
+        Path workspace = Files.createTempDirectory("tscript-export-toml");
+        Path lib = Files.createDirectories(workspace.resolve("mylib/src"));
+        Files.writeString(lib.resolve("mylib.tscript"), "module mylib;\nfunction twice(x) { return 2 * x; }\n");
+        Files.writeString(workspace.resolve("mylib/tscript.toml"), "[package]\nname = \"mylib\"\n[run]\nmain = \"demo\"\n");
+        Path app = Files.createDirectories(workspace.resolve("app/code"));
+        Files.writeString(app.resolve("main.tscript"), "import std.Thread;\nimport mylib;\nprint(mylib.twice(21));\n");
+        Path toml = workspace.resolve("app/tscript.toml");
+        Files.writeString(toml, "[package]\nname = \"app\"\nsrc = \"code\"\n[dependencies]\nmylib = { path = \"../mylib\" }\n[run]\nmain = \"main\"\njit = false\n");
+        List<Path> classpath = new ArrayList<>();
+        for (String entry : TscriptCommandLineState.runtimeClasspath().split(File.pathSeparator)) {
+            if (!entry.isBlank()) classpath.add(Path.of(entry));
+        }
+        Path jar = workspace.resolve("program.jar");
+        RunnableJarExporter.export(toml, workspace, classpath, TscriptTdk.getDirectory(), jar);
+        try (java.util.jar.JarFile file = new java.util.jar.JarFile(jar.toFile())) {
+            assertNotNull(file.getEntry(com.tscript.cli.StandaloneLauncher.PROJECT_FILE));
+        }
+
+        String java = TscriptCommandLineState.findJavaExecutable(null);
+        Process process = new ProcessBuilder(java, "-Djava.awt.headless=true", "-jar", jar.toString())
+                .redirectErrorStream(true).start();
+        assertTrue(process.waitFor(60, TimeUnit.SECONDS));
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals(output, 0, process.exitValue());
+        assertTrue(output, output.lines().anyMatch(line -> line.equals("42")));
+    }
 }

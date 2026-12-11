@@ -151,6 +151,9 @@ public final class TscriptTdk {
      * of the run; they are also tried relative to the project file.
      */
     public static boolean hasOwnTdk(@NotNull Path projectFile, @Nullable Path workingDirectory) {
+        if (projectFile.getFileName() != null && projectFile.getFileName().toString().endsWith(".toml")) {
+            return hasOwnTdk(projectFile, (String) null);
+        }
         List<String> lines;
         try {
             lines = Files.readAllLines(projectFile);
@@ -159,6 +162,21 @@ public final class TscriptTdk {
             return false;
         }
         return hasOwnTdk(lines, projectFile.toAbsolutePath().getParent(), workingDirectory);
+    }
+
+    /**
+     * Whether a {@code tscript.toml} adds a tdk of its own: a dependency of a path has a
+     * {@code std.tscript} in its sources.
+     * @param text the text of the file, or null to read it
+     */
+    public static boolean hasOwnTdk(@NotNull Path tomlFile, @Nullable String text) {
+        if (TscriptLibraryRoots.providesStd()) return true;
+        for (Path dependency : com.tscript.intellij.project.TscriptProjectFiles.pathDependencies(tomlFile, text)) {
+            for (Path sources : com.tscript.intellij.project.TscriptProjectFiles.sourceDirectories(dependency)) {
+                if (Files.isRegularFile(sources.resolve(STD_FILE))) return true;
+            }
+        }
+        return false;
     }
 
     /** Like {@link #hasOwnTdk(Path, Path)} for the lines of a project file in the given directory. */

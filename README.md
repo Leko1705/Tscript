@@ -27,11 +27,11 @@ Then run the project:
 #### Using Gradle:
 
 ```shell
-./gradlew run --args="-p exampleProject/project.tsrt"
+./gradlew run --args="-p exampleProject"
 ```
 
-Relative paths in the project file are resolved against the working directory,
-so the example project is run from the repository root.
+The project file `exampleProject/tscript.toml` says what to compile and run; its paths are
+relative to it (see [project setup](hotwo/project_setup.md)).
 
 #### Installed:
 
@@ -48,7 +48,8 @@ irm https://github.com/Leko1705/Tscript/releases/latest/download/install.ps1 | i
 Then, in a new terminal:
 
 ```shell
-tscript -p exampleProject/project.tsrt
+cd exampleProject
+tscript
 ```
 
 This installs Tscript into `~/.tscript` and puts `tscript` on the `PATH` (see
@@ -64,7 +65,7 @@ public class Main {
 
     public static void main(String[] args) {
         ProjectFile projectFile = ProjectFile.parse(
-                "./exampleProject/project.tsrt");
+                "./exampleProject/tscript.toml");
         int exitCode = ProjectFileRunner.runTscriptProject(projectFile);
         System.exit(exitCode);
     }

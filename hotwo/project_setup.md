@@ -6,60 +6,85 @@ An example project can be found in `exampleProject`.
 
 ### The project structure
 
-It is recommended to structure your project as follows:<p>
-![](res/project_structure_example.png)<br>
-
-- <b>exampleProject:</b> The overall project directory. Every
-file concerning the project should be stored here.
-- <b>project.tsrt:</b> This Project file defines the overall
-configuration for execution and dependency loading.
-- <b>src:</b> the source folder for the actual script files
-to execute. Here the main script is the `test.tscript` file.
-- <b>out:</b> This directory is optional and may be generated on execution
-automatically. In this directory all compiled files are stored for the execution
-process.
+```
+exampleProject/
+  tscript.toml        the project file: what the project is, what it needs, how it is run
+  src/                the sources (all .tscript files in it and its subdirectories)
+    tetris.tscript
+  out/                the compiled modules, made on every run
+```
 
 
-### The Project File
+### The Project File `tscript.toml`
 
-The Project File defines the execution configuration. It specifies source locations,
-the output location (the location of compiled files), etc.
-Every line contains one command followed by a single argument, separated by a space.
-<p>
-Note that the <b>required</b> importance
-states that the command is only required for direct execution. When included (see `package`) the file is still valid,
-even without these commands.
+The project file is a [TOML](https://toml.io) file named `tscript.toml`. All settings are
+optional; paths are relative to the directory of the project file.
 
-| Command    | Argument                                               | Importance | Description                                                                                                                                                                       |
-|------------|:-------------------------------------------------------|:-----------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| src        | source directory                                       | required   | Defines a directory with the actual source code. All `.tscript` files in it (including subdirectories) are compiled. May be given multiple times for different directories.       |
-| out        | output directory                                       | required   | Defines the directory where compiled files are stored for execution. It is cleared and refilled on every run and is automatically used as a root path.                          |
-| run        | boot module                                            | required   | Defines the module being executed on program start. This is the name declared with `module <name>;`; a file without that line is named after its file (`main.tscript` is module `main`).                                                           |
-| inspection | inspection directory                                   | optional   | Defines the directory where inspection files are stored. Inspection files contain the bytecode in a human readable format. It might be useful for debugging.                     |
-| root       | additional root directory                              | optional   | Defines an additional root path. A root path defines a directory where the Virtual Machine looks up imported modules. May be given multiple times.                               |
-| package    | included directory                                     | optional   | Includes a directory. All `.tsrt` files in it are included (their native functions are registered) and all directories containing `.tscript` files are compiled as additional source directories. The builtin modules (the tdk, e.g. `std`) need no `package` line, see [library roots](library_roots.md). |
-| native     | fully qualified name of native function implementation | optional   | Registers the implementation of a native function (see [native functions](writing_native_functions.md)). <b>There cannot be multiple native functions with the same name, even across inclusions!</b> |
-| jit        | `on` or `off`                                          | optional   | Enables or disables the [JIT compiler](../docs/jit_compiler.md). The JIT is enabled by default.                                                                                 |
-| checkstyle | `on` or `off`                                          | optional   | Enables the style checks of the reference implementation (indentation, braces, names of variables and classes) for the sources of the project (not for packages). Off by default. |
+```toml
+[package]                       # what the project is; also read from the project's dependencies
+name = "tetris"                 # letters, digits and _ (needed to publish it as a package)
+version = "0.1.0"
+description = "A game"
+authors = ["Ada"]
+license = "MIT"
+src = "src"                     # the source directories: a string or an array (default "src")
+natives = ["libs/natives.jar"]  # jars with the natives of the project (see below)
 
-Relative paths are resolved against the current working directory, not against the location of the project file.
+[dependencies]                  # also read from the project's dependencies (transitive)
+regex = "1.2"                   # an installed package, see library roots
+mylib = { path = "../mylib" }   # a project in a directory (with a tscript.toml), or a package folder
 
-Modules and packages that every project can use without a `package` line live in the library
-roots (`~/.tscript/lib`, `~/.tscript/packages` and `TSCRIPT_PATH`), see [library roots](library_roots.md).
+[run]                           # only of the project that is run
+main = "tetris"                 # the module to run
+jit = true                      # the JIT compiler (default true)
+
+[build]                         # only of the project that is run
+out = "out"                     # the compiled modules (default "out"); cleared on every run
+inspection = "out/inspect"      # the bytecode in a readable format (optional)
+checkstyle = false              # style checks of the project's own sources (default false)
+roots = ["precompiled"]         # further directories with compiled modules (optional)
+```
+
+| Table            | Key           | Description                                                                                                                       |
+|------------------|---------------|-----------------------------------------------------------------------------------------------------------------------------------|
+| `[package]`      | `name`        | The name of the package. A dependency's `name` must be its key in `[dependencies]`.                                               |
+|                  | `version`, `description`, `authors`, `license` | What the package is (for publishing it).                                                          |
+|                  | `src`         | The source directories. All `.tscript` files in them (with subdirectories) are compiled.                                          |
+|                  | `natives`     | Jars with `NativeModule` services: the natives of the project (see [native functions](writing_native_functions.md)).             |
+| `[dependencies]` | `<name>`      | `"1.2"` or `{ version = "1.2" }`: an installed package (`TSCRIPT_HOME/packages`, `TSCRIPT_PATH` or a builtin module). `{ path = "../mylib" }`: a project in a directory, compiled with this one. |
+| `[run]`          | `main`        | The module to run: the name declared with `module <name>;`, else the file name (`main.tscript` is module `main`). A library has none. |
+|                  | `jit`         | Enables or disables the [JIT compiler](../docs/jit_compiler.md).                                                                  |
+| `[build]`        | `out`         | The directory of the compiled modules.                                                                                            |
+|                  | `inspection`  | The directory of the inspection files, the bytecode in a readable format.                                                          |
+|                  | `checkstyle`  | The style checks of the reference implementation (indentation, braces, names), only for the project's own sources.                |
+|                  | `roots`       | Further directories in which the VM looks up imported modules.                                                                    |
+
+Unknown tables and keys are errors, so that a misspelled setting is not ignored:
+```
+error: /home/ada/tetris/tscript.toml (line 7): unknown key 'mian' in [run] (known: main, jit)
+```
+
+#### Dependencies
+
+`[package]` and `[dependencies]` say what a package is and what it needs: they are read from
+the project and from all its dependencies. `[run]` and `[build]` say how the program is run:
+only those of the project that is run apply. Those of a dependency are ignored, with a
+warning:
+```
+warning: the dependency 'mylib' (/home/ada/mylib/tscript.toml): [run] is ignored, only the settings of the project that is run apply
+```
+
+A library or framework that is not run itself has no `main`; it may have one for a demo, which
+is only used when the library itself is run.
+
+The sources of a dependency of a path are compiled with the project (without style checks).
+A dependency with a version must be installed: its module or package is looked up in the
+[library roots](library_roots.md); the builtin modules (e.g. `std`) need no entry. The package
+manager will install them (`tscript install`) and check the versions; it keeps the project files
+of the installed packages in `TSCRIPT_HOME/packages/.installed/<name>/tscript.toml`.
+
 Compiled files are stored flat in the output directory (named after the source file), so
 source files in different directories must have different file names.
-
-The project file of the example project:
-```
-src exampleProject/src
-out exampleProject/out
-inspection exampleProject/out/inspect
-
-run test
-
-jit on
-```
-
 
 Compile errors are reported without Java stack traces, e.g.
 ```
@@ -67,6 +92,17 @@ compile error: can not find symbol 'x'
 in /path/to/src/main.tscript (line: 3)
 ```
 and the exit code is 1.
+
+#### The former project files (`.tsrt`)
+
+Project files of the former format (`project.tsrt`: lines like `src src`, `run main`,
+`package <dir>`, `native <class>`, paths relative to the working directory) still work, with a
+warning. `tscript migrate` converts one to a `tscript.toml` next to it:
+```shell
+tscript migrate exampleProject/project.tsrt
+```
+Its paths are taken as relative to the working directory, as `tscript -p` does; `native` lines
+become comments, since natives are registered by `NativeModule` jars now.
 
 ### Graphics
 
@@ -76,25 +112,36 @@ In the IntelliJ plugin, they are shown in the *Tscript Graphics* tool window ins
 
 ### Running a Project
 
+In the project directory (or any directory below it):
+```shell
+tscript
+```
+runs the project of the `tscript.toml` there or in the next directory above it. Otherwise:
+```shell
+tscript -p exampleProject              # the directory of the project
+tscript -p exampleProject/tscript.toml # or its project file
+```
+
 From the repository root, the example project can be run with Gradle:
 ```shell
-./gradlew run --args="-p exampleProject/project.tsrt"
+./gradlew run --args="-p exampleProject"
 ```
 
 The command line runtime (`com.tscript.cli.tscript`) supports the following options:
 
-| Option            | Description                                                                         |
-|-------------------|-------------------------------------------------------------------------------------|
-| `-p`, `--project` | the project file to execute                                                         |
-| `-m`, `--module`  | runs an already compiled module instead of a project file (no native functions)     |
-| `-r`, `--root`    | the root directory used with `-m` (default: the working directory)                  |
-| `-d`, `--debug`   | runs with the command line debugger attached (see [debuggers](writing_debuggers.md)) |
+| Option            | Description                                                                                         |
+|-------------------|-----------------------------------------------------------------------------------------------------|
+| `-p`, `--project` | the project: its `tscript.toml` or its directory (default: found from the working directory upward) |
+| `-m`, `--module`  | runs an already compiled module instead of a project (no native functions)                          |
+| `-r`, `--root`    | the root directory used with `-m` (default: the working directory)                                  |
+| `-d`, `--debug`   | runs with the command line debugger attached (see [debuggers](writing_debuggers.md))                |
+| `migrate <file>`  | converts a project file of the former format to a `tscript.toml`                                    |
 
 Source files can also be compiled without running them with the compiler `com.tscript.cli.tscriptc`
 (`-f <file or directory>`, `-o <output directory>`, `-i` to write inspection files instead).
 
 From Java code a project is run with:
 ```java
-ProjectFile projectFile = ProjectFile.parse("./exampleProject/project.tsrt");
+ProjectFile projectFile = ProjectFile.parse("./exampleProject/tscript.toml");
 int exitCode = ProjectFileRunner.runTscriptProject(projectFile);
 ```

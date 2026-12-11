@@ -296,7 +296,7 @@ public class LibraryRootsTest {
      * Writes a jar with the native function {@code twice} and a {@code NativeModule} service for
      * the module.
      */
-    private static void writeNativesJar(Path jar, String module, String javaPackage) throws IOException {
+    static void writeNativesJar(Path jar, String module, String javaPackage) throws IOException {
         Path sources = Files.createTempDirectory("natives-src");
         Path classes = Files.createTempDirectory("natives-classes");
         Path dir = Files.createDirectories(sources.resolve(javaPackage));

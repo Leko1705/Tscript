@@ -20,6 +20,7 @@ dependencies {
     implementation("info.picocli:picocli:4.7.6")
     implementation("org.ow2.asm:asm:6.0")
     implementation("org.ow2.asm:asm-util:6.0")
+    implementation("org.tomlj:tomlj:1.1.1")
 }
 
 tasks.test {

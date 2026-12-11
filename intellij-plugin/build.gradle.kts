@@ -25,6 +25,8 @@ repositories {
 dependencies {
     // Tscript compiler + runtime from the repository root (composite build, see settings.gradle.kts)
     implementation("com.tscript:Tscript9-with-JIT:1.0-SNAPSHOT")
+    // tscript.toml (also a dependency of the runtime)
+    implementation("org.tomlj:tomlj:1.1.1")
 
     testImplementation("junit:junit:4.13.2")
     testRuntimeOnly("org.junit.vintage:junit-vintage-engine:5.10.0")
@@ -32,6 +34,8 @@ dependencies {
 
     intellijPlatform {
         intellijIdeaCommunity(providers.gradleProperty("platformVersion"))
+        // tscript.toml: the TOML support and JSON schemas of the IDE
+        bundledPlugins("org.toml.lang", "com.intellij.modules.json")
         testFramework(TestFrameworkType.Platform)
     }
 }

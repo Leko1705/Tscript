@@ -14,7 +14,7 @@ The source code lives in the package `com.tscript.runtime.jit`.
 
 The JIT is **enabled by default**. It can be turned off
 
-- in the project file with the command `jit off` (`jit on` enables it explicitly),
+- in the project file with `jit = false` in `[run]` of `tscript.toml` (`jit off` in a former `.tsrt` file),
 - from Java code with `vm.setJitEnabled(false)` before the VM is started.
 
 When a debugger is attached, only the interpreter is used.

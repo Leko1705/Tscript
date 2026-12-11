@@ -4,12 +4,12 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.newvfs.BulkFileListener;
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent;
-import com.tscript.intellij.project.TsrtFileType;
+import com.tscript.intellij.project.TscriptProjectFiles;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
 
-/** Updates "External Libraries" when a project file ({@code .tsrt}) changes: it may add or remove its own tdk. */
+/** Updates "External Libraries" when a project file ({@code tscript.toml}, {@code .tsrt}) changes: it may add or remove its own tdk. */
 public class TscriptProjectFileListener implements BulkFileListener {
 
     private final Project project;
@@ -23,7 +23,7 @@ public class TscriptProjectFileListener implements BulkFileListener {
         if (project.isDisposed()) return;
         for (VFileEvent event : events) {
             String path = event.getPath();
-            if (path.endsWith("." + TsrtFileType.INSTANCE.getDefaultExtension())) {
+            if (TscriptProjectFiles.isProjectFilePath(path)) {
                 VirtualFile file = event.getFile();
                 if (file == null || file.isValid() || event instanceof com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent) {
                     TscriptTdkStartupActivity.fireChanged(project);

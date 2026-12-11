@@ -65,7 +65,7 @@ public final class Installer {
         out.println("packages: " + packages + " (unchanged)");
 
         out.println();
-        out.println("Add " + bin + " to your PATH to run 'tscript -p project.tsrt' from anywhere.");
+        out.println("Add " + bin + " to your PATH to run 'tscript' in your projects.");
         Path defaultHome = TscriptLibraries.home();
         if (defaultHome == null || !home.equals(defaultHome.toAbsolutePath().normalize())) {
             out.println("Set TSCRIPT_HOME=" + home + " so that other tools (e.g. the IDE) find this installation.");

@@ -51,6 +51,12 @@ public final class TscriptLibraries {
     public static final String BUILTINS_FOLDER = "lib";
     /** the folder of the installed packages in {@code TSCRIPT_HOME} */
     public static final String PACKAGES_FOLDER = "packages";
+    /**
+     * the folder in {@code TSCRIPT_HOME/packages} with the metadata of the installed packages, of
+     * the package manager: {@code .installed/<package>/tscript.toml} (the package's project file)
+     * and {@code files.txt} (the installed files). It is no module: its name is no identifier.
+     */
+    public static final String INSTALLED_FOLDER = ".installed";
     /** the default of {@code TSCRIPT_HOME}, in the user's home directory */
     public static final String DEFAULT_HOME = ".tscript";
 

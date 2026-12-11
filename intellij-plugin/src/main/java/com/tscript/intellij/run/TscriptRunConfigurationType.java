@@ -15,7 +15,7 @@ public final class TscriptRunConfigurationType extends ConfigurationTypeBase {
     public static final String ID = "TscriptRunConfiguration";
 
     public TscriptRunConfigurationType() {
-        super(ID, "Tscript", "Runs a Tscript project file (.tsrt)", TscriptIcons.RUN_CONFIGURATION);
+        super(ID, "Tscript", "Runs a Tscript project (tscript.toml)", TscriptIcons.RUN_CONFIGURATION);
         addFactory(new Factory(this));
     }
 

@@ -64,8 +64,8 @@ jobs:
           "$TSCRIPT_HOME/bin/tscript" --version
           mkdir -p "$RUNNER_TEMP/hello/src" && cd "$RUNNER_TEMP/hello"
           printf 'import std;\nprint("hello from tscript");\n' > src/main.tscript
-          printf 'src src\nout out\n\nrun main\n' > project.tsrt
-          test "$("$TSCRIPT_HOME/bin/tscript" -p project.tsrt)" = "hello from tscript"
+          printf '[run]\nmain = "main"\n' > tscript.toml
+          test "$("$TSCRIPT_HOME/bin/tscript")" = "hello from tscript"
 
       - name: Smoke test (install.ps1)
         if: runner.os == 'Windows'
@@ -80,9 +80,9 @@ jobs:
           $project = Join-Path $env:RUNNER_TEMP 'hello'
           New-Item -ItemType Directory -Force (Join-Path $project 'src') | Out-Null
           Set-Content (Join-Path $project 'src\main.tscript') "import std;`nprint(`"hello from tscript`");"
-          Set-Content (Join-Path $project 'project.tsrt') "src src`nout out`n`nrun main"
+          Set-Content (Join-Path $project 'tscript.toml') "[run]`nmain = `"main`""
           Push-Location $project
-          $output = & $tscript -p project.tsrt
+          $output = & $tscript
           Pop-Location
           if ($output -ne 'hello from tscript') { throw "unexpected output: $output" }
 
