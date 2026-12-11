@@ -21,7 +21,7 @@ public class ErrorLocationTest {
                     print(i);
                 }
                 """));
-        Assertions.assertTrue(output.contains("in __main__ (line: 3; module: main)"), output);
+        Assertions.assertTrue(output.contains("\tin __main__ (line: 3; module: main)"), output);
     }
 
     @Test
@@ -36,7 +36,7 @@ public class ErrorLocationTest {
                 }
                 while i < [1];
                 """));
-        Assertions.assertTrue(output.contains("in __main__ (line: 8; module: main)"), output);
+        Assertions.assertTrue(output.contains("\tin __main__ (line: 8; module: main)"), output);
     }
 
     @Test
@@ -60,10 +60,10 @@ public class ErrorLocationTest {
                             return libFail(x);
                         } }
                         """));
-        Matcher fail = Pattern.compile("in libFail \\(line: 4; module: main; file: (.*)lib\\.tscript\\)").matcher(output);
+        Matcher fail = Pattern.compile("\tin libFail \\(line: 4; module: main; file: (.*)lib\\.tscript\\)").matcher(output);
         Assertions.assertTrue(fail.find(), output);
-        Assertions.assertTrue(output.contains("in K.go (line: 7; module: main; file: "), output);
-        Assertions.assertTrue(output.contains("in mine (line: 4; module: main)\n"), output);
-        Assertions.assertTrue(output.contains("in __main__ (line: 6; module: main)\n"), output);
+        Assertions.assertTrue(output.contains("\tin K.go (line: 7; module: main; file: "), output);
+        Assertions.assertTrue(output.contains("\tin mine (line: 4; module: main)\n"), output);
+        Assertions.assertTrue(output.contains("\tin __main__ (line: 6; module: main)\n"), output);
     }
 }

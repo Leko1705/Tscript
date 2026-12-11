@@ -205,7 +205,7 @@ public class TThread extends Thread implements Environment, NativeObject {
         while (shadowSize > 0 && shadowDepths[shadowSize - 1] >= depth) {
             VirtualFunction.VirtualMetadata metadata = shadowMetadata[--shadowSize];
             shadowMetadata[shadowSize] = null;
-            errorLog.append("in ").append(metadata.name()).append(" ");
+            errorLog.append("\tin ").append(metadata.name()).append(" ");
             appendLocation(errorLog, metadata.module(), shadowLines[shadowSize]);
             errorLog.append("\n");
         }
@@ -384,7 +384,7 @@ public class TThread extends Thread implements Environment, NativeObject {
             }
             appendShadowFrames(errorLog, frameStack.size());
             Frame frame = frameStack.remove();
-            errorLog.append("in ").append(frame.getMetadata().name());
+            errorLog.append("\tin ").append(frame.getMetadata().name());
             if (frame instanceof VirtualFrame vframe) {
                 errorLog.append(" ");
                 appendLocation(errorLog, vframe.getModule(), vframe.line());
