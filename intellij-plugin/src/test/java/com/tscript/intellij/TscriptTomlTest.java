@@ -117,4 +117,33 @@ public class TscriptTomlTest extends BasePlatformTestCase {
         Files.writeString(dir.resolve("tscript.toml"), "[dependencies]\nstd = { path = \"mytdk\" }\n");
         assertTrue(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), dir));
     }
+
+    public void testRenameModuleUpdatesMain() {
+        myFixture.addFileToProject("tscript.toml", "[package]\nname = \"main\"\n\n[run]\nmain = \"main\"\njit = true\n");
+        myFixture.configureByText("main.tscript", "module ma<caret>in;\nprint(1);");
+        myFixture.renameElementAtCaret("app");
+        myFixture.checkResult("module app;\nprint(1);");
+        assertEquals("only main of [run], not the package name",
+                "[package]\nname = \"main\"\n\n[run]\nmain = \"app\"\njit = true\n",
+                getPsiManager().findFile(myFixture.findFileInTempDir("tscript.toml")).getText());
+    }
+
+    public void testRenameModuleInAPackageKeepsThePackage() {
+        myFixture.addFileToProject("tscript.toml", "[run]\nmain = 'games.tetris'\n");
+        myFixture.configureByText("tetris.tscript", "module games.tet<caret>ris;\nprint(1);");
+        myFixture.renameElementAtCaret("snake");
+        myFixture.checkResult("module games.snake;\nprint(1);");
+        assertEquals("[run]\nmain = 'games.snake'\n", getPsiManager().findFile(myFixture.findFileInTempDir("tscript.toml")).getText());
+    }
+
+    public void testMainResolvesToTheModule() {
+        myFixture.addFileToProject("src/game.tscript", "module game;\nprint(1);");
+        myFixture.configureByText("tscript.toml", "[run]\nmain = \"ga<caret>me\"\n");
+        PsiElement resolved = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
+        assertNotNull(resolved);
+        assertEquals("game.tscript", resolved.getContainingFile().getName());
+
+        myFixture.configureByText("tscript.toml", "[package]\nname = \"ga<caret>me\"\n");
+        assertNull("only main of [run]", myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()));
+    }
 }

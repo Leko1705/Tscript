@@ -27,7 +27,7 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - `super` in `: super(...)` leads to the constructor of the direct super class; the keyword
   `constructor` of a constructor definition leads to its invocations: the instantiations `C(...)` of
   its class and the `: super(...)` calls of direct sub classes
-- Find usages, highlight usages, rename (also updates imports and the `run` entry of project files)
+- Find usages, highlight usages, rename (also updates imports, `main` of a `tscript.toml` and the `run` entry of `.tsrt` files)
 - *Go to Symbol* and *Go to Class*
 - Gutter icons: classes with sub classes, methods that override or implement a method of a super
   class, methods that are overridden in sub classes (click to navigate), and recursive calls
@@ -67,7 +67,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - `tscript.toml` project files (see [project setup](../hotwo/project_setup.md)): completion and
   documentation of their tables and keys (a JSON schema for the IDE's TOML support), and the
   runtime's checks while typing (unknown keys, wrong types, missing directories, dependencies that
-  are not installed, ignored settings of dependencies)
+  are not installed, ignored settings of dependencies); `main` of `[run]` refers to its module
+  (navigation, completion, rename)
 - Highlighting, completion, documentation and validation for the former `.tsrt` project files;
   paths and the `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
@@ -158,7 +159,6 @@ Install the zip with *Settings | Plugins | ⚙ | Install Plugin from Disk...*.
 
 - Paths in a `tscript.toml` are relative to it; those of a `.tsrt` file to the working directory,
   which is the project directory unless another one is configured.
-- Renaming a module does not update `main` of a `tscript.toml` (it does for `run` of a `.tsrt` file).
 - Native functions of your own are jars in `natives` of `[package]`. Those of `native` lines of a
   `.tsrt` file must be on the class path: add them under *Additional class path* in the run configuration.
 - The Java runtime of the IDE is used to run programs unless a *Java home* is configured.

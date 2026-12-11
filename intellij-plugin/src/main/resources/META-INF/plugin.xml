@@ -128,6 +128,7 @@
         <!-- tscript.toml -->
         <runLineMarkerContributor language="TOML" implementationClass="com.tscript.intellij.run.TscriptTomlRunLineMarkerContributor"/>
         <externalAnnotator language="TOML" implementationClass="com.tscript.intellij.project.TscriptTomlAnnotator"/>
+        <psi.referenceContributor language="TOML" implementation="com.tscript.intellij.project.TscriptTomlReferenceContributor"/>
 
         <!-- new projects and the bundled Tscript Development Kit -->
         <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
