@@ -299,15 +299,8 @@ public class BaseInterpreter implements Interpreter {
         String methodName = getUtf8Constant(b1, b2);
         TObject owner = thread.getFrame().getOwner();
 
-        Member member = null;
-        TObject current = owner;
-        while (current != null){
-            member = current.loadMember(methodName);
-            if (member != null) break;
-            if (current instanceof VirtualObject vo) current = vo.subObject;
-            else if (current instanceof NativeObject no) current = no.nativeMembers().getSubObject();
-            else current = null;
-        }
+        // the implementation of the most derived class: searched from the complete object upwards
+        Member member = TNIUtils.searchMember(completeObject(owner), methodName);
 
         if (member == null || member.get() == Null.INSTANCE){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.noSuchAbstractImplementationFound(methodName));

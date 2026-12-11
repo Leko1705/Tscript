@@ -46,4 +46,16 @@ public class ObjectAndConstantTest {
                 """));
         Assertions.assertEquals("<Type Circle>\n<Type Dot>\nCircle\nCircle\ntrue\n<Type Dot>\nexit code: 0\n", output);
     }
+
+    @Test
+    public void abstractMethodsCallTheMostDerivedImplementation() throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", """
+                abstract class A { public: function foo() { bar(); } protected: abstract function bar; }
+                class B : A { protected: overridden function bar() { print("B"); } }
+                class C : B { protected: overridden function bar() { print("C"); } }
+                C().foo();
+                B().foo();
+                """));
+        Assertions.assertEquals("C\nB\nexit code: 0\n", output);
+    }
 }

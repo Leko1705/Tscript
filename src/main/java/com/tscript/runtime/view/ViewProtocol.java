@@ -1,8 +1,12 @@
 package com.tscript.runtime.view;
 
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferInt;
 import java.io.*;
+import java.nio.ByteBuffer;
+import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
+import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
 /**
@@ -43,10 +47,19 @@ public final class ViewProtocol {
 
     public static void writeFrame(DataOutputStream out, View view, BufferedImage image) throws IOException {
         int width = image.getWidth(), height = image.getHeight();
-        int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
+        int[] pixels = image.getType() == BufferedImage.TYPE_INT_ARGB && image.getRaster().getDataBuffer() instanceof DataBufferInt data
+                && data.getData().length == width * height
+                ? data.getData() : image.getRGB(0, 0, width, height, null, 0, width);
+        // the pixels as big endian ints, deflated as a whole (fast: frames are large but compress well)
+        ByteBuffer raw = ByteBuffer.allocate(pixels.length * 4);
+        raw.asIntBuffer().put(pixels);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        try (DataOutputStream data = new DataOutputStream(new DeflaterOutputStream(bytes))) {
-            for (int pixel : pixels) data.writeInt(pixel);
+        Deflater deflater = new Deflater(Deflater.BEST_SPEED);
+        try (DeflaterOutputStream data = new DeflaterOutputStream(bytes, deflater, 1 << 16)) {
+            data.write(raw.array());
+        }
+        finally {
+            deflater.end();
         }
         out.writeByte(FRAME);
         out.writeByte(viewId(view));
@@ -63,12 +76,19 @@ public final class ViewProtocol {
         int height = in.readInt();
         byte[] compressed = new byte[in.readInt()];
         in.readFully(compressed);
-        int[] pixels = new int[width * height];
-        try (DataInputStream data = new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(compressed)))) {
-            for (int i = 0; i < pixels.length; i++) pixels[i] = data.readInt();
+        byte[] raw = new byte[width * height * 4];
+        Inflater inflater = new Inflater();
+        try (InflaterInputStream data = new InflaterInputStream(new ByteArrayInputStream(compressed), inflater, 1 << 16)) {
+            if (data.readNBytes(raw, 0, raw.length) != raw.length) throw new EOFException("incomplete frame");
+        }
+        finally {
+            inflater.end();
         }
         BufferedImage image = new BufferedImage(Math.max(1, width), Math.max(1, height), BufferedImage.TYPE_INT_ARGB);
-        if (width > 0 && height > 0) image.setRGB(0, 0, width, height, pixels, 0, width);
+        if (width > 0 && height > 0) {
+            int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+            ByteBuffer.wrap(raw).asIntBuffer().get(pixels);
+        }
         return new Frame(view, image);
     }
 
