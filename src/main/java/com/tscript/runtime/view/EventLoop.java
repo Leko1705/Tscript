@@ -39,7 +39,20 @@ public final class EventLoop {
     private volatile boolean quit = false;
     private volatile TObject result = Null.INSTANCE;
 
+    /** Informed about event mode and finished event handlers (the graphics present finished frames). */
+    public interface Listener {
+        void eventModeChanged(boolean inEventMode);
+
+        void eventHandled();
+    }
+
+    private volatile Listener listener;
+
     private EventLoop() {
+    }
+
+    public void setListener(Listener listener) {
+        this.listener = listener;
     }
 
     /** Sets (or with null removes) the handler of an event. */
@@ -79,6 +92,8 @@ public final class EventLoop {
         inEventMode = true;
         quit = false;
         result = Null.INSTANCE;
+        Listener l = listener;
+        if (l != null) l.eventModeChanged(true);
         try {
             long nextTimer = System.currentTimeMillis() + TIMER_PERIOD_MILLIS;
             while (thread.isRunning()) {
@@ -108,6 +123,8 @@ public final class EventLoop {
         }
         finally {
             inEventMode = false;
+            Listener current = listener;
+            if (current != null) current.eventModeChanged(false);
         }
     }
 
@@ -117,7 +134,10 @@ public final class EventLoop {
         if (handler == null) return true;
         if (!(handler instanceof Callable callable)) return true;
         List<TObject> args = callable.getParameters(thread).count() == 0 ? List.of() : List.of(event.payload());
-        return thread.call(callable, new ArrayList<>(args)) != null;
+        boolean ok = thread.call(callable, new ArrayList<>(args)) != null;
+        Listener l = listener;
+        if (ok && l != null) l.eventHandled();
+        return ok;
     }
 
     public void quitEventMode(TObject value) {

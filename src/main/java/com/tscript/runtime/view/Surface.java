@@ -60,6 +60,13 @@ public class Surface {
     /** Copies the current content (for displays). */
     public synchronized BufferedImage snapshot() {
         BufferedImage copy = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        if (image.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferInt source
+                && copy.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferInt target
+                && source.getData().length == target.getData().length) {
+            // the pixels are copied as a whole (fast: the canvas is copied after every event in event mode)
+            System.arraycopy(source.getData(), 0, target.getData(), 0, target.getData().length);
+            return copy;
+        }
         Graphics2D g = copy.createGraphics();
         g.drawImage(image, 0, 0, null);
         g.dispose();

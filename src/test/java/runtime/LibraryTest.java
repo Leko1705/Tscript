@@ -188,4 +188,68 @@ public class LibraryTest {
             }
         }
     }
+
+    /**
+     * In event mode the IDE only gets frames of finished event handlers: a handler that clears
+     * the canvas and redraws it is never shown half drawn (no flicker).
+     */
+    @Test
+    @Timeout(30)
+    public void onlyFinishedFramesAreStreamedInEventMode() throws Exception {
+        try (ServerSocket server = new ServerSocket(0)) {
+            String old = System.setProperty(GraphicsContext.VIEW_PORT_PROPERTY, Integer.toString(server.getLocalPort()));
+            List<ViewProtocol.Frame> frames = new ArrayList<>();
+            Thread ide = new Thread(() -> {
+                try (Socket socket = server.accept();
+                     DataInputStream in = new DataInputStream(new BufferedInputStream(socket.getInputStream()))) {
+                    while (true) {
+                        byte type = in.readByte();
+                        if (type == ViewProtocol.ENDED) return;
+                        if (type == ViewProtocol.SHOW) {
+                            in.readByte();
+                            continue;
+                        }
+                        ViewProtocol.Frame frame = ViewProtocol.readFrame(in);
+                        synchronized (frames) {
+                            frames.add(frame);
+                        }
+                    }
+                }
+                catch (IOException ignored) {
+                }
+            });
+            ide.start();
+            try {
+                String output = run("""
+                        canvas.setFillColor(0, 0, 1);
+                        canvas.fillRect(0, 0, canvas.width(), canvas.height());
+                        var ticks = 0;
+                        function onTimer() {
+                            # half drawn: red, finished: blue
+                            canvas.setFillColor(1, 0, 0);
+                            canvas.fillRect(0, 0, canvas.width(), canvas.height());
+                            wait(15);
+                            canvas.setFillColor(0, 0, 1);
+                            canvas.fillRect(0, 0, canvas.width(), canvas.height());
+                            ticks += 1;
+                            if ticks == 30 then quitEventMode();
+                        }
+                        setEventHandler("timer", onTimer);
+                        enterEventMode();
+                        """);
+                Assertions.assertEquals("exit code: 0\n", output);
+            }
+            finally {
+                if (old == null) System.clearProperty(GraphicsContext.VIEW_PORT_PROPERTY);
+                else System.setProperty(GraphicsContext.VIEW_PORT_PROPERTY, old);
+            }
+            ide.join(TimeUnit.SECONDS.toMillis(10));
+            synchronized (frames) {
+                List<ViewProtocol.Frame> canvasFrames = frames.stream().filter(f -> f.view() == View.CANVAS).toList();
+                Assertions.assertTrue(canvasFrames.size() > 3, "frames: " + canvasFrames.size());
+                Assertions.assertTrue(canvasFrames.stream().noneMatch(f -> f.image().getRGB(5, 5) == 0xFFFF0000),
+                        "a half drawn frame was streamed");
+            }
+        }
+    }
 }

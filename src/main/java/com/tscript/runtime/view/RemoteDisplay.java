@@ -104,7 +104,7 @@ final class RemoteDisplay implements Display {
             dirty.clear();
         }
         for (View view : views) {
-            var image = view == View.CANVAS ? context.canvasSurface().snapshot() : context.turtleSurface().snapshot();
+            var image = view == View.CANVAS ? context.canvasFrame() : context.turtleSurface().snapshot();
             synchronized (out) {
                 try {
                     ViewProtocol.writeFrame(out, view, image);

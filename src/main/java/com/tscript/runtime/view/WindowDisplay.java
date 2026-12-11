@@ -148,6 +148,11 @@ final class WindowDisplay implements Display {
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
+            BufferedImage frame = context.presentedCanvas();
+            if (frame != null) {
+                g.drawImage(frame, 0, 0, null);
+                return;
+            }
             Surface canvas = context.canvasSurface();
             synchronized (canvas) {
                 g.drawImage(canvas.image(), 0, 0, null);

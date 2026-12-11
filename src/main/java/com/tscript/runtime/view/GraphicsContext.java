@@ -1,5 +1,7 @@
 package com.tscript.runtime.view;
 
+import java.awt.image.BufferedImage;
+
 import com.tscript.runtime.core.TscriptVM;
 
 import java.awt.GraphicsEnvironment;
@@ -40,6 +42,23 @@ public final class GraphicsContext {
     private GraphicsContext(TscriptVM vm) {
         this.vm = vm;
         canvas.setChangeListener(() -> changed(View.CANVAS));
+        events().setListener(new EventLoop.Listener() {
+            @Override
+            public void eventModeChanged(boolean inEventMode) {
+                presentFinishedFrames(inEventMode);
+            }
+
+            @Override
+            public void eventHandled() {
+                boolean present;
+                synchronized (GraphicsContext.this) {
+                    present = canvasChanged;
+                }
+                if (present) present();
+            }
+        });
+        // graphics used first while the program is in event mode
+        if (events().isInEventMode()) presentFinishedFrames(true);
         turtle.setChangeListener(() -> changed(View.TURTLE));
         vm.addTerminationListener(terminated -> {
             Display d;
@@ -88,7 +107,59 @@ public final class GraphicsContext {
         return turtle;
     }
 
+    /*
+     * In event mode, displays show the canvas as it is when an event handler has finished
+     * (like the reference implementation, where the browser renders between chunks of
+     * execution): a handler that clears and redraws the canvas is never shown half drawn.
+     */
+    private volatile BufferedImage presented = null;
+    private boolean presenting = false;
+    private boolean canvasChanged = false;
+
+    private void presentFinishedFrames(boolean on) {
+        synchronized (this) {
+            presenting = on;
+            canvasChanged = false;
+            if (!on) presented = null;
+        }
+        if (on) present();
+        else notifyDisplay(View.CANVAS);
+    }
+
+    private void present() {
+        BufferedImage frame = canvas.snapshot();
+        synchronized (this) {
+            if (!presenting) return;
+            presented = frame;
+            canvasChanged = false;
+        }
+        notifyDisplay(View.CANVAS);
+    }
+
+    /** The canvas as displays show it: in event mode the last finished frame, else the current content. */
+    BufferedImage canvasFrame() {
+        BufferedImage frame = presented;
+        return frame != null ? frame : canvas.snapshot();
+    }
+
+    /** The last finished frame in event mode, else null (displays show the current content). */
+    BufferedImage presentedCanvas() {
+        return presented;
+    }
+
     private void changed(View view) {
+        if (view == View.CANVAS) {
+            synchronized (this) {
+                if (presenting) {
+                    canvasChanged = true;
+                    return;
+                }
+            }
+        }
+        notifyDisplay(view);
+    }
+
+    private void notifyDisplay(View view) {
         Display d;
         synchronized (this) {
             d = display;
