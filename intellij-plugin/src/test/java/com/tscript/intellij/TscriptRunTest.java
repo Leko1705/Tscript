@@ -22,11 +22,11 @@ public class TscriptRunTest extends BasePlatformTestCase {
         assertTrue(src.mkdirs());
         java.nio.file.Files.writeString(new File(src, "main.tscript").toPath(), "include \"lib.tscript\";\nprint(add(2, 3));\n");
         java.nio.file.Files.writeString(new File(src, "lib.tscript").toPath(), "function add(a, b) { return a + b; }\n");
-        java.nio.file.Files.writeString(new File(root, "project.tsrt").toPath(), "src src\nout out\nrun main\n");
+        java.nio.file.Files.writeString(new File(root, "tscript.toml").toPath(), "[run]\nmain = \"main\"\n");
         RunnerAndConfigurationSettings settings = RunManager.getInstance(getProject())
                 .createConfiguration("example", TscriptRunConfigurationType.getInstance().getFactory());
         TscriptRunConfiguration configuration = (TscriptRunConfiguration) settings.getConfiguration();
-        configuration.setProjectFile("project.tsrt");
+        configuration.setProjectFile(new File(root, "tscript.toml").getAbsolutePath());
         configuration.setWorkingDirectory(root.getAbsolutePath());
         configuration.checkConfiguration();
 
@@ -34,5 +34,26 @@ public class TscriptRunTest extends BasePlatformTestCase {
         ProcessOutput output = new CapturingProcessHandler(commandLine).runProcess(120_000);
         assertEquals(output.getStderr(), 0, output.getExitCode());
         assertTrue(output.getStdout(), output.getStdout().startsWith("5"));
+    }
+
+    /** Runs a project of a tscript.toml (paths relative to it, the run configuration's working directory elsewhere). */
+    public void testRunTscriptToml() throws Exception {
+        java.nio.file.Path root = java.nio.file.Files.createTempDirectory("tscript-run-toml");
+        java.nio.file.Files.createDirectories(root.resolve("src"));
+        java.nio.file.Files.writeString(root.resolve("src/main.tscript"), "import std.Thread;\nprint(\"toml \" + (1 + 1));\n");
+        java.nio.file.Files.writeString(root.resolve("tscript.toml"), "[run]\nmain = \"main\"\n");
+        RunnerAndConfigurationSettings settings = RunManager.getInstance(getProject())
+                .createConfiguration("toml", TscriptRunConfigurationType.getInstance().getFactory());
+        TscriptRunConfiguration configuration = (TscriptRunConfiguration) settings.getConfiguration();
+        configuration.setProjectFile(root.resolve("tscript.toml").toString());
+        configuration.setWorkingDirectory(java.nio.file.Files.createTempDirectory("elsewhere").toString());
+        configuration.checkConfiguration();
+        assertEquals(root.getFileName().toString(), configuration.suggestedName());
+
+        GeneralCommandLine commandLine = TscriptCommandLineState.createCommandLine(configuration);
+        ProcessOutput output = new CapturingProcessHandler(commandLine).runProcess(120_000);
+        assertEquals(output.getStderr(), 0, output.getExitCode());
+        assertTrue(output.getStdout(), output.getStdout().startsWith("toml 2"));
+        assertTrue(java.nio.file.Files.exists(root.resolve("out/main.tscriptc")));
     }
 }

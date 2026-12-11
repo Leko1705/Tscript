@@ -70,7 +70,7 @@ by hand has none, so every `native function` call fails with an error.
 To use native functions, parse a project file and attach it to the VM:
 
 ```java
-ProjectFile projectFile = ProjectFile.parse("path/to/project.tsrt");
+ProjectFile projectFile = ProjectFile.parse("path/to/tscript.toml");
 vm.setBuildFile(projectFile);
 ```
 

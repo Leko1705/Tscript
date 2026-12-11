@@ -1,0 +1,11 @@
+[package]
+name = "exampleProject"
+version = "0.1.0"
+
+[run]
+main = "tetris"
+jit = true
+
+[build]
+out = "out"
+inspection = "out/inspect"

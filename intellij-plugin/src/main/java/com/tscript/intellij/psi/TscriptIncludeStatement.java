@@ -14,7 +14,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * {@code include "file";}: the declarations of the included file are part of the including
- * file. The file name is relative to the directory of the including file.
+ * file. The file name is relative to the directory of the including file (the extension
+ * {@code .tscript} may be left out), else it is searched in the library roots.
  */
 public class TscriptIncludeStatement extends TscriptPsiElement {
 
@@ -42,7 +43,15 @@ public class TscriptIncludeStatement extends TscriptPsiElement {
         PsiFile containing = getContainingFile().getOriginalFile();
         VirtualFile file = containing.getVirtualFile();
         if (name == null || file == null || file.getParent() == null) return null;
-        VirtualFile included = file.getParent().findFileByRelativePath(name.replace('\\', '/'));
+        String path = name.replace('\\', '/');
+        VirtualFile included = file.getParent().findFileByRelativePath(path);
+        if ((included == null || included.isDirectory()) && !path.endsWith(".tscript")) {
+            included = file.getParent().findFileByRelativePath(path + ".tscript");
+        }
+        if (included == null || included.isDirectory()) {
+            // as the compiler: else in the library roots (TSCRIPT_HOME, TSCRIPT_PATH)
+            included = com.tscript.intellij.tdk.TscriptLibraryRoots.findInclude(path);
+        }
         if (included == null || included.isDirectory()) return null;
         return PsiManager.getInstance(getProject()).findFile(included) instanceof TscriptFile tscriptFile ? tscriptFile : null;
     }

@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -21,10 +22,11 @@ final class TestProjects {
 
     /**
      * Writes the given source files (file name to source) to a new project whose boot
-     * module is {@code main}.
+     * module is {@code main}, with the JIT off.
+     * @param toml lines added to its tscript.toml, after the [run] table (e.g. {@code jit = true})
      * @return the project file
      */
-    static ProjectFile create(Map<String, String> sources, String... extraLines) throws IOException {
+    static ProjectFile create(Map<String, String> sources, String... toml) throws IOException {
         Path root = Files.createTempDirectory("tscript-test");
         Path src = Files.createDirectories(root.resolve("src"));
         for (Map.Entry<String, String> source : sources.entrySet()) {
@@ -32,13 +34,10 @@ final class TestProjects {
             Files.createDirectories(file.getParent());
             Files.writeString(file, source.getValue());
         }
-        List<String> lines = new ArrayList<>(List.of(
-                "src " + src,
-                "out " + root.resolve("out"),
-                "run main",
-                "jit off"));
-        lines.addAll(List.of(extraLines));
-        Path projectFile = root.resolve("project.tsrt");
+        List<String> lines = new ArrayList<>(List.of("[run]", "main = \"main\""));
+        if (Arrays.stream(toml).noneMatch(line -> line.startsWith("jit"))) lines.add("jit = false");
+        lines.addAll(List.of(toml));
+        Path projectFile = root.resolve(ProjectFile.FILE_NAME);
         Files.writeString(projectFile, String.join("\n", lines) + "\n");
         return ProjectFile.parse(projectFile.toString());
     }
@@ -48,8 +47,8 @@ final class TestProjects {
         return captureOutput(() -> ProjectFileRunner.runTscriptProject(project));
     }
 
-    static String run(Map<String, String> sources, String... extraLines) throws IOException {
-        return run(create(sources, extraLines));
+    static String run(Map<String, String> sources, String... toml) throws IOException {
+        return run(create(sources, toml));
     }
 
     /** Runs the program and returns everything it printed (stdout and stderr) and its exit code. */

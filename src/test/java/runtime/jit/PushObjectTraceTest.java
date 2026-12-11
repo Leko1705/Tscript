@@ -36,7 +36,7 @@ public class PushObjectTraceTest {
         for (int i = 0; i < 3; i++) System.setProperty(KEYS[i], "2");
         if (debug) System.setProperty("tscript.jit.debug", "true");
         try {
-            return runtime.TestProjectsAccess.run(Map.of("main.tscript", program), "jit on");
+            return runtime.TestProjectsAccess.run(Map.of("main.tscript", program), "jit = true");
         }
         finally {
             for (String key : KEYS) System.clearProperty(key);

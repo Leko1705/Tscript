@@ -7,6 +7,8 @@ import com.tscript.compiler.impl.utils.TCTree.TCRootTree;
 import com.tscript.compiler.impl.utils.TCTree.TCStatementTree;
 import com.tscript.compiler.impl.utils.TreeMaker;
 import com.tscript.compiler.source.utils.CompileException;
+import com.tscript.library.LibraryException;
+import com.tscript.library.TscriptLibraries;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -26,7 +28,9 @@ import java.util.function.Supplier;
  * (also if several files include it), and included files may include further files.
  * <p>
  * Relative file names are resolved against the directory of the including file (or the
- * working directory if the source file is unknown).
+ * working directory if the source file is unknown); the extension {@code .tscript} may be left
+ * out. Files that are not found there are searched in the library roots
+ * ({@code TSCRIPT_HOME}, {@code TSCRIPT_PATH}, see {@link TscriptLibraries#findInclude}).
  */
 public final class IncludeResolver {
 
@@ -50,8 +54,18 @@ public final class IncludeResolver {
         }
     }
 
+    /**
+     * The result of resolving the includes of a file.
+     * @param tree the root with all included declarations and statements
+     * @param includedFiles the included files (also indirectly included ones) in the order they were included
+     */
+    public record Result(TCRootTree tree, List<Path> includedFiles) {
+    }
+
     private final TreeMaker F = new TreeMaker();
+    private final TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
     private final Set<Path> included = new HashSet<>();
+    private final List<Path> includedFiles = new ArrayList<>();
     private final List<TCTree> imports = new ArrayList<>();
     private final List<TCDefinitionTree> definitions = new ArrayList<>();
     private final List<TCStatementTree> statements = new ArrayList<>();
@@ -65,7 +79,14 @@ public final class IncludeResolver {
      * @return the root with all included declarations and statements
      */
     public static TCRootTree resolve(TCRootTree root, String sourceFile) {
-        if (root.includes.isEmpty()) return root;
+        return resolveWithFiles(root, sourceFile).tree();
+    }
+
+    /**
+     * Like {@link #resolve(TCRootTree, String)}, also returns which files were included.
+     */
+    public static Result resolveWithFiles(TCRootTree root, String sourceFile) {
+        if (root.includes.isEmpty()) return new Result(root, List.of());
         IncludeResolver resolver = new IncludeResolver();
         Path source = sourceFile != null ? Path.of(sourceFile).toAbsolutePath().normalize() : null;
         if (source != null) resolver.included.add(source);
@@ -73,8 +94,9 @@ public final class IncludeResolver {
         resolver.imports.addAll(root.imports);
         resolver.definitions.addAll(root.definitions);
         resolver.statements.addAll(root.statements);
-        return resolver.F.RootTree(root.getLocation(), root.moduleName,
+        TCRootTree merged = resolver.F.RootTree(root.getLocation(), root.moduleName,
                 resolver.imports, resolver.definitions, resolver.statements);
+        return new Result(merged, List.copyOf(resolver.includedFiles));
     }
 
     private void includeAll(TCRootTree tree, Path file, String displayName) {
@@ -82,12 +104,11 @@ public final class IncludeResolver {
                 ? file.getParent()
                 : Path.of("").toAbsolutePath();
         for (TCRootTree.Include include : tree.includes) {
-            Path path = directory.resolve(include.file()).toAbsolutePath().normalize();
-            if (!included.add(path)) continue;
             Function<Path, String> sources = SOURCES.get();
+            Path path = find(directory, include, sources, displayName);
+            if (!included.add(path)) continue;
+            includedFiles.add(path);
             String text = sources == null ? null : sources.apply(path);
-            if (text == null && !Files.isRegularFile(path))
-                throw new CompileException("included file '" + include.file() + "' not found", include.location(), Phase.PARSING, displayName);
 
             TCRootTree includedTree;
             try (InputStream in = text != null
@@ -107,5 +128,32 @@ public final class IncludeResolver {
             definitions.addAll(includedTree.definitions);
             statements.addAll(includedTree.statements);
         }
+    }
+
+    /**
+     * The file of an include: relative to the directory of the including file (with or
+     * without the extension), else in the library roots.
+     */
+    private Path find(Path directory, TCRootTree.Include include, Function<Path, String> sources, String displayName) {
+        String name = include.file();
+        Path path = directory.resolve(name).toAbsolutePath().normalize();
+        if (exists(path, sources)) return path;
+        if (!name.endsWith(TscriptLibraries.EXTENSION)) {
+            Path withExtension = directory.resolve(name + TscriptLibraries.EXTENSION).toAbsolutePath().normalize();
+            if (exists(withExtension, sources)) return withExtension;
+        }
+        try {
+            Path library = libraries.findInclude(name.replace('\\', '/'));
+            if (library != null) return library;
+        }
+        catch (LibraryException e) {
+            throw new CompileException(e.getMessage(), include.location(), Phase.PARSING, displayName);
+        }
+        String searched = libraries.isEmpty() ? "" : " (searched " + directory + " and the library roots " + libraries.roots() + ")";
+        throw new CompileException("included file '" + name + "' not found" + searched, include.location(), Phase.PARSING, displayName);
+    }
+
+    private static boolean exists(Path path, Function<Path, String> sources) {
+        return (sources != null && sources.apply(path) != null) || Files.isRegularFile(path);
     }
 }

@@ -136,7 +136,9 @@ public final class NativeClassType implements Type {
         NativeClass impl = implementation;
         if (impl != null) return impl;
         var projectFile = thread.getVM().projectFile;
-        if (projectFile != null) impl = projectFile.getNativeClass(name);
+        impl = projectFile != null
+                ? projectFile.getNativeClass(modulePath, name)
+                : com.tscript.projectfile.ProjectFile.getBuiltinNativeClass(modulePath, name);
         if (impl == null) {
             thread.reportRuntimeError("no Java implementation of the native class '" + name + "' found");
             return null;

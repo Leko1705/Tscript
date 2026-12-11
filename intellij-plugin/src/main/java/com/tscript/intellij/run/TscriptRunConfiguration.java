@@ -96,7 +96,7 @@ public class TscriptRunConfiguration extends LocatableConfigurationBase<TscriptR
     @Override
     public void checkConfiguration() throws RuntimeConfigurationException {
         File projectFile = getProjectFileAsFile();
-        if (projectFile == null) throw new RuntimeConfigurationError("No project file (.tsrt) specified");
+        if (projectFile == null) throw new RuntimeConfigurationError("No project file (tscript.toml) specified");
         if (!projectFile.isFile()) throw new RuntimeConfigurationError("Project file " + projectFile + " does not exist");
         String workingDirectory = getEffectiveWorkingDirectory();
         if (workingDirectory == null || !new File(workingDirectory).isDirectory()) {
@@ -121,6 +121,10 @@ public class TscriptRunConfiguration extends LocatableConfigurationBase<TscriptR
     public @Nullable String suggestedName() {
         String path = getProjectFile();
         if (StringUtil.isEmptyOrSpaces(path)) return null;
-        return FileUtil.getNameWithoutExtension(new File(path).getName());
+        File file = new File(path);
+        if (file.getName().equals(com.tscript.intellij.project.TscriptProjectFiles.FILE_NAME) && file.getAbsoluteFile().getParentFile() != null) {
+            return file.getAbsoluteFile().getParentFile().getName();
+        }
+        return FileUtil.getNameWithoutExtension(file.getName());
     }
 }

@@ -3,6 +3,40 @@
 
 This section shows all new features this tscript implementation provides.
 
+### Library roots (TSCRIPT_HOME, TSCRIPT_PATH)
+Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.tscript`), in its
+folders `lib/` (builtins) and `packages/` (installed packages), and in the optional directories of
+`TSCRIPT_PATH` can be imported and included by every project, Python style:
+```javascript
+import regex;          # ~/.tscript/packages/regex/__init__.tscript
+import regex.foo;      # ~/.tscript/packages/regex/foo.tscript
+include "colors";      # ~/.tscript/packages/colors.tscript (the extension is optional)
+```
+Packages bring their natives in jars, registered by a `NativeModule` service instead of a
+project file. The builtin modules (`tdk/`, e.g. `std`) are packed into the runtime, so projects
+need no `package` line for them, and the install scripts of a release (`install.sh`, `install.ps1`) install
+Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PATH`. See
+[library roots](hotwo/library_roots.md) and [installing Tscript](hotwo/installing.md).
+
+### The project file tscript.toml
+A project is described by a `tscript.toml` (paths relative to it), like Python's
+`pyproject.toml` or Rust's `Cargo.toml`:
+```toml
+[package]
+name = "tetris"
+version = "0.1.0"
+
+[dependencies]
+regex = "1.2"                   # an installed package
+mylib = { path = "../mylib" }   # a project in a directory
+
+[run]
+main = "tetris"
+```
+`[package]` and `[dependencies]` are also read from dependencies; `[run]` and `[build]` only from
+the project that is run. `tscript run` runs the project of the working directory (or of a directory above it) and
+`tscript run <dir>` the one of another directory. See [project setup](hotwo/project_setup.md).
+
 ### Dictionaries
 Dictionaries now allow other key types than `String`, for example:
 ```javascript
@@ -371,7 +405,7 @@ Apart from the extensions above, programs behave as in the
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
   `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
-  `Dictionary.merge`; `save`/`load` store values in `~/.tscript/storage.json`
+  `Dictionary.merge`; `save`/`load` store values in `storage.json` of `TSCRIPT_HOME` (`~/.tscript`)
 - the optional style checks (`checkstyle on` in the project file)
 
 `scripts/reference-tests/run.sh` runs the test programs of the reference implementation

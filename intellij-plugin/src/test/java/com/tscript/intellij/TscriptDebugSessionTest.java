@@ -49,7 +49,7 @@ public class TscriptDebugSessionTest extends BasePlatformTestCase {
     }
 
     public void testStepOverACreatedThread() throws Exception {
-        Path tdk = TscriptTestUtil.repositoryRoot().toPath().resolve("exampleProject/tdk");
+        Path tdk = TscriptTestUtil.repositoryRoot().toPath().resolve("tdk");
         Path dir = Files.createTempDirectory("tscript-debug-session");
         Files.createDirectories(dir.resolve("src"));
         Files.writeString(dir.resolve("src/test.tscript"), """
@@ -60,7 +60,7 @@ public class TscriptDebugSessionTest extends BasePlatformTestCase {
                 var x = Thread(function(){});
                 var z = 4;
                 """);
-        Files.writeString(dir.resolve("project.tsrt"), "src src\nout out\npackage " + tdk + "\nrun test\n");
+        Files.writeString(dir.resolve("tscript.toml"), "[dependencies]\ntdk = { path = \"" + tdk.toString().replace("\\", "/") + "\" }\n\n[run]\nmain = \"test\"\n");
 
         VirtualFile file = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(dir.resolve("src/test.tscript"));
         assertNotNull(file);
@@ -92,7 +92,7 @@ public class TscriptDebugSessionTest extends BasePlatformTestCase {
         RunnerAndConfigurationSettings settings = RunManager.getInstance(getProject())
                 .createConfiguration("debug", TscriptRunConfigurationType.getInstance().getFactory());
         TscriptRunConfiguration configuration = (TscriptRunConfiguration) settings.getConfiguration();
-        configuration.setProjectFile(dir.resolve("project.tsrt").toString());
+        configuration.setProjectFile(dir.resolve("tscript.toml").toString());
         configuration.setWorkingDirectory(dir.toString());
 
         BlockingQueue<String> events = new LinkedBlockingQueue<>();

@@ -21,7 +21,7 @@ public class StandaloneLauncherTest {
         Files.writeString(files.resolve("src/main.tscript"), "import util;\nprint(util.twice(21));\n");
         Files.writeString(files.resolve("src/lib/util.tscript"), "module util;\nfunction twice(x) { return 2 * x; }\n");
         Files.writeString(base.resolve("files.txt"), "src/main.tscript\nsrc/lib/util.tscript\n");
-        Files.writeString(base.resolve("project.tsrt"), "src ${APP}/src\nout ${APP}/out\nrun main\njit off\n");
+        Files.writeString(base.resolve("tscript.toml"), "[run]\nmain = \"main\"\njit = false\n");
 
         try (URLClassLoader loader = new URLClassLoader(new URL[]{jarRoot.toUri().toURL()}, null)) {
             String output = TestProjects.captureOutput(() -> StandaloneLauncher.run(loader));

@@ -79,7 +79,7 @@ public class TscriptDebuggerTest extends BasePlatformTestCase {
 
         TscriptRunConfiguration configuration = (TscriptRunConfiguration) RunManager.getInstance(getProject())
                 .createConfiguration("debug", TscriptRunConfigurationType.getInstance().getFactory()).getConfiguration();
-        configuration.setProjectFile(project.resolve("project.tsrt").toString());
+        configuration.setProjectFile(project.resolve("tscript.toml").toString());
         configuration.setWorkingDirectory(project.toString());
         GeneralCommandLine commandLine = TscriptCommandLineState.createCommandLine(configuration, port);
         assertTrue(commandLine.getCommandLineString(), commandLine.getParametersList().getList().contains("--debug-port"));
@@ -179,13 +179,10 @@ public class TscriptDebuggerTest extends BasePlatformTestCase {
         Path dir = Files.createTempDirectory("tscript-debug");
         Files.createDirectories(dir.resolve("src"));
         Files.writeString(dir.resolve("src/main.tscript"), PROGRAM);
-        Files.writeString(dir.resolve("project.tsrt"), """
-                src src
-                out out
-
-                run main
-
-                jit off
+        Files.writeString(dir.resolve("tscript.toml"), """
+                [run]
+                main = "main"
+                jit = false
                 """);
         return dir;
     }

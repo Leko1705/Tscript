@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "tscript.toml",
+  "description": "The project file of a Tscript project. Paths are relative to this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "package": {
+      "description": "What the project is. Also read from the project's dependencies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The name of the package (letters, digits and _, not starting with a digit). A dependency's name must be the name of its key in [dependencies].",
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "version": { "description": "The version of the package, e.g. \"1.2.0\".", "type": "string" },
+        "description": { "description": "What the package is for.", "type": "string" },
+        "authors": { "description": "The authors of the package.", "type": "array", "items": { "type": "string" } },
+        "license": { "description": "The license of the package, e.g. \"MIT\".", "type": "string" },
+        "src": {
+          "description": "The source directories (default \"src\").",
+          "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ],
+          "default": "src"
+        },
+        "natives": {
+          "description": "Jars with the natives of the package: NativeModule services (META-INF/services/com.tscript.runtime.tni.NativeModule).",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "dependencies": {
+      "description": "The packages the project uses. Also read from the project's dependencies (transitive).",
+      "type": "object",
+      "additionalProperties": {
+        "anyOf": [
+          { "description": "The version of an installed package (TSCRIPT_HOME/packages, TSCRIPT_PATH or a builtin module), \"*\" for any.", "type": "string" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": { "description": "The directory of a project (with a tscript.toml) or of a package folder.", "type": "string" },
+              "version": { "description": "The version of an installed package.", "type": "string" }
+            }
+          }
+        ]
+      }
+    },
+    "run": {
+      "description": "How the project is run. Only of the project that is run: ignored in dependencies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "main": { "description": "The module to run. A library has none.", "type": "string" },
+        "jit": { "description": "Whether the just-in-time compiler is used (default true).", "type": "boolean", "default": true }
+      }
+    },
+    "build": {
+      "description": "Where and how the project is compiled. Only of the project that is run: ignored in dependencies.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "out": { "description": "The directory of the compiled modules (default \"out\").", "type": "string", "default": "out" },
+        "inspection": { "description": "A directory for the readable bytecode of the modules (optional).", "type": "string" },
+        "checkstyle": { "description": "Whether the style of the project's own sources is checked (default false).", "type": "boolean", "default": false },
+        "roots": { "description": "Further directories with compiled modules.", "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

@@ -84,10 +84,25 @@ The class must have a public no-argument constructor and must be on the classpat
 
 ### Step 3: Register the Native Implementation
 
-After defining the native implementation we have to register it.
-To do so we navigate to the `project.tsrt` file.
-Here we add the line `native com.example.NativeGreet`.
-Note that the fully qualified name with the dotted notation is required.
+After defining the native implementation we have to register it for the module that declares
+it, with a `NativeModule`:
+```java
+package com.example;
+
+import com.tscript.runtime.tni.NativeModule;
+import com.tscript.runtime.tni.NativeRegistry;
+
+public final class GreetNatives implements NativeModule {
+    public String module() { return "main"; }   // the module with 'native function greet'
+    public void register(NativeRegistry registry) { registry.function(new NativeGreet()); }
+}
+```
+The jar with the classes names it in `META-INF/services/com.tscript.runtime.tni.NativeModule`
+(one line: `com.example.GreetNatives`) and is listed in the `tscript.toml`:
+```toml
+[package]
+natives = ["libs/greet.jar"]
+```
 
 ### Step 4: Done!
 
@@ -100,8 +115,12 @@ greet();          # prints: hello world!
 
 
 ### Important
-The native api purely works <b>by name</b>. This means defining two different
-native functions with the same name won't work, not even across included project files.
+Natives of a `NativeModule` belong to their module (and the modules of its package): two
+modules may have natives of the same name. A program that embeds Tscript can register a
+`NativeModule` of its own with `ProjectFile.addNatives`.
+
+Packages of the library roots ship their natives in jars the same way, registered by a
+`NativeModule` service and scoped to the package, so two packages may use the same names. See [library roots](library_roots.md#packages-with-natives).
 
 
 ## Native Classes

@@ -34,10 +34,11 @@ run() { # name mode opts -> prints "seconds output"
   local d="$WORK/$1-$2"
   rm -rf "$d"; mkdir -p "$d/src" "$d/out"
   cp "$SRC/$1.tscript" "$d/src/"
-  printf "src $d/src\nout $d/out\nrun $1\njit $2\n" > "$d/project.tsrt"
+  if [ "$2" = on ]; then jit=true; else jit=false; fi
+  printf '[run]\nmain = "%s"\njit = %s\n' "$1" "$jit" > "$d/tscript.toml"
   local start end out
   start=$(date +%s%N)
-  out=$(cd "$d" && java $3 -cp "$CP" com.tscript.cli.tscript -p "$d/project.tsrt" 2>&1 | grep -v JAVA_TOOL | tail -2 | tr '\n' ' ')
+  out=$(cd "$d" && java $3 -cp "$CP" com.tscript.cli.tscript run "$d" 2>&1 | grep -v JAVA_TOOL | tail -2 | tr '\n' ' ')
   end=$(date +%s%N)
   echo "$(( (end - start) / 1000000 )) $out"
 }

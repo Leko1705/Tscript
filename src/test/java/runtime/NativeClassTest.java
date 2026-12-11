@@ -169,8 +169,8 @@ public class NativeClassTest {
 
     @Test
     public void nativeClassesOfPrograms() throws IOException {
-        String output = TestProjects.run(Map.of("main.tscript", PROGRAM),
-                "native " + CounterClass.class.getName(), "native " + ClampedClass.class.getName());
+        String output = TestProjects.run(withNatives(TestProjects.create(Map.of("main.tscript", PROGRAM)),
+                new CounterClass(), new ClampedClass()));
         Assertions.assertEquals(EXPECTED, output);
     }
 
@@ -212,14 +212,14 @@ public class NativeClassTest {
     /** The JIT gives up on native classes (EXTEND, constructors of native classes) but stays correct. */
     @Test
     public void nativeClassesWithTheJit() throws IOException {
-        String interpreted = TestProjects.run(Map.of("main.tscript", HOT_PROGRAM),
-                "native " + CounterClass.class.getName());
+        String interpreted = TestProjects.run(withNatives(TestProjects.create(Map.of("main.tscript", HOT_PROGRAM)),
+                new CounterClass()));
         System.setProperty("tscript.jit.threshold", "2");
         System.setProperty("tscript.jit.threshold2", "5");
         System.setProperty("tscript.jit.threshold3", "10");
         try {
-            String compiled = TestProjects.run(Map.of("main.tscript", HOT_PROGRAM),
-                    "native " + CounterClass.class.getName(), "jit on");
+            String compiled = TestProjects.run(withNatives(TestProjects.create(Map.of("main.tscript", HOT_PROGRAM), "jit = true"),
+                    new CounterClass()));
             Assertions.assertEquals(interpreted, compiled);
             Assertions.assertTrue(interpreted.endsWith("exit code: 0\n"), interpreted);
         }
@@ -256,5 +256,16 @@ public class NativeClassTest {
         catch (CompileException e) {
             return e.message;
         }
+    }
+
+    /** Registers the native classes for the module main, as a jar of natives does. */
+    private static com.tscript.projectfile.ProjectFile withNatives(com.tscript.projectfile.ProjectFile project, NativeClass... classes) {
+        project.addNatives(new com.tscript.runtime.tni.NativeModule() {
+            public String module() { return "main"; }
+            public void register(com.tscript.runtime.tni.NativeRegistry registry) {
+                for (NativeClass nativeClass : classes) registry.nativeClass(nativeClass);
+            }
+        });
+        return project;
     }
 }

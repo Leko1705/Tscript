@@ -38,7 +38,8 @@ public class TscriptFile extends PsiFileBase {
     public @Nullable String getModuleName() {
         TscriptModuleDeclaration module = getModuleDeclaration();
         if (module != null) return module.getName();
-        return defaultModuleName(getName());
+        String library = com.tscript.intellij.tdk.TscriptLibraryRoots.moduleNameOf(getOriginalFile().getVirtualFile());
+        return library != null ? library : defaultModuleName(getName());
     }
 
     /** Whether the module name comes from the file name (there is no {@code module} declaration). */

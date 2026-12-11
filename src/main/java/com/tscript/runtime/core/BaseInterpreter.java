@@ -7,6 +7,7 @@ import com.tscript.runtime.stroage.NativeDeclaration;
 import com.tscript.runtime.stroage.TypeArea;
 import com.tscript.runtime.stroage.loading.ModuleLoader;
 import com.tscript.runtime.stroage.loading.ModuleLoadingException;
+import com.tscript.runtime.stroage.loading.ModuleNotFoundException;
 import com.tscript.runtime.stroage.Pool;
 import com.tscript.runtime.tni.NativeClassType;
 import com.tscript.runtime.tni.NativeFunction;
@@ -70,12 +71,10 @@ public class BaseInterpreter implements Interpreter {
         String name = declaration.getName();
 
         ProjectFile projectFile = thread.getVM().projectFile;
-        if (projectFile == null){
-            thread.reportRuntimeError(InternalRuntimeErrorMessages.noSuchNativeFunctionFound(name));
-            return;
-        }
-
-        NativeFunction func = projectFile.getNative(name);
+        String moduleName = module.getCanonicalPath();
+        NativeFunction func = projectFile != null
+                ? projectFile.getNative(moduleName, name)
+                : ProjectFile.getBuiltinNative(moduleName, name);
 
         if (func == null){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.noSuchNativeFunctionFound(name));
@@ -590,11 +589,23 @@ public class BaseInterpreter implements Interpreter {
 
     @Override
     public void importModule(byte b1, byte b2) {
-        String[] modulePath = getUtf8Constant(b1, b2).split("[.]");
+        // 'import a.b.c': the longest prefix that is a module (a.b.c, a.b or a), the rest are
+        // members of it (e.g. 'import std.Thread', 'import regex.foo')
+        String[] chain = getUtf8Constant(b1, b2).split("[.]");
         File[] rootPaths = thread.getVM().getRootPaths();
         ModuleLoader loader = thread.getVM().getSharedModuleLoader();
-                try {
-            Module loadedModule = loader.loadModule(rootPaths, modulePath);
+        for (int length = chain.length; length >= 1; length--) {
+            Module loadedModule;
+            try {
+                loadedModule = loader.loadModule(rootPaths, Arrays.copyOf(chain, length));
+            }
+            catch (ModuleNotFoundException ex) {
+                continue;
+            }
+            catch (ModuleLoadingException ex) {
+                thread.reportRuntimeError(ex.getMessage());
+                return;
+            }
             if (!loadedModule.isEvaluated()){
                 loadedModule.setEvaluated();
                 TObject returnValue = thread.call(loadedModule.getEntryPoint(), List.of());
@@ -602,11 +613,16 @@ public class BaseInterpreter implements Interpreter {
                     // error occurred
                     return;
             }
-            thread.push(loadedModule);
+            TObject value = loadedModule;
+            for (int i = length; i < chain.length; i++) {
+                Member member = requireMember(value, chain[i], TNIUtils.searchMember(value, chain[i]), Visibility.PUBLIC);
+                if (member == null) return;
+                value = member.get();
+            }
+            thread.push(value);
+            return;
         }
-        catch (ModuleLoadingException ex){
-            thread.reportRuntimeError(ex.getMessage());
-        }
+        thread.reportRuntimeError(InternalRuntimeErrorMessages.canNotFindModule(chain.length == 1 ? chain[0] : String.join(".", chain)));
     }
 
     @Override

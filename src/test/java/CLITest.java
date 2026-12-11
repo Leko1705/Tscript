@@ -35,7 +35,7 @@ public class CLITest {
         src = Files.createDirectories(dir.resolve("src"));
         out = Files.createDirectories(dir.resolve("out"));
         Files.writeString(src.resolve("main.tscript"), PROGRAM);
-        Files.writeString(dir.resolve("project.tsrt"), "src " + src + "\nout " + out + "\n\nrun main\n");
+        Files.writeString(dir.resolve("tscript.toml"), "[run]\nmain = \"main\"\n");
     }
 
     @Test
@@ -53,27 +53,58 @@ public class CLITest {
     @Test
     void testTscriptRunnerCLI() {
         runTscriptc("-f", src.resolve("main.tscript").toString(), "-o", out.toString());
-        String output = runTscriptRunner("", "-m", "main", "-r", out.toString());
+        String output = runTscriptRunner("", "run", "-m", "main", "-r", out.toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
     @Test
     void testTscriptRunnerCLIDebug() {
         runTscriptc("-f", src.resolve("main.tscript").toString(), "-o", out.toString());
-        String output = runTscriptRunner("resume\n", "-m", "main", "-r", out.toString(), "-d");
+        String output = runTscriptRunner("resume\n", "run", "-m", "main", "-r", out.toString(), "-d");
         Assertions.assertTrue(output.contains("stopped (pause)"), output);
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
     @Test
     void testTscriptRunnerCLIProjectExec() {
-        String output = runTscriptRunner("", "-p", dir.resolve("project.tsrt").toString());
+        String output = runTscriptRunner("", "run", dir.resolve("tscript.toml").toString());
         Assertions.assertTrue(output.contains("sum: 10"), output);
+        output = runTscriptRunner("", "run", dir.toString());
+        Assertions.assertTrue(output.contains("sum: 10"), "a project directory: " + output);
+    }
+
+    @Test
+    void testTscriptRunnerCLIFindsTheProjectFile() {
+        String oldDir = System.getProperty("user.dir");
+        try {
+            System.setProperty("user.dir", src.toString());
+            String output = runTscriptRunner("", "run");
+            Assertions.assertTrue(output.contains("sum: 10"), output);
+        }
+        finally {
+            System.setProperty("user.dir", oldDir);
+        }
+    }
+
+    @Test
+    void testTscriptWithoutRunDoesNotRun() {
+        String oldDir = System.getProperty("user.dir");
+        try {
+            System.setProperty("user.dir", dir.toString());
+            String output = runTscriptRunner("");
+            Assertions.assertFalse(output.contains("sum: 10"), output);
+            Assertions.assertTrue(output.contains("run"), "the usage names the run command: " + output);
+            output = runTscriptRunner("", "run", "src/..");
+            Assertions.assertTrue(output.contains("sum: 10"), "a path relative to the working directory: " + output);
+        }
+        finally {
+            System.setProperty("user.dir", oldDir);
+        }
     }
 
     @Test
     void testTscriptRunnerCLIProjectExecDebug() {
-        String output = runTscriptRunner("resume\n", "-p", dir.resolve("project.tsrt").toString(), "-d");
+        String output = runTscriptRunner("resume\n", "run", dir.resolve("tscript.toml").toString(), "-d");
         Assertions.assertTrue(output.contains("stopped (pause)"), output);
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }

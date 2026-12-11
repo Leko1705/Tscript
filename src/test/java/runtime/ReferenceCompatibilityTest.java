@@ -185,14 +185,14 @@ public class ReferenceCompatibilityTest {
     @Test
     public void checkstyle() throws IOException {
         String good = "if true then {\n    print(1);\n}\nclass Foo {\npublic:\n    var x;\n}\n";
-        Assertions.assertEquals("1\nexit code: 0\n", TestProjects.run(Map.of("main.tscript", good), "checkstyle on"));
-        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "if true then {\nprint(1);\n}\n"), "checkstyle on")
+        Assertions.assertEquals("1\nexit code: 0\n", TestProjects.run(Map.of("main.tscript", good), "[build]", "checkstyle = true"));
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "if true then {\nprint(1);\n}\n"), "[build]", "checkstyle = true")
                 .contains("invalid line indentation"));
-        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "if true then {\n    print(1);\n    }\n"), "checkstyle on")
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "if true then {\n    print(1);\n    }\n"), "[build]", "checkstyle = true")
                 .contains("inconsistent block indentation"));
-        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "var Foo = 1;\n"), "checkstyle on")
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "var Foo = 1;\n"), "[build]", "checkstyle = true")
                 .contains("'Foo' should start with a lower case letter"));
-        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "class bar {}\n"), "checkstyle on")
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", "class bar {}\n"), "[build]", "checkstyle = true")
                 .contains("'bar' should start with a capital letter"));
         // without checkstyle the style is not checked
         Assertions.assertEquals("1\nexit code: 0\n", TestProjects.run(Map.of("main.tscript", "if true then {\nprint(1);\n}\n")));

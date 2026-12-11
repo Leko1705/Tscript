@@ -27,11 +27,35 @@ Then run the project:
 #### Using Gradle:
 
 ```shell
-./gradlew run --args="-p exampleProject/project.tsrt"
+./gradlew run --args="run exampleProject"
 ```
 
-Relative paths in the project file are resolved against the working directory,
-so the example project is run from the repository root.
+The project file `exampleProject/tscript.toml` says what to compile and run; its paths are
+relative to it (see [project setup](hotwo/project_setup.md)).
+
+#### Installed:
+
+Install the latest release (it brings its own Java runtime, nothing else is needed):
+
+```shell
+curl -fsSL https://github.com/Leko1705/Tscript/releases/latest/download/install.sh | sh
+```
+
+```powershell
+irm https://github.com/Leko1705/Tscript/releases/latest/download/install.ps1 | iex
+```
+
+Then, in a new terminal:
+
+```shell
+cd exampleProject
+tscript
+```
+
+This installs Tscript into `~/.tscript` and puts `tscript` on the `PATH` (see
+[installing Tscript](hotwo/installing.md)). From a checkout of this repository,
+`./gradlew installTscript` installs the current sources instead (using the Java of the build) and
+puts `tscript` on the `PATH` like the install scripts (`-PnoModifyPath` to leave it alone).
 
 #### From Java Code:
 ```java
@@ -42,7 +66,7 @@ public class Main {
 
     public static void main(String[] args) {
         ProjectFile projectFile = ProjectFile.parse(
-                "./exampleProject/project.tsrt");
+                "./exampleProject/tscript.toml");
         int exitCode = ProjectFileRunner.runTscriptProject(projectFile);
         System.exit(exitCode);
     }
@@ -57,6 +81,7 @@ test programs against this implementation.
 
 How to:
 - [Set up a project](hotwo/project_setup.md)
+- [Library roots, builtin modules and installing Tscript](hotwo/library_roots.md)
 - [Use the compiler and VM from Java](hotwo/configure_compiler_and_vm.md)
 - [Write native functions](hotwo/writing_native_functions.md)
 - [Write a debugger](hotwo/writing_debuggers.md)

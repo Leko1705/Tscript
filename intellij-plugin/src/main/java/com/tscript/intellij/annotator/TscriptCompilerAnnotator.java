@@ -152,11 +152,7 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         try {
             var projectFile = com.tscript.intellij.run.TscriptRunConfigurationProducer.findProjectFileFor(file);
             if (projectFile == null) return false;
-            if (com.intellij.psi.PsiManager.getInstance(file.getProject()).findFile(projectFile)
-                    instanceof com.tscript.intellij.project.TsrtParserDefinition.TsrtFile tsrt) {
-                String value = tsrt.getValue(com.tscript.intellij.project.TsrtCommand.CHECKSTYLE);
-                return value != null && value.equalsIgnoreCase("on");
-            }
+            return com.tscript.intellij.project.TscriptProjectFiles.isCheckstyleEnabled(file.getProject(), projectFile);
         }
         catch (com.intellij.openapi.progress.ProcessCanceledException e) {
             throw e;

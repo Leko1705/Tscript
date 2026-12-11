@@ -34,6 +34,8 @@ public final class TscriptTdk {
 
     /** the module that marks a directory as a tdk */
     public static final String STD_FILE = "std.tscript";
+    /** the module of the tdk */
+    public static final String STD_MODULE = "std";
 
     private static volatile Path directory;
 
@@ -144,29 +146,15 @@ public final class TscriptTdk {
     // ------------------------------------------------------------------ project files
 
     /**
-     * Whether a project file adds a tdk of its own: a {@code package} line names a directory
-     * with a {@code std.tscript}. Paths of project files are relative to the working directory
-     * of the run; they are also tried relative to the project file.
+     * Whether a {@code tscript.toml} adds a tdk of its own: a dependency of a path has a
+     * {@code std.tscript} in its sources.
+     * @param text the text of the file, or null to read it
      */
-    public static boolean hasOwnTdk(@NotNull Path projectFile, @Nullable Path workingDirectory) {
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(projectFile);
-        }
-        catch (IOException e) {
-            return false;
-        }
-        return hasOwnTdk(lines, projectFile.toAbsolutePath().getParent(), workingDirectory);
-    }
-
-    /** Like {@link #hasOwnTdk(Path, Path)} for the lines of a project file in the given directory. */
-    public static boolean hasOwnTdk(@NotNull List<String> lines, @Nullable Path projectDirectory, @Nullable Path workingDirectory) {
-        for (String line : lines) {
-            String[] parts = line.strip().split("\\s+");
-            if (parts.length != 2 || !parts[0].equals("package")) continue;
-            for (Path base : new Path[]{workingDirectory, projectDirectory}) {
-                Path dir = base == null ? Path.of(parts[1]) : base.resolve(parts[1]);
-                if (Files.isRegularFile(dir.resolve(STD_FILE))) return true;
+    public static boolean hasOwnTdk(@NotNull Path tomlFile, @Nullable String text) {
+        if (TscriptLibraryRoots.providesStd()) return true;
+        for (Path dependency : com.tscript.intellij.project.TscriptProjectFiles.pathDependencies(tomlFile, text)) {
+            for (Path sources : com.tscript.intellij.project.TscriptProjectFiles.sourceDirectories(dependency)) {
+                if (Files.isRegularFile(sources.resolve(STD_FILE))) return true;
             }
         }
         return false;
