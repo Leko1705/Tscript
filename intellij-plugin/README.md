@@ -24,6 +24,9 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - Go to declaration across files (imports are resolved through the `module` declarations, or the file
   name of files without one), including
   inherited members, `super.` and `this.` members, and the builtin functions and types
+- `super` in `: super(...)` leads to the constructor of the direct super class; the keyword
+  `constructor` of a constructor definition leads to its invocations: the instantiations `C(...)` of
+  its class and the `: super(...)` calls of direct sub classes
 - Find usages, highlight usages, rename (also updates imports and the `run` entry of project files)
 - *Go to Symbol* and *Go to Class*
 - Gutter icons: classes with sub classes, methods that override or implement a method of a super

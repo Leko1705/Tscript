@@ -49,6 +49,7 @@
         <lang.commenter language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptCommenter"/>
         <lang.foldingBuilder language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFoldingBuilder"/>
         <lang.findUsagesProvider language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFindUsagesProvider"/>
+        <gotoDeclarationHandler implementation="com.tscript.intellij.navigation.TscriptConstructorUsagesHandler"/>
         <lang.refactoringSupport language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptRefactoringSupportProvider"/>
         <lang.namesValidator language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptNamesValidator"/>
         <lang.psiStructureViewFactory language="Tscript" implementationClass="com.tscript.intellij.structure.TscriptStructureViewFactory"/>

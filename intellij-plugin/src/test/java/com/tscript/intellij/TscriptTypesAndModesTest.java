@@ -329,6 +329,27 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         assertEquals("B", ((com.tscript.intellij.psi.TscriptClassDeclaration) cls).getName());
     }
 
+    public void testConstructorLinksToItsInvocations() {
+        myFixture.configureByText("main.tscript", """
+                class A { public: con<caret>structor(x) {} }
+                class B : A { public: constructor() : super(1) {} }
+                class C : B { public: constructor() : super() {} }
+                class D : A { }
+                var a = A(1);
+                function f() { return A(2); }
+                var t = A;
+                var b = B();
+                """);
+        PsiElement source = myFixture.getFile().findElementAt(myFixture.getCaretOffset());
+        PsiElement[] targets = new com.tscript.intellij.navigation.TscriptConstructorUsagesHandler()
+                .getGotoDeclarationTargets(source, myFixture.getCaretOffset(), myFixture.getEditor());
+        assertNotNull(targets);
+        List<String> texts = new java.util.ArrayList<>();
+        for (PsiElement target : targets) texts.add(target.getText());
+        // super() of B (not of C, which calls B's constructor), A(1) and A(2); not the reference 't = A'
+        assertEquals(List.of(": super(1)", "A(1)", "A(2)"), texts);
+    }
+
     public void testWebModeIsOffByDefault() {
         assertNoProblem("const c = 0x10; enum E { A }", "web-tscript");
     }
