@@ -119,7 +119,8 @@ public final class TscriptTypeInference {
         PsiElement initializer = variable.getInitializer();
         // the null of a field without initializer is only a placeholder until the constructor (or
         // another method) assigns the real value, so like in PyCharm only the assigned values count
-        if (initializer != null) types.add(typeOf(initializer));
+        // an initializer the constructor always overwrites before it is used does not count either
+        if (initializer != null && !TscriptFieldInitialization.isInitializerOverwritten(variable)) types.add(typeOf(initializer));
         else if (!variable.isField()) types.add(builtin(variable, "Null"));
         PsiElement scope = variable.isField() ? variable.getContainingFile()
                 : PsiTreeUtil.getParentOfType(variable, TscriptFunctionDeclaration.class, TscriptLambdaExpression.class,

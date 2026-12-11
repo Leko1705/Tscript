@@ -78,6 +78,10 @@
         <localInspection language="Tscript" shortName="TscriptUnusedVariable" displayName="Unused local variable"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnusedVariableInspection"/>
+        <localInspection language="Tscript" shortName="TscriptRedundantFieldInitializer"
+                         displayName="Field initializer overwritten by the constructor"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptRedundantFieldInitializerInspection"/>
         <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="Missing module declaration"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>

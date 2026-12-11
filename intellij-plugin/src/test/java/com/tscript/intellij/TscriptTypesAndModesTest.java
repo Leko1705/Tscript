@@ -106,11 +106,11 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
                 }
                 """, "get");
         assertEquals("Integer | String", TscriptTypeInference.inferredResultType(get).getPresentableText());
-        // with an initializer the initial value counts, too
+        // with an initializer the initial value counts, too (unless the constructor always overwrites it)
         TscriptFunctionDeclaration init = function("""
                 class X {
                     public: var x = null;
-                    constructor() { this.x = 2; }
+                    constructor(p) { if p then this.x = 2; }
                     function get() { return x; }
                 }
                 """, "get");

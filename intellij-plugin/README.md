@@ -77,6 +77,9 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   `this.x = 2` in the constructor is an `Integer`. The `null` of a field without initializer does not
   count; a field that is never assigned, or gets a value of unknown type, is `Any`, and members
   used on `Any` are not checked.
+- *Field initializer overwritten by the constructor* inspection: the initial value of a field
+  (`var size = null;`) that the constructor always assigns before anything can read it is shown as
+  unused, with a quick fix that removes it; type inference ignores such values.
 - *Type mismatch* inspection: arguments that do not match the hint of their parameter, arguments
   whose type lacks a member the called function uses on a parameter without hint (`task.run()`;
   a hinted parameter is only checked against its hint), returned and assigned values that do not

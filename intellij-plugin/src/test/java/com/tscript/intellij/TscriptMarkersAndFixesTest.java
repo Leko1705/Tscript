@@ -7,6 +7,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.tscript.intellij.inspections.TscriptUnusedVariableInspection;
 import com.tscript.intellij.psi.TscriptVariable;
 
+import com.intellij.psi.util.PsiTreeUtil;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -15,7 +16,8 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
     @Override
     protected void setUp() throws Exception {
         super.setUp();
-        myFixture.enableInspections(new TscriptUnusedVariableInspection());
+        myFixture.enableInspections(new TscriptUnusedVariableInspection(),
+                new com.tscript.intellij.inspections.TscriptRedundantFieldInitializerInspection());
     }
 
     private List<String> gutterTooltips() {
@@ -131,6 +133,83 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
         IntentionAction fix = myFixture.findSingleIntention(fixName);
         myFixture.launchAction(fix);
         myFixture.checkResult(after);
+    }
+
+    private List<String> redundantInitializers(String code) {
+        myFixture.configureByText("fields.tscript", code);
+        return myFixture.doHighlighting().stream().map(i -> i.getDescription())
+                .filter(d -> d != null && d.startsWith("Initial value of field")).sorted().toList();
+    }
+
+    public void testFieldInitializerOverwrittenByTheConstructor() {
+        applyFix("""
+                class X {
+                public:
+                    var size = <caret>null, other = 1;
+                    var kept = 2;
+                    constructor(w) {
+                        this.kept = kept + 1;
+                        print(math.floor(w));
+                        this.size = math.floor(w / 2);
+                        other = this.size;
+                    }
+                }
+                """, "Remove redundant initial value", """
+                class X {
+                public:
+                    var size, other = 1;
+                    var kept = 2;
+                    constructor(w) {
+                        this.kept = kept + 1;
+                        print(math.floor(w));
+                        this.size = math.floor(w / 2);
+                        other = this.size;
+                    }
+                }
+                """);
+        // the type of the field comes from the constructor only
+        TscriptVariable size = PsiTreeUtil.findChildrenOfType(myFixture.getFile(), TscriptVariable.class).stream()
+                .filter(v -> "size".equals(v.getName())).findFirst().orElseThrow();
+        assertEquals("Integer", com.tscript.intellij.types.TscriptTypeInference.typeOfVariable(size).getPresentableText());
+    }
+
+    public void testFieldInitializerThatMayBeSeenIsKept() {
+        String[] constructors = {
+                "if p then this.x = 2;",                 // not always assigned
+                "foo(); this.x = 2;",                    // a method may read the field
+                "this.foo(); this.x = 2;",
+                "this.x = x + 1;",                       // reads the initial value
+                "print(this.x); this.x = 2;",
+                "register(this); this.x = 2;",           // passes 'this' on
+                "unknown(); this.x = 2;",                // may be anything
+                "return; this.x = 2;",
+                "if p then return; this.x = 2;",
+        };
+        for (String body : constructors) {
+            assertEquals(body, List.of(), redundantInitializers("""
+                    class X {
+                    public:
+                        var x = 1;
+                        constructor(p) { %s }
+                        function foo() { print(x); }
+                    }
+                    function register(o) {}
+                    """.formatted(body)));
+        }
+        assertEquals(List.of(), redundantInitializers("""
+                class X { public: var x = f(); constructor() { this.x = 2; } }   # side effects
+                class Y { public: static var s = 1; constructor() { s = 2; } }  # static
+                class Z { public: var z = 1; }                                   # no constructor
+                function f() { return 1; }
+                """));
+        assertEquals(List.of("Initial value of field 'e' is never used: the constructor always assigns the field"),
+                redundantInitializers("""
+                class X {
+                public:
+                    var e = 1, f = 1;
+                    constructor() { var l = [1]; print(f, this.f); e = l; f = 2; }
+                }
+                """));
     }
 
     public void testRemoveLoopVariable() {
