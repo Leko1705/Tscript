@@ -34,6 +34,13 @@ public class TscriptRunLineMarkerContributor extends RunLineMarkerContributor {
                 && TscriptRunConfigurationProducer.findProjectFileRunning(file) != null) {
             return new Info(AllIcons.RunConfigurations.TestState.Run, ExecutorAction.getActions(0), e -> "Run Tscript project");
         }
+        // the entry point 'function __main__()' on the top level of a module
+        if (type == TscriptTokenTypes.IDENTIFIER && "__main__".equals(element.getText())
+                && element.getParent() instanceof com.tscript.intellij.psi.TscriptFunctionDeclaration function
+                && function.getNameIdentifier() == element && function.getParent() instanceof TscriptFile file
+                && TscriptRunConfigurationProducer.findProjectFileFor(file) != null) {
+            return new Info(AllIcons.RunConfigurations.TestState.Run, ExecutorAction.getActions(0), e -> "Run Tscript project");
+        }
         if (type == TsrtTokenTypes.COMMAND && element.getParent() instanceof TsrtEntry entry && entry.getCommand() == TsrtCommand.RUN) {
             return new Info(AllIcons.RunConfigurations.TestState.Run, ExecutorAction.getActions(0), e -> "Run Tscript project");
         }

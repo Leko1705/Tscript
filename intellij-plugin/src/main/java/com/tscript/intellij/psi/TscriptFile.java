@@ -65,6 +65,14 @@ public class TscriptFile extends PsiFileBase {
         return result;
     }
 
+    public @NotNull List<TscriptIncludeStatement> getIncludes() {
+        List<TscriptIncludeStatement> result = new ArrayList<>();
+        for (PsiElement child = getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof TscriptIncludeStatement include) result.add(include);
+        }
+        return result;
+    }
+
     /** Top level declarations: functions, classes, enums, namespaces and global variables. */
     public @NotNull List<TscriptNamedElement> getDeclarations() {
         List<TscriptNamedElement> result = new ArrayList<>();

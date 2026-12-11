@@ -38,8 +38,8 @@ public class TscriptCompletionContributor extends CompletionContributor {
             "then", "do", "in", "and", "or", "xor", "typeof", "else", "catch", "while", "import", "use");
     private static final List<String> MEMBER_KEYWORDS = List.of(
             "public", "private", "protected", "static", "overridden", "var", "const", "function", "constructor",
-            "class", "enum", "namespace", "native", "abstract");
-    private static final List<String> FILE_START_KEYWORDS = List.of("module", "import", "from");
+            "class", "enum", "namespace", "native", "abstract", "operator");
+    private static final List<String> FILE_START_KEYWORDS = List.of("module", "import", "from", "include");
 
     private static final TokenSet EXPRESSION_END = TokenSet.create(
             TscriptTokenTypes.IDENTIFIER, TscriptTokenTypes.INTEGER, TscriptTokenTypes.FLOAT, TscriptTokenTypes.STRING,
@@ -59,6 +59,10 @@ public class TscriptCompletionContributor extends CompletionContributor {
     private static void complete(CompletionParameters parameters, CompletionResultSet result) {
         PsiElement position = parameters.getPosition();
         IElementType type = position.getNode().getElementType();
+        if (type == TscriptTokenTypes.STRING && position.getParent() instanceof TscriptIncludeStatement include) {
+            completeIncludedFiles(parameters, include, result);
+            return;
+        }
         if (TscriptTokenTypes.COMMENTS.contains(type) || type == TscriptTokenTypes.STRING) return;
         if (TscriptTokenTypes.NUMBERS.contains(type)) return;
         PsiElement parent = position.getParent();
@@ -130,12 +134,42 @@ public class TscriptCompletionContributor extends CompletionContributor {
         for (PsiElement child = file.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child.getTextRange().getEndOffset() > position.getTextRange().getStartOffset()) return true;
             if (!(child instanceof TscriptImportStatement) && !(child instanceof TscriptModuleDeclaration)
+                    && !(child instanceof TscriptIncludeStatement)
                     && !TscriptTokenTypes.COMMENTS.contains(child.getNode().getElementType())
                     && child.getNode().getElementType() != TscriptTokenTypes.WHITE_SPACE) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * The Tscript files that can be included: the paths relative to the directory of the
+     * including file (also in sub directories), {@code include "<caret>";}.
+     */
+    private static void completeIncludedFiles(CompletionParameters parameters, TscriptIncludeStatement include,
+                                              CompletionResultSet result) {
+        PsiElement string = parameters.getPosition();
+        int start = string.getTextRange().getStartOffset() + 1;
+        int caret = parameters.getOffset();
+        if (caret < start) return;
+        String prefix = string.getText().substring(1, Math.min(string.getTextLength(), caret - string.getTextRange().getStartOffset()));
+        var original = parameters.getOriginalFile().getVirtualFile();
+        if (original == null || original.getParent() == null) return;
+        var directory = original.getParent();
+        CompletionResultSet files = result.withPrefixMatcher(prefix);
+        com.intellij.openapi.vfs.VfsUtilCore.visitChildrenRecursively(directory, new com.intellij.openapi.vfs.VirtualFileVisitor<Void>(
+                com.intellij.openapi.vfs.VirtualFileVisitor.limit(4)) {
+            @Override
+            public boolean visitFile(@NotNull com.intellij.openapi.vfs.VirtualFile file) {
+                if (file.isDirectory()) return !file.getName().startsWith(".") && !file.getName().equals("out");
+                if (!"tscript".equalsIgnoreCase(file.getExtension()) || file.equals(original)) return true;
+                String path = com.intellij.openapi.vfs.VfsUtilCore.getRelativePath(file, directory, '/');
+                if (path != null) files.addElement(LookupElementBuilder.create(path).withIcon(TscriptIcons.FILE));
+                return true;
+            }
+        });
+        result.stopHere();
     }
 
     private static void addKeywordList(List<String> keywords, CompletionResultSet result, double priority) {

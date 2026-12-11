@@ -1,4 +1,9 @@
 <list>
+  <option name="TSCRIPT_OPERATOR_FUNCTION">
+    <value>
+      <option name="FOREGROUND" value="B200B2"/>
+    </value>
+  </option>
   <option name="TSCRIPT_NAMED_ARGUMENT">
     <value>
       <option name="FOREGROUND" value="56C1D6"/>

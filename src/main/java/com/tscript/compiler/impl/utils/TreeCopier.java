@@ -96,12 +96,14 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCConstructorTree visitConstructor(TCConstructorTree node, Void unused) {
-        return F.ConstructorTree(
+        TCConstructorTree copy = F.ConstructorTree(
                 node.getLocation(),
                 copy(node.modifiers),
                 copy(node.parameters),
                 copy(node.superArgs),
                 copy(node.body));
+        copy.explicitSuperCall = node.explicitSuperCall;
+        return copy;
     }
 
     @Override
@@ -150,12 +152,14 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCFunctionTree visitFunction(TCFunctionTree node, Void unused) {
-        return F.FunctionTree(
+        TCFunctionTree copy = F.FunctionTree(
                 node.getLocation(),
                 copy(node.modifiers),
                 node.getName(),
                 copy(node.parameters),
                 copy(node.body));
+        copy.returnHint = node.returnHint;
+        return copy;
     }
 
     @Override
@@ -192,11 +196,13 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCLambdaTree visitLambda(TCLambdaTree node, Void unused) {
-        return F.LambdaTree(
+        TCLambdaTree copy = F.LambdaTree(
                 node.getLocation(),
                 copy(node.closures),
                 copy(node.parameters),
                 copy(node.body));
+        copy.returnHint = node.returnHint;
+        return copy;
     }
 
     @Override
@@ -231,7 +237,9 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCParameterTree visitParameter(TCParameterTree node, Void unused) {
-        return F.ParameterTree(node.getLocation(), node.getName(), copy(node.modifiers), copy(node.defaultValue));
+        TCParameterTree copy = F.ParameterTree(node.getLocation(), node.getName(), copy(node.modifiers), copy(node.defaultValue));
+        copy.typeHint = node.typeHint;
+        return copy;
     }
 
     @Override
@@ -305,7 +313,9 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCVarDefTree visitVarDef(TCVarDefTree node, Void unused) {
-        return F.VarDefTree(node.getLocation(), node.getName(), copy(node.initializer));
+        TCVarDefTree copy = F.VarDefTree(node.getLocation(), node.getName(), copy(node.initializer));
+        copy.typeHint = node.typeHint;
+        return copy;
     }
 
     @Override

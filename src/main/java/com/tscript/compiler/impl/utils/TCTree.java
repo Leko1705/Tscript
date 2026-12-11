@@ -331,6 +331,9 @@ public abstract class TCTree implements Tree {
 
         public final TCBlockTree body;
 
+        /** Whether the constructor calls the super constructor explicitly ({@code : super(...)}). */
+        public boolean explicitSuperCall;
+
         public FunctionScope scope;
 
         public TCConstructorTree(Location location, TCModifiersTree modifiers,
@@ -605,6 +608,9 @@ public abstract class TCTree implements Tree {
 
     public static class TCFunctionTree extends TCDefinitionTree implements FunctionTree {
 
+        /** The type hint of the result ({@code function f(): Integer}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint returnHint;
+
         public final List<? extends TCParameterTree> parameters;
 
         public final TCBlockTree body;
@@ -763,6 +769,9 @@ public abstract class TCTree implements Tree {
 
     public static class TCLambdaTree extends TCExpressionTree implements LambdaTree {
 
+        /** The type hint of the result ({@code function(x): Integer { ... }}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint returnHint;
+
         public final List<? extends TCClosureTree> closures;
 
         public final List<? extends TCParameterTree> parameters;
@@ -906,6 +915,9 @@ public abstract class TCTree implements Tree {
 
     public static class TCParameterTree extends TCDefinitionTree implements ParameterTree {
 
+        /** The type hint of the parameter ({@code x: Integer}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint typeHint;
+
         public final TCExpressionTree defaultValue;
 
         public VarSymbol sym;
@@ -986,6 +998,12 @@ public abstract class TCTree implements Tree {
         public final List<? extends TCStatementTree> statements;
 
         public GlobalScope scope;
+
+        /** The files included with {@code include "file";}, in the order of the directives. */
+        public List<Include> includes = List.of();
+
+        /** An {@code include "file";} directive. */
+        public record Include(String file, Location location) {}
 
         public TCRootTree(Location location, String moduleName,
                           List<? extends TCTree> imports,
@@ -1113,6 +1131,13 @@ public abstract class TCTree implements Tree {
     }
 
     public static class TCThisTree extends TCExpressionTree implements ThisTree {
+
+        /**
+         * Whether this is the object of the class of the code only (generated code: a constructor
+         * returns it to the constructor of its subclass), not the complete object 'this' refers to.
+         */
+        public boolean ownPart = false;
+
         public TCThisTree(Location location) {
             super(location);
         }
@@ -1238,6 +1263,9 @@ public abstract class TCTree implements Tree {
     }
 
     public static class TCVarDefTree extends TCNameInitTree implements VarDefTree {
+
+        /** The type hint of the variable ({@code var x: Integer}) or null. */
+        public com.tscript.compiler.source.tree.TypeHint typeHint;
 
         public VarSymbol sym;
 

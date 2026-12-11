@@ -1,8 +1,10 @@
 package com.tscript.runtime.core;
 
+import com.tscript.runtime.stroage.Module;
+
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
-import com.tscript.runtime.tni.Prelude;
+import com.tscript.runtime.tni.NativeObject;
 import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.typing.*;
 import com.tscript.runtime.utils.Conversion;
@@ -14,13 +16,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
-public class TThread extends Thread implements Environment, TObject {
+public class TThread extends Thread implements Environment, NativeObject {
 
-    private static final Prelude.Ref NAME_DECL = Prelude.ref("internal.Thread.name");
-    private static final Prelude.Ref ID_DECL = Prelude.ref("internal.Thread.id");
-    private static final Prelude.Ref START_DECL = Prelude.ref("internal.Thread.start");
-    private static final Prelude.Ref STOP_DECL = Prelude.ref("internal.Thread.stop");
-
+    /**
+     * The type of threads that are not (yet) instances of the native class {@code Thread} of
+     * the tdk (std.tscript): the main thread before {@code Thread.currentThread()} was called.
+     */
     public static final Type TYPE = Type.newBuilder("Thread")
             .setAbstract(true)
             .setConstructor(((env, params) -> {
@@ -29,6 +30,7 @@ public class TThread extends Thread implements Environment, TObject {
             .build();
 
     private final TscriptVM vm;
+
     private final Callable baseFunction;
     private final List<TObject> arguments;
 
@@ -41,12 +43,11 @@ public class TThread extends Thread implements Environment, TObject {
     protected TObject returnValue;
     protected int frameStackExitThreshold = 0;
 
-    private final Map<String, Member> members = new HashMap<>(Map.of(
-            "name", Member.of(Visibility.PUBLIC, false, "name", new NameMethod()),
-            "id", Member.of(Visibility.PUBLIC, false, "id", new IdMethod()),
-            "start", Member.of(Visibility.PUBLIC, false, "start", new StartMethod()),
-            "stop", Member.of(Visibility.PUBLIC, false, "stop", new StopMethod())
-    ));
+    /**
+     * A thread is an instance of the native class {@code Thread} of the tdk (std.tscript),
+     * see {@link com.tscript.runtime.tni.natfuncs.std.threading.ThreadClass}.
+     */
+    private final Members members = new Members();
 
     public TThread(TscriptVM vm, Callable callable, List<TObject> args, Function<TThread, Interpreter> interpreterSupplier) {
         this.vm = vm;
@@ -54,14 +55,24 @@ public class TThread extends Thread implements Environment, TObject {
         this.arguments = args;
 
         interpreter = interpreterSupplier.apply(this);
+
+        members.defineMethod(new NameMethod());
+        members.defineMethod(new IdMethod());
+        members.defineMethod(new StartMethod());
+        members.defineMethod(new StopMethod());
+    }
+
+    @Override
+    public Members nativeMembers() {
+        return members;
     }
 
     @Override
     public String getDisplayName() {
-        String threadName = Thread.currentThread().getName();
-        if (threadName.equals("main"))
-            threadName = "Main-Thread";
-        return threadName;
+        // the main thread of the VM runs on the Java thread that started the VM
+        if (vm.getMainThread() == this)
+            return "Main-Thread";
+        return getName();
     }
 
     @Override
@@ -85,8 +96,10 @@ public class TThread extends Thread implements Environment, TObject {
 
                 if (frame.getMetadata().isVirtual()) {
                     VirtualFrame vframe = (VirtualFrame) frame;
-                    s += " near line " + vframe.line();
+                    s += " near line " + Module.lineOf(vframe.line());
                     s += " in module: " + vframe.getModule().getCanonicalPath();
+                    String included = vframe.getModule().includedFileOf(vframe.line());
+                    if (included != null) s += " (file: " + included + ")";
                 }
                 else {
                     s += "in native imageKey";
@@ -192,10 +205,22 @@ public class TThread extends Thread implements Environment, TObject {
         while (shadowSize > 0 && shadowDepths[shadowSize - 1] >= depth) {
             VirtualFunction.VirtualMetadata metadata = shadowMetadata[--shadowSize];
             shadowMetadata[shadowSize] = null;
-            errorLog.append("in ").append(metadata.name()).append(" (");
-            errorLog.append("line: ").append(shadowLines[shadowSize]).append("; ");
-            errorLog.append("module: ").append(metadata.module().getCanonicalPath()).append(")\n");
+            errorLog.append("\tin ").append(metadata.name()).append(" ");
+            appendLocation(errorLog, metadata.module(), shadowLines[shadowSize]);
+            errorLog.append("\n");
         }
+    }
+
+    /**
+     * Appends {@code (line: 3; module: utils)}, and {@code ; file: <path>} if the line is in a
+     * file included by the module's source.
+     */
+    private static void appendLocation(StringBuilder log, Module module, int encodedLine) {
+        log.append("(line: ").append(Module.lineOf(encodedLine)).append("; ");
+        log.append("module: ").append(module.getCanonicalPath());
+        String included = module.includedFileOf(encodedLine);
+        if (included != null) log.append("; file: ").append(included);
+        log.append(")");
     }
 
     private void discardShadowFrames(int depth) {
@@ -277,8 +302,8 @@ public class TThread extends Thread implements Environment, TObject {
             case NEG -> interpreter.negate();
             case POS -> interpreter.posivate();
             case GET_TYPE -> interpreter.getType();
-            case MAKE_ARRAY -> interpreter.makeArray(instruction[1]);
-            case MAKE_DICT -> interpreter.makeDict(instruction[1]);
+            case MAKE_ARRAY -> interpreter.makeArray(Conversion.from2Bytes(instruction[1], instruction[2]));
+            case MAKE_DICT -> interpreter.makeDict(Conversion.from2Bytes(instruction[1], instruction[2]));
             case MAKE_RANGE -> interpreter.makeRange();
             case GOTO -> interpreter.jumpTo(instruction[1], instruction[2]);
             case BRANCH_IF_TRUE -> interpreter.branch(instruction[1], instruction[2], true);
@@ -300,7 +325,8 @@ public class TThread extends Thread implements Environment, TObject {
             case USE_MEMBERS -> interpreter.useMembers();
             case LOAD_NAME -> interpreter.loadName(instruction[1], instruction[2]);
             case DUP -> interpreter.dup();
-            case EXTEND -> interpreter.extend(instruction[1], instruction[2]);
+            case PUSH_OBJECT -> interpreter.pushObject();
+            case EXTEND -> interpreter.extend(instruction[1], instruction[2], instruction[3]);
             default -> throw new ExecutionException("unsupported opcode: " + opcode);
         }
     }
@@ -358,10 +384,10 @@ public class TThread extends Thread implements Environment, TObject {
             }
             appendShadowFrames(errorLog, frameStack.size());
             Frame frame = frameStack.remove();
-            errorLog.append("in ").append(frame.getMetadata().name());
+            errorLog.append("\tin ").append(frame.getMetadata().name());
             if (frame instanceof VirtualFrame vframe) {
-                errorLog.append(" (line: ").append(vframe.line()).append("; ");
-                errorLog.append("module: ").append(vframe.getModule().getCanonicalPath()).append(")");
+                errorLog.append(" ");
+                appendLocation(errorLog, vframe.getModule(), vframe.line());
             }
             else {
                 errorLog.append(" (native)");
@@ -412,17 +438,8 @@ public class TThread extends Thread implements Environment, TObject {
 
     @Override
     public Type getType() {
-        return TYPE;
-    }
-
-    @Override
-    public Iterable<Member> getMembers() {
-        return members.values();
-    }
-
-    @Override
-    public Member loadMember(String name) {
-        return members.get(name);
+        Type type = members.getType();
+        return type != null ? type : TYPE;
     }
 
     public VirtualFrame topVirtualFrame() {
@@ -441,7 +458,6 @@ public class TThread extends Thread implements Environment, TObject {
     private class NameMethod extends NativeFunction {
 
         NameMethod() {
-            super(NAME_DECL);
         }
 
         @Override
@@ -451,14 +467,13 @@ public class TThread extends Thread implements Environment, TObject {
 
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
-            return new TString(TThread.this.getName());
+            return new TString(TThread.this.getDisplayName());
         }
     }
 
     private class IdMethod extends NativeFunction {
 
         IdMethod() {
-            super(ID_DECL);
         }
 
         @Override
@@ -475,7 +490,6 @@ public class TThread extends Thread implements Environment, TObject {
     private class StartMethod extends NativeFunction {
 
         StartMethod() {
-            super(START_DECL);
         }
 
         @Override
@@ -494,7 +508,6 @@ public class TThread extends Thread implements Environment, TObject {
     private class StopMethod extends NativeFunction {
 
         StopMethod() {
-            super(STOP_DECL);
         }
 
         @Override

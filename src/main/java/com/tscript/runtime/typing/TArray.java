@@ -21,6 +21,7 @@ public class TArray extends PrimitiveObject<List<TObject>>
     private static final Prelude.Ref VALUES_DECL = Prelude.ref("Array.values");
     private static final Prelude.Ref SORT_DECL = Prelude.ref("Array.sort");
     private static final Prelude.Ref CONCAT_DECL = Prelude.ref("Array.concat");
+    private static final Prelude.Ref SLICE_DECL = Prelude.ref("Array.slice");
 
     public static final Type TYPE =
             Type.newBuilder("Array")
@@ -30,6 +31,10 @@ public class TArray extends PrimitiveObject<List<TObject>>
 
                         if (size_or_other instanceof TInteger integer) {
                             int count = integer.getValue();
+                            if (count < 0) {
+                                env.reportRuntimeError("the size of an Array must not be negative; got " + count);
+                                return null;
+                            }
                             TObject other = params.get(1);
                             ArrayList<TObject> list = new ArrayList<>(count);
                             for (int i = 0; i < count; i++) list.add(other);
@@ -37,10 +42,18 @@ public class TArray extends PrimitiveObject<List<TObject>>
                         }
 
                         else if (size_or_other instanceof TArray other){
-                            return new TArray(other.getValue());
+                            // a (shallow) copy of the other array
+                            return new TArray(new ArrayList<>(other.getValue()));
                         }
 
-                        env.reportRuntimeError("can not convert " + size_or_other.getType() + " to Array");
+                        else if (size_or_other instanceof Range range){
+                            // the values of the range
+                            ArrayList<TObject> values = new ArrayList<>();
+                            for (long v = range.getFrom(); v < range.getTo(); v++) values.add(new TInteger((int) v));
+                            return new TArray(values);
+                        }
+
+                        env.reportRuntimeError("can not convert " + size_or_other.getType().getName() + " to Array");
                         return null;
                     })
                     .build();
@@ -64,7 +77,8 @@ public class TArray extends PrimitiveObject<List<TObject>>
                 "remove", Member.of(Visibility.PUBLIC, false, "remove", new RemoveMethod()),
                 "keys", Member.of(Visibility.PUBLIC, false, "keys", new KeysMethod()),
                 "values", Member.of(Visibility.PUBLIC, false, "values", new ValuesMethod()),
-                "sort", Member.of(Visibility.PUBLIC, false, "sort", new SortMethod())
+                "sort", Member.of(Visibility.PUBLIC, false, "sort", new SortMethod()),
+                "slice", Member.of(Visibility.PUBLIC, false, "slice", new SliceMethod())
         ));
     }
 
@@ -108,11 +122,10 @@ public class TArray extends PrimitiveObject<List<TObject>>
             return content.get(index);
         }
         else {
+            // the range is clipped to the array, as in the reference implementation
             Range range = (Range) key;
-            int from = range.getFrom();
-            if (from < 0) from = 0;
-            int to = range.getTo();
-            if (to > content.size()) to = content.size();
+            int from = Math.max(0, Math.min(range.getFrom(), content.size()));
+            int to = Math.max(from, Math.min(range.getTo(), content.size()));
             ArrayList<TObject> subList = new ArrayList<>(content.subList(from, to));
             return new TArray(subList);
         }
@@ -168,6 +181,10 @@ public class TArray extends PrimitiveObject<List<TObject>>
         }
         public TObject evaluate(Environment env, List<TObject> params) {
             List<TObject> content = TArray.this.getValue();
+            if (content.isEmpty()) {
+                env.reportRuntimeError("can not pop an item from an empty Array");
+                return null;
+            }
             return content.remove(content.size()-1);
         }
     }
@@ -351,6 +368,46 @@ public class TArray extends PrimitiveObject<List<TObject>>
     }
 
 
+    /**
+     * slice(start, end): a new array with the items from start (inclusive) to end (exclusive).
+     * As in the reference implementation (JavaScript), negative positions count from the end
+     * and positions outside of the array are clipped.
+     */
+    private class SliceMethod extends NativeFunction {
+
+        SliceMethod() {
+            super(SLICE_DECL);
+        }
+
+        @Override
+        public String getName() {
+            return "slice";
+        }
+
+        @Override
+        public TObject evaluate(Environment env, List<TObject> arguments) {
+            if (!(arguments.get(0) instanceof TInteger start)) {
+                env.reportRuntimeError("argument 'start' of Array.slice must be an Integer; got " + arguments.get(0).getType().getName());
+                return null;
+            }
+            if (!(arguments.get(1) instanceof TInteger end)) {
+                env.reportRuntimeError("argument 'end' of Array.slice must be an Integer; got " + arguments.get(1).getType().getName());
+                return null;
+            }
+            List<TObject> items = getValue();
+            int size = items.size();
+            int from = clip(start.getValue(), size);
+            int to = clip(end.getValue(), size);
+            if (to <= from) return new TArray(new ArrayList<>());
+            return new TArray(new ArrayList<>(items.subList(from, to)));
+        }
+
+        private static int clip(int position, int size) {
+            if (position < 0) return Math.max(0, size + position);
+            return Math.min(position, size);
+        }
+    }
+
     public static class ConcatStaticMethod extends NativeFunction {
 
         ConcatStaticMethod() {
@@ -379,6 +436,16 @@ public class TArray extends PrimitiveObject<List<TObject>>
             concat.addAll(second.getValue());
             return new TArray(concat);
         }
+    }
+
+
+    @Override
+    public String getDisplayName() {
+        // the format of the reference implementation: [1,2,3]
+        StringJoiner joiner = new StringJoiner(",", "[", "]");
+        for (TObject item : getValue())
+            joiner.add(item == this ? "[...]" : item.getDisplayName());
+        return joiner.toString();
     }
 
 }

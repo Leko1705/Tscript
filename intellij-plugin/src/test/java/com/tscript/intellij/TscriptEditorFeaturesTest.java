@@ -69,8 +69,9 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
                 """);
         PsiElement target = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
         String doc = new TscriptDocumentationProvider().generateDoc(target, null);
-        assertTrue(doc, doc.contains("function add(a, b = 1)"));
-        assertTrue(doc, doc.contains("Adds two numbers.<br>Returns the sum."));
+        String text = doc.replaceAll("<[^>]+>", "").replace("&#32;", " ");
+        assertTrue(doc, text.contains("function add(a, b = 1)"));
+        assertTrue(doc, text.contains("Adds two numbers. Returns the sum."));
     }
 
     public void testBuiltinDocumentation() {
@@ -78,7 +79,7 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
         PsiElement target = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
         String doc = new TscriptDocumentationProvider().generateDoc(target, null);
         assertTrue(doc, doc.contains("builtin"));
-        assertTrue(doc, doc.contains("Prints the given value"));
+        assertTrue(doc, doc.contains("outputs its argument as a new line"));
     }
 
     public void testColorSettingsDemoTextParses() {

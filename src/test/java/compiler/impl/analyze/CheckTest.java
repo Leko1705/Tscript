@@ -38,7 +38,8 @@ public class CheckTest {
 
         check("var x = function(){ var x; };", true);
         check("var x = function[x](){ var x; };", false);
-        check("var x = function[y](){ var x; };", true);
+        check("var y; var x = function[y](){ var x; };", true);
+        check("var x = function[y](){ var x; };", false); // y is not defined
         check("var x = function[](x){ var x; };", false);
         check("var x = function[](y){ var x; };", true);
 
@@ -302,9 +303,21 @@ public class CheckTest {
                     }
                 }
                 """, false);
+        // like in the reference implementation 'this.x' finds public members of super classes
         check("""
                 class X {
                 public: var x;
+                }
+                class Y: X {
+                    public:
+                    function f(){
+                        print(this.x);
+                    }
+                }
+                """, true);
+        check("""
+                class X {
+                private: var x;
                 }
                 class Y: X {
                     public:
@@ -377,6 +390,9 @@ public class CheckTest {
         Tool compiler = ToolFactory.createDefaultTscriptCompiler();
         try {
             compiler.run(new ByteArrayInputStream(code.getBytes()), System.out, null);
+        }
+        catch (AssertionError e) {
+            throw new AssertionError("\n"+code, e);
         }
         catch (CompileException e) {
             if (shouldPass)

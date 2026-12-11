@@ -14,7 +14,12 @@ public class EmptyConstructorFunction extends TCTree.TCFunctionTree {
                 new TCModifiersTree(location, Set.of(Modifier.PUBLIC)),
                 List.of(),
                 new TCBlockTree(location, List.of(
-                        new TCReturnTree(location, new TCThisTree(location))
+                        new TCReturnTree(location, ownPart(new TCThisTree(location)))
                 )));
+    }
+
+    private static TCThisTree ownPart(TCThisTree tree) {
+        tree.ownPart = true;
+        return tree;
     }
 }

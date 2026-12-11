@@ -14,6 +14,11 @@ public interface CompiledClass extends CompiledUnit {
 
     boolean isAbstract();
 
+    /** Whether the class is a native class (implemented by a {@code NativeClass} of the runtime). */
+    default boolean isNative() {
+        return false;
+    }
+
     Constructor getConstructor();
 
     int getStaticInitializerIndex();
@@ -26,7 +31,16 @@ public interface CompiledClass extends CompiledUnit {
     class Member {
 
         public static Member of(int index, String name, Visibility visibility, boolean isMutable){
-            return new Member(index, name, visibility, isMutable);
+            return new Member(index, name, visibility, isMutable, false, -1);
+        }
+
+        /**
+         * A native member of a native class, provided by the Java implementation.
+         * @param nativeIndex the index of the declaration of a native method in the native
+         *                    table of the file, or -1 for a native field
+         */
+        public static Member ofNative(int index, String name, Visibility visibility, boolean isMutable, int nativeIndex){
+            return new Member(index, name, visibility, isMutable, true, nativeIndex);
         }
 
 
@@ -34,12 +48,16 @@ public interface CompiledClass extends CompiledUnit {
         public final String name;
         public final Visibility visibility;
         public final boolean isMutable;
+        public final boolean isNative;
+        public final int nativeIndex;
 
-        private Member(int index, String name, Visibility visibility, boolean isMutable) {
+        private Member(int index, String name, Visibility visibility, boolean isMutable, boolean isNative, int nativeIndex) {
             this.index = index;
             this.name = name;
             this.visibility = visibility;
             this.isMutable = isMutable;
+            this.isNative = isNative;
+            this.nativeIndex = nativeIndex;
         }
 
     }

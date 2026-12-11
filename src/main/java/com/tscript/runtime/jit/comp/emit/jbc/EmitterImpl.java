@@ -531,7 +531,7 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
         load(value);
         switch (repr(value)) {
             case INT -> mv.visitMethodInsn(INVOKESTATIC, "java/lang/Integer", "toString", "(I)Ljava/lang/String;", false);
-            case REAL -> mv.visitMethodInsn(INVOKESTATIC, "java/lang/Double", "toString", "(D)Ljava/lang/String;", false);
+            case REAL -> mv.visitMethodInsn(INVOKESTATIC, "com/tscript/runtime/typing/TReal", "format", "(D)Ljava/lang/String;", false);
             case BOOL -> mv.visitMethodInsn(INVOKESTATIC, "java/lang/String", "valueOf", "(Z)Ljava/lang/String;", false);
             case STR -> {}
             case OBJ -> callUtils("display", "(" + TOBJECT_DESC + ")Ljava/lang/String;");
@@ -1022,24 +1022,36 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
 
     @Override
     public Void visitIDiv(IDiv node, Void unused) {
-        arithmetic(node, IDIV, -1, Opcode.IDIV);
+        integerDivision(node, "idiv", Opcode.IDIV);
         return null;
     }
 
     @Override
     public Void visitMod(Mod node, Void unused) {
-        arithmetic(node, IREM, -1, Opcode.MOD);
+        integerDivision(node, "imod", Opcode.MOD);
         return null;
+    }
+
+    /** // and % of integers round towards minus infinity, a division by zero is an error (see ALU). */
+    private void integerDivision(BinaryOp node, String helper, Opcode opcode) {
+        if (repr(node) == Repr.INT) {
+            mv.visitVarInsn(ALOAD, THREAD_SLOT);
+            load(node.getLeft(), Repr.INT);
+            load(node.getRight(), Repr.INT);
+            callUtils(helper, "(" + THREAD_DESC + "II)I");
+        }
+        else {
+            genericBinary(node, opcode);
+        }
     }
 
     @Override
     public Void visitPow(Pow node, Void unused) {
         Repr repr = repr(node);
-        if (repr == Repr.INT || repr == Repr.REAL) {
+        if (repr == Repr.REAL) {
             load(node.getLeft(), Repr.REAL);
             load(node.getRight(), Repr.REAL);
             mv.visitMethodInsn(INVOKESTATIC, "java/lang/Math", "pow", "(DD)D", false);
-            if (repr == Repr.INT) mv.visitInsn(D2I);
         }
         else {
             genericBinary(node, Opcode.POW);
@@ -1103,24 +1115,27 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
         IRType lt = typeMap.getType(lhs);
         IRType rt = typeMap.getType(rhs);
 
-        if (IRType.isPrimitive(lt) && IRType.isPrimitive(rt) && !lt.equals(rt)) {
-            // objects of different classes are never equal
+        Repr l = repr(lhs), r = repr(rhs);
+        boolean numeric = (l == Repr.INT || l == Repr.REAL) && (r == Repr.INT || r == Repr.REAL);
+        boolean numericTypes = (lt == IntType.INSTANCE || lt == RealType.INSTANCE)
+                && (rt == IntType.INSTANCE || rt == RealType.INSTANCE);
+
+        if (IRType.isPrimitive(lt) && IRType.isPrimitive(rt) && !lt.equals(rt) && !numericTypes) {
+            // values of different types are never equal (except Integers and Reals)
             mv.visitInsn(ICONST_0);
             return null;
         }
 
-        Repr l = repr(lhs), r = repr(rhs);
         if (l == Repr.INT && r == Repr.INT || l == Repr.BOOL && r == Repr.BOOL) {
             load(lhs);
             load(rhs);
             materializeBoolean(IF_ICMPNE);
         }
-        else if (l == Repr.REAL && r == Repr.REAL) {
-            // Double#equals semantics: NaN equals NaN, 0.0 does not equal -0.0
-            load(lhs);
-            load(rhs);
-            mv.visitMethodInsn(INVOKESTATIC, "java/lang/Double", "compare", "(DD)I", false);
-            materializeBoolean(IFNE);
+        else if (numeric) {
+            // numbers are compared by value, NaN equals NaN (see TNIUtils.areEqual)
+            load(lhs, Repr.REAL);
+            load(rhs, Repr.REAL);
+            callUtils("realEquals", "(DD)Z");
         }
         else if (l == Repr.STR && r == Repr.STR) {
             load(lhs);

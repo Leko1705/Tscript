@@ -1,0 +1,53 @@
+# integer division and remainder round towards minus infinity (0 <= a % b < |b|)
+var s = 0;
+for var i in 0:3000 do {
+    s = s + (i // 7) % 5 + (i - 1500) % 3 + (-i) // 4 + (i - 1500) // -7 + i % -5;
+}
+print(s);
+
+# real // and %
+var r = 0.0;
+for var i in 0:3000 do {
+    r = r + (i * 0.5 - 700) // 3 + (i * 0.25 - 300) % 2.5;
+}
+print(r);
+
+# Integer ^ Integer: Integer (32 bit overflow) or Real for negative exponents
+var p = 0.0;
+var q = 0;
+for var i in 0:3000 do {
+    p = p + 2^(-(i % 4)) + (i % 3)^(i % 5);
+    q = q + 3^(i % 40);
+}
+print(p);
+print(q);
+
+# numbers are equal by value
+var e = 0;
+for var i in 0:3000 do {
+    if i == 1.0 * i then e += 1;
+    if 0.5 * i == i // 2 then e += 1;
+    if [i, 1] == [1.0 * i, 1.0] then e += 1;
+}
+print(e);
+
+# ordering of strings and arrays
+var o = 0;
+var words = ["pear", "apple", "fig", "banana"];
+for var i in 0:3000 do {
+    if words[i % 4] < words[(i + 1) % 4] then o += 1;
+    if [i % 3, i % 5] <= [1, 2] then o += 1;
+}
+print(o);
+
+# division by zero is an error
+try {
+    var z = 0;
+    for var i in 0:3000 do z = z + 100 // (i - 2990);
+}
+catch var ex do print(ex);
+try {
+    var z = 0;
+    for var i in 0:3000 do z = z + 100 % (2990 - i);
+}
+catch var ex do print(ex);

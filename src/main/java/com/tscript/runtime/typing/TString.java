@@ -86,13 +86,11 @@ public class TString extends PrimitiveObject<String>
             return new TString(Character.toString(content.charAt(index)));
         }
         else {
+            // the range is clipped to the string, as in the reference implementation
             Range range = (Range) key;
-            int from = range.getFrom();
-            if (from < 0) from = 0;
-            int to = range.getTo();
-            if (to > content.length()) to = content.length();
-            String subString = content.substring(from, to);
-            return new TString(subString);
+            int from = Math.max(0, Math.min(range.getFrom(), content.length()));
+            int to = Math.max(from, Math.min(range.getTo(), content.length()));
+            return new TString(content.substring(from, to));
         }
     }
 
@@ -175,14 +173,11 @@ public class TString extends PrimitiveObject<String>
                 return null;
             }
 
-            if (backwards.getValue()){
-                int lastIndex = getValue().lastIndexOf(str.getValue(), start.getValue());
-                return TBoolean.of(lastIndex != -1);
-            }
-            else {
-                int index = getValue().indexOf(str.getValue(), start.getValue());
-                return TBoolean.of(index != -1);
-            }
+            // the position of the search term, or null if it is not found (as in the reference implementation)
+            int index = backwards.getValue()
+                    ? getValue().lastIndexOf(str.getValue(), start.getValue())
+                    : getValue().indexOf(str.getValue(), start.getValue());
+            return index == -1 ? Null.INSTANCE : new TInteger(index);
         }
     }
 
@@ -295,12 +290,17 @@ public class TString extends PrimitiveObject<String>
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
 
-            if (!(arguments.get(0) instanceof TArray characters)) {
-                env.reportRuntimeError("required: Array; got:" + arguments.get(0).getType());
-                return null;
+            StringBuilder buf = new StringBuilder();
+
+            // a single character code or an array of character codes
+            if (arguments.get(0) instanceof TInteger code) {
+                return new TString(Character.toString((char) code.getValue().intValue()));
             }
 
-            StringBuilder buf = new StringBuilder();
+            if (!(arguments.get(0) instanceof TArray characters)) {
+                env.reportRuntimeError("required: Integer or Array of Integers; got: " + arguments.get(0).getType().getName());
+                return null;
+            }
 
             for (TObject obj : characters.getValue()){
                 if (!(obj instanceof TInteger unicode)) {
@@ -342,12 +342,11 @@ public class TString extends PrimitiveObject<String>
             }
 
             StringJoiner joiner = new StringJoiner(separator.getValue());
+            // the items are converted to strings (as in the reference implementation)
             for (TObject val : array.getValue()){
-                if (!(val instanceof TString strVal)) {
-                    env.reportRuntimeError("array contents bust be type of String");
-                    return null;
-                }
-                joiner.add(strVal.getValue());
+                String item = com.tscript.runtime.tni.TNIUtils.toString(env, val);
+                if (item == null) return null;
+                joiner.add(item);
             }
 
             return new TString(joiner.toString());

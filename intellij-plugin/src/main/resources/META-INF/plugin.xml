@@ -19,6 +19,11 @@
       <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
       <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
       <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
+      <li>Canvas and turtle graphics of running programs in the <i>Tscript Graphics</i> tool window, with mouse and keyboard events</li>
+      <li>A language reference and the library documentation in the <i>Tscript Documentation</i> tool window</li>
+      <li>Export of programs as runnable JARs; optional style checks (<code>checkstyle on</code>)</li>
+      <li>Type hints with an IDE type analysis: inferred result types, type mismatch and missing member warnings</li>
+      <li>A web-tscript mode (Code menu) that marks the features the reference implementation does not support</li>
     </ul>
     ]]></description>
 
@@ -44,6 +49,7 @@
         <lang.commenter language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptCommenter"/>
         <lang.foldingBuilder language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFoldingBuilder"/>
         <lang.findUsagesProvider language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFindUsagesProvider"/>
+        <gotoDeclarationHandler implementation="com.tscript.intellij.navigation.TscriptConstructorUsagesHandler"/>
         <lang.refactoringSupport language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptRefactoringSupportProvider"/>
         <lang.namesValidator language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptNamesValidator"/>
         <lang.psiStructureViewFactory language="Tscript" implementationClass="com.tscript.intellij.structure.TscriptStructureViewFactory"/>
@@ -66,9 +72,20 @@
         <localInspection language="Tscript" shortName="TscriptUnresolvedReference" displayName="Unresolved reference"
                          groupName="Tscript" enabledByDefault="true" level="ERROR"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnresolvedReferenceInspection"/>
+        <localInspection language="Tscript" shortName="TscriptTypeCheck" displayName="Type mismatch (type hints and inferred types)"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptTypeCheckInspection"/>
         <localInspection language="Tscript" shortName="TscriptUnusedVariable" displayName="Unused local variable"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnusedVariableInspection"/>
+        <localInspection language="Tscript" shortName="TscriptRedundantFieldInitializer"
+                         displayName="Field initializer overwritten by the constructor"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptRedundantFieldInitializerInspection"/>
+        <localInspection language="Tscript" shortName="TscriptUnreachableStatement"
+                         displayName="Statement after return, throw, break or continue"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptUnreachableStatementInspection"/>
         <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="Missing module declaration"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>
@@ -109,6 +126,21 @@
         <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
         <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
         <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
+        <postStartupActivity implementation="com.tscript.intellij.annotator.TscriptIncludeTracker"/>
+        <editorFactoryListener implementation="com.tscript.intellij.docs.TscriptPreludeDocRenderer"/>
+        <annotator language="Tscript" implementationClass="com.tscript.intellij.annotator.TscriptMainFunctionAnnotator"/>
+        <annotator language="Tscript" implementationClass="com.tscript.intellij.web.TscriptWebModeAnnotator"/>
+        <projectConfigurable parentId="language" instance="com.tscript.intellij.web.TscriptWebModeConfigurable"
+                             id="com.tscript.settings" displayName="Tscript"/>
+
+        <notificationGroup id="Tscript" displayType="BALLOON"/>
+
+        <!-- canvas and turtle of running programs -->
+        <toolWindow id="Tscript Graphics" anchor="right" secondary="false" icon="AllIcons.Actions.Preview"
+                    factoryClass="com.tscript.intellij.graphics.TscriptGraphicsToolWindowFactory"/>
+
+        <toolWindow id="Tscript Documentation" anchor="right" secondary="true" icon="AllIcons.Toolwindows.Documentation"
+                    factoryClass="com.tscript.intellij.docs.TscriptDocsToolWindowFactory"/>
 
         <!-- debugging -->
         <programRunner implementation="com.tscript.intellij.debugger.TscriptDebugRunner"/>
@@ -124,6 +156,17 @@
     <actions>
         <action id="Tscript.NewFile" class="com.tscript.intellij.actions.CreateTscriptFileAction">
             <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFromTemplate"/>
+        </action>
+        <action id="Tscript.ToggleWebMode" class="com.tscript.intellij.web.ToggleWebTscriptModeAction"
+                text="web-tscript Mode"
+                description="Marks the features the reference implementation (web-tscript) does not support (only in the editor)">
+            <add-to-group group-id="CodeMenu" anchor="last"/>
+        </action>
+        <action id="Tscript.ExportRunnableJar" class="com.tscript.intellij.export.ExportRunnableJarAction"
+                text="Export Tscript Program as Runnable JAR..."
+                description="Packages the program of the project file with the Tscript runtime into a JAR that runs with 'java -jar'">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
         </action>
     </actions>
 </idea-plugin>

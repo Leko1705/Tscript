@@ -23,6 +23,14 @@ public class UsageApplier {
         @Override
         public Void visitRoot(TCTree.TCRootTree node, Scope unused) {
             inGlobalScope = false; // avoid any miss-behaviour
+            // a use directive on the top level applies to the whole module, also to the
+            // functions and classes declared before it (as in the reference implementation)
+            for (TCTree.TCStatementTree statement : node.statements) {
+                if (statement instanceof TCTree.TCUseTree) {
+                    globalUsePerformed = true;
+                    break;
+                }
+            }
             scan(node.imports, node.scope);
             scan(node.definitions, node.scope);
             inGlobalScope = true;
@@ -72,11 +80,15 @@ public class UsageApplier {
         }
 
         @Override
-        public Void visitLambda(TCTree.TCLambdaTree node, Scope unused) {
+        public Void visitLambda(TCTree.TCLambdaTree node, Scope scope) {
+            // the initializers of the closures are evaluated where the lambda is created
+            for (TCTree.TCClosureTree closure : node.closures)
+                scan(closure.initializer, scope);
             boolean prevInGlobalScope = inGlobalScope;
             inGlobalScope = false;
             boolean prevLocalUsePerformed = localUsePerformed;
-            super.visitLambda(node, node.scope);
+            scan(node.parameters, node.scope);
+            scan(node.body, node.scope);
             inGlobalScope = prevInGlobalScope;
             localUsePerformed = prevLocalUsePerformed;
             return null;
@@ -170,8 +182,14 @@ public class UsageApplier {
         public Void visitVariable(TCTree.TCVariableTree node, Scope scope) {
             
             if (globalUsePerformed || localUsePerformed){
-                node.sym = new Symbol.UnknownSymbol(node.name, node.location);
-                return null;
+                // names imported by a use directive are only known at runtime; names that are
+                // declared (e.g. local variables) are resolved statically, since a use directive
+                // must not import a name that is already declared (as in the reference implementation)
+                Symbol declared = scope.accept(new SimpleSymbolResolver(node.getName()));
+                if (declared == null) {
+                    node.sym = new Symbol.UnknownSymbol(node.name, node.location);
+                    return null;
+                }
             }
 
             boolean hasSuperClass = hasSuperClass(scope);
@@ -209,6 +227,9 @@ public class UsageApplier {
                     node.sym = new Symbol.Builtin(node.name, node.location);
                     return null;
                 }
+                else if (findInaccessibleOuterLocal(scope, node.name) != null) {
+                    throw Errors.canNotAccessOuterLocal(node.getName(), node.location);
+                }
                 else {
                     throw Errors.canNotFindSymbol(node.getName(), node.location);
                 }
@@ -217,8 +238,8 @@ public class UsageApplier {
             node.sym = sym;
 
             if (sym.owner == scope.enclosing){
-                // in current class
-                if (inSuperConstructorParams)
+                // in current class (static members exist before the object is constructed)
+                if (inSuperConstructorParams && !sym.modifiers.contains(Modifier.STATIC))
                     throw Errors.canNotUseBeforeConstructorCalled(node.location, node.name);
             }
             if (inStaticContext
@@ -287,8 +308,33 @@ public class UsageApplier {
             if (node.expression instanceof ThisTree){
                 Scope.ClassScope clsScope = scope.owner;
                 node.sym = clsScope.symbols.get(node.memberName);
+                if (node.sym == null && hasSuperClass(scope)) {
+                    // like in the reference implementation, 'this.x' also finds the
+                    // (non-private) members inherited from the super classes
+                    if (superClassIsImported(scope))
+                        return null; // resolved dynamically at runtime
+                    Symbol.ClassSymbol superSym = (Symbol.ClassSymbol) clsScope.sym.superClass;
+                    Symbol sym = superSym.subScope.accept(new SuperSymbolResolver(node.memberName));
+                    if (sym != null) {
+                        if (sym.modifiers.contains(Modifier.PRIVATE))
+                            throw Errors.memberIsNotVisible(node.location, Modifier.PRIVATE, node.memberName);
+                        sym = sym.clone();
+                        sym.inSuperClass = true;
+                        node.sym = sym;
+                    }
+                }
                 if (node.sym == null)
                     throw Errors.noSuchMemberFound(node.location, clsScope.sym.name, node.memberName);
+            }
+            return null;
+        }
+
+        @Override
+        public Void visitAssign(TCTree.TCAssignTree node, Scope scope) {
+            super.visitAssign(node, scope);
+            if (node.left instanceof TCTree.TCVariableTree variable
+                    && variable.sym != null && variable.sym.kind == Symbol.Kind.BUILTIN) {
+                throw Errors.canNotAssignToBuiltin(variable.name, variable.location);
             }
             return null;
         }
@@ -330,7 +376,9 @@ public class UsageApplier {
         public Symbol visitFunction(Scope.FunctionScope scope) {
             Symbol sym = scope.symbols.get(name);
             if (sym != null) return sym;
-            return scope.enclosing.accept(this);
+            // the local variables of enclosing functions are not accessible:
+            // continue with the next class, namespace or global scope
+            return skipEnclosingFunctionScopes(scope.enclosing).accept(this);
         }
 
         @Override
@@ -360,6 +408,36 @@ public class UsageApplier {
 
     }
 
+
+    /**
+     * Returns the first scope, starting at the given one, that does not belong to a function
+     * (local scopes of functions, function scopes and lambda scopes are skipped).
+     */
+    static Scope skipEnclosingFunctionScopes(Scope scope){
+        // the variables of enclosing blocks are local variables (also on the top level of
+        // a module, e.g. the variable of a for loop): only globals, class and namespace
+        // members can be accessed
+        while (scope != null && (scope.kind == Scope.Kind.LOCAL
+                || scope.kind == Scope.Kind.FUNCTION || scope.kind == Scope.Kind.LAMBDA))
+            scope = scope.enclosing;
+        return scope;
+    }
+
+    /**
+     * Finds a symbol that is declared in an enclosing function of the given function scope,
+     * i.e. a local variable that can not be accessed by the given function.
+     */
+    private static Symbol findInaccessibleOuterLocal(Scope scope, String name){
+        Scope s = scope;
+        boolean inNestedFunction = false;
+        for (; s != null && s.kind != Scope.Kind.CLASS && s.kind != Scope.Kind.GLOBAL; s = s.enclosing){
+            if (inNestedFunction && s.symbols.containsKey(name))
+                return s.symbols.get(name);
+            if (s.kind == Scope.Kind.FUNCTION || s.kind == Scope.Kind.LAMBDA)
+                inNestedFunction = true;
+        }
+        return null;
+    }
 
     private record SuperSymbolResolver(String name) implements Scope.Visitor<Symbol> {
 

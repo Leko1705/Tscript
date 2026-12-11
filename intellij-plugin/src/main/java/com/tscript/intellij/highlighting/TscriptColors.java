@@ -35,6 +35,8 @@ public final class TscriptColors {
     public static final TextAttributesKey STATIC_METHOD = createTextAttributesKey("TSCRIPT_STATIC_METHOD", DefaultLanguageHighlighterColors.STATIC_METHOD);
     /** print, exit, ...: lavender in dark and navy in light schemes by default, as builtins in PyCharm. */
     public static final TextAttributesKey BUILTIN_FUNCTION = createTextAttributesKey("TSCRIPT_BUILTIN_FUNCTION", DefaultLanguageHighlighterColors.PREDEFINED_SYMBOL);
+    /** Operator (dunder) functions like __str__, at their definitions and where they are used (as in Python). */
+    public static final TextAttributesKey OPERATOR_FUNCTION = createTextAttributesKey("TSCRIPT_OPERATOR_FUNCTION", DefaultLanguageHighlighterColors.INSTANCE_METHOD);
     public static final TextAttributesKey CLASS_NAME = createTextAttributesKey("TSCRIPT_CLASS_NAME", DefaultLanguageHighlighterColors.CLASS_NAME);
     /** String, Integer, ...: the same builtin color as the builtin functions by default, as in PyCharm. */
     public static final TextAttributesKey BUILTIN_TYPE = createTextAttributesKey("TSCRIPT_BUILTIN_TYPE", DefaultLanguageHighlighterColors.CLASS_REFERENCE);
@@ -44,6 +46,8 @@ public final class TscriptColors {
     public static final TextAttributesKey PARAMETER = createTextAttributesKey("TSCRIPT_PARAMETER", DefaultLanguageHighlighterColors.PARAMETER);
     /** The name of an explicitly named argument, {@code x} in {@code f(x = 1)}. Cyan by default, as in Kotlin. */
     public static final TextAttributesKey NAMED_ARGUMENT = createTextAttributesKey("TSCRIPT_NAMED_ARGUMENT", PARAMETER);
+    /** Unquoted dictionary keys in web-tscript mode (strings there): colored like named arguments (cyan). */
+    public static final TextAttributesKey WEB_DICTIONARY_KEY = createTextAttributesKey("TSCRIPT_WEB_DICTIONARY_KEY", NAMED_ARGUMENT);
     public static final TextAttributesKey LOCAL_VARIABLE = createTextAttributesKey("TSCRIPT_LOCAL_VARIABLE", DefaultLanguageHighlighterColors.LOCAL_VARIABLE);
     public static final TextAttributesKey GLOBAL_VARIABLE = createTextAttributesKey("TSCRIPT_GLOBAL_VARIABLE", DefaultLanguageHighlighterColors.GLOBAL_VARIABLE);
     public static final TextAttributesKey CONSTANT = createTextAttributesKey("TSCRIPT_CONSTANT", DefaultLanguageHighlighterColors.CONSTANT);

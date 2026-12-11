@@ -14,7 +14,7 @@ public enum Opcode {
     LOAD_VIRTUAL(2),
     LOAD_BUILTIN(2),
     SET_OWNER(0),
-    EXTEND(2),
+    EXTEND(3),
 
     LOAD_TYPE(2),
     BUILD_TYPE(2),
@@ -52,7 +52,7 @@ public enum Opcode {
     NEG(0), POS(0),
     GET_TYPE(0),
 
-    MAKE_ARRAY(1), MAKE_DICT(1), MAKE_RANGE(0),
+    MAKE_ARRAY(2), MAKE_DICT(2), MAKE_RANGE(0),
 
     GOTO(2),
     BRANCH_IF_TRUE(2), BRANCH_IF_FALSE(2),
@@ -73,6 +73,7 @@ public enum Opcode {
     USE_MEMBERS(0),
     LOAD_NAME(2),
     DUP(0),
+    PUSH_OBJECT(0),
 
     ;Opcode(int argc){
         this.b = (byte) this.ordinal();

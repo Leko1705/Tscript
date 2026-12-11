@@ -41,6 +41,8 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
             new AttributesDescriptor("Identifiers//Static method declaration", TscriptColors.STATIC_METHOD_DECLARATION),
             new AttributesDescriptor("Identifiers//Static method call", TscriptColors.STATIC_METHOD),
             new AttributesDescriptor("Identifiers//Builtin function", TscriptColors.BUILTIN_FUNCTION),
+            new AttributesDescriptor("Identifiers//Operator function (__str__)", TscriptColors.OPERATOR_FUNCTION),
+            new AttributesDescriptor("Identifiers//Unquoted dictionary key (web-tscript mode)", TscriptColors.WEB_DICTIONARY_KEY),
             new AttributesDescriptor("Identifiers//Class", TscriptColors.CLASS_NAME),
             new AttributesDescriptor("Identifiers//Builtin type", TscriptColors.BUILTIN_TYPE),
             new AttributesDescriptor("Identifiers//Namespace", TscriptColors.NAMESPACE),
@@ -64,6 +66,7 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
             entry("smd", TscriptColors.STATIC_METHOD_DECLARATION),
             entry("sm", TscriptColors.STATIC_METHOD),
             entry("bf", TscriptColors.BUILTIN_FUNCTION),
+            entry("of", TscriptColors.OPERATOR_FUNCTION),
             entry("cn", TscriptColors.CLASS_NAME),
             entry("bt", TscriptColors.BUILTIN_TYPE),
             entry("ns", TscriptColors.NAMESPACE),
@@ -130,9 +133,10 @@ public class TscriptColorSettingsPage implements ColorSettingsPage {
                     constructor(<p>radius</p> = 1.5) : super("circle") {
                         this.<f>radius</f> = <p>radius</p>;
                     }
-                    overridden function <md>area</md>() {
+                    overridden function <md>area</md>(): <bt>Real</bt> {
                         return 3.14159 * <ns>geometry</ns>.<fc>square</fc>(<f>radius</f>);
                     }
+                    operator function <of>__str__</of>() { return "circle " + <f>radius</f>; }
                 }
 
                 function <fd>main</fd>() {

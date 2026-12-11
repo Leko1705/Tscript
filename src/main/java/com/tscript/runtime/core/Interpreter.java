@@ -81,9 +81,9 @@ public interface Interpreter extends Environment {
 
     void getType();
 
-    void makeArray(byte size);
+    void makeArray(int size);
 
-    void makeDict(byte size);
+    void makeDict(int size);
 
     void makeRange();
 
@@ -127,7 +127,10 @@ public interface Interpreter extends Environment {
 
     void dup();
 
-    void extend(byte b1, byte b2);
+    void extend(byte b1, byte b2, byte flags);
+
+    /** Pushes the object 'this' refers to: the complete object, even in the code of a super class. */
+    void pushObject();
 
     /**
      * Called when an error is reported that no frame of the thread catches, before the

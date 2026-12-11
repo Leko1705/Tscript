@@ -23,7 +23,10 @@ import java.util.concurrent.Callable;
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
-        new CommandLine(new tscript()).execute(args);
+        int exitCode = new CommandLine(new tscript()).execute(args);
+        // keep the drawings of canvas and turtle visible until their window is closed
+        com.tscript.runtime.view.GraphicsContext.awaitWindowsClosed();
+        System.exit(exitCode);
     }
 
     @CommandLine.Option(names = {"-p", "--project"}, description = "project file to execute", paramLabel = "project file")

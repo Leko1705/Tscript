@@ -25,6 +25,13 @@ public class Lt extends BinaryOp {
         if (lhs instanceof Int l && rhs instanceof Int r) {
             return tool.builder().bool(l.value < r.value);
         }
+        if (lhs instanceof Str l && rhs instanceof Str r) {
+            // strings are ordered lexicographically (see TNIUtils.order)
+            return tool.builder().bool(l.value.compareTo(r.value) < 0);
+        }
+        if (lhs instanceof NullValue && rhs instanceof NullValue) {
+            return tool.builder().bool(false);
+        }
         if (tool.isNumericLiteral(lhs) && tool.isNumericLiteral(rhs)) {
             return tool.builder().bool(tool.asDouble(lhs) < tool.asDouble(rhs));
         }

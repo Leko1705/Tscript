@@ -46,7 +46,7 @@ public class SymbolResolver {
         @Override
         public Void visitFunction(TCFunctionTree node, Scope scope) {
             Set<Modifier> modifiers = getModifiers(node, scope);
-            node.sym = new FunctionSymbol(node.name, modifiers, scope, index(modifiers), node.location);
+            node.sym = new FunctionSymbol(node.name, modifiers, scope, functionIndex(modifiers), node.location);
             putIfAbsent(node, scope, node.sym);
             int prevNextAddress = nextAddress;
             nextAddress = 0;
@@ -224,10 +224,14 @@ public class SymbolResolver {
         }
 
 
-        private int index(Set<Modifier> modifiers){
+        private int functionIndex(Set<Modifier> modifiers){
             if (modifiers != null && modifiers.contains(Modifier.ABSTRACT))
                 return 0; // never used in imageKey of abstract methods
+            return index(modifiers);
+        }
 
+        private int index(Set<Modifier> modifiers){
+            // note: abstract classes need an address like any other class
             if (modifiers != null && modifiers.contains(Modifier.STATIC))
                 return staticAddress++;
             else

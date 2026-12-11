@@ -35,7 +35,8 @@ public class TscriptUnusedVariableInspection extends LocalInspectionTool {
                 PsiElement scope = TscriptPsiUtil.getLocalScopeOwner(variable);
                 PsiElement id = variable.getNameIdentifier();
                 if (scope == null || id == null) return;
-                if (ReferencesSearch.search(variable, new LocalSearchScope(scope)).findFirst() == null) {
+                if (ReferencesSearch.search(variable, new LocalSearchScope(scope)).findFirst() == null
+                        && TscriptPsiUtil.implicitCaptures(variable).isEmpty()) {
                     holder.registerProblem(id, "Variable '" + variable.getName() + "' is never used",
                             ProblemHighlightType.LIKE_UNUSED_SYMBOL, fixes(variable));
                 }

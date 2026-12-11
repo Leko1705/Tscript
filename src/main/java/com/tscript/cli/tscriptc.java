@@ -1,5 +1,9 @@
 package com.tscript.cli;
 
+import com.tscript.compiler.source.utils.CompileException;
+import com.tscript.projectfile.ProjectFileRunner;
+import java.util.List;
+
 import com.tscript.compiler.tools.SupportedTools;
 import com.tscript.compiler.tools.Tool;
 import com.tscript.compiler.tools.ToolFactory;
@@ -19,7 +23,7 @@ import java.util.stream.Stream;
 public class tscriptc implements Callable<Integer> {
 
     public static void main(String[] args) {
-        new CommandLine(new tscriptc()).execute(args);
+        System.exit(new CommandLine(new tscriptc()).execute(args));
     }
 
     @CommandLine.Option(names = {"-f", "--file"}, description = "input file", paramLabel = "file or directory", required = true)
@@ -100,13 +104,19 @@ public class tscriptc implements Callable<Integer> {
     }
 
     private int compileDirectory(File dir, File out, ToolRunner tool, String[] args) {
+        List<Path> files;
         try(Stream<Path> stream = Files.walk(dir.toPath())) {
-            stream.forEach(path -> compileFile(path.toFile(), out, tool, args));
+            files = stream.filter(path -> path.toFile().getName().endsWith(".tscript")).sorted().toList();
         } catch (IOException e) {
             System.err.println(e.getMessage());
             return -1;
         }
-        return 0;
+        int exitCode = 0;
+        for (Path path : files) {
+            if (compileFile(path.toFile(), out, tool, args) != 0)
+                exitCode = 1;
+        }
+        return exitCode;
     }
 
     private int compileFile(File file, File out, ToolRunner tool, String[] args) {
@@ -117,9 +127,14 @@ public class tscriptc implements Callable<Integer> {
             toolArgs = java.util.Arrays.copyOf(toolArgs, toolArgs.length + 2);
             toolArgs[toolArgs.length - 2] = "--source";
             toolArgs[toolArgs.length - 1] = file.getAbsolutePath();
-            tool.run(new FileInputStream(file), new FileOutputStream(outPath), toolArgs);
+            try (InputStream in = new FileInputStream(file); OutputStream o = new FileOutputStream(outPath)) {
+                tool.run(in, o, toolArgs);
+            }
             return 0;
-        } catch (FileNotFoundException e) {
+        } catch (CompileException e) {
+            ProjectFileRunner.reportCompileError(file, e);
+            return 1;
+        } catch (IOException e) {
             System.err.println(e.getMessage());
             return -1;
         }

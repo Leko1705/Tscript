@@ -42,7 +42,10 @@ public abstract class Function implements Callable {
 
     @Override
     public  String getDisplayName() {
-        return "Function<" + getName() + ">";
+        // as in the reference implementation: <Function name>
+        String name = getName();
+        if (name == null || name.startsWith("Lambda@")) return "<Function anonymous>";
+        return "<Function " + name + ">";
     }
 
     @Override

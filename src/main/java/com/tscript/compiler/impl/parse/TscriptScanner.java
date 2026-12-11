@@ -19,9 +19,12 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     private final Set<Character> OCTAL_DIGITS = Set.of('0', '1', '2', '3', '4', '5', '6', '7');
     private final Set<Character> DECIMAL_DIGITS = Set.of('0', '1', '2', '3', '4', '5', '6', '7', '8', '9');
     private final Set<Character> HEX_DIGITS =
-            Set.of('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F');
+            Set.of('0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+                    'A', 'B', 'C', 'D', 'E', 'F', 'a', 'b', 'c', 'd', 'e', 'f');
 
     private int line = 1;
+    /** the file being scanned if it is not the compiled file itself (an included file), else null */
+    private String file;
 
     private int startPos = 0, endPos = 0;
 
@@ -29,6 +32,11 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     private final UnicodeReader reader;
 
     private final Deque<Token<TscriptTokenType>> queue = new ArrayDeque<>();
+
+    /** Marks the locations of all tokens as located in the given (included) file. */
+    public void setFile(String file) {
+        this.file = file;
+    }
 
     public TscriptScanner(UnicodeReader reader) {
         this.reader = reader;
@@ -76,12 +84,12 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
 
 
     private Location createLocation(){
-        return new Location(startPos, endPos, line);
+        return new Location(startPos, endPos, line, file);
     }
 
     private Token<TscriptTokenType> getEOF(){
         int start = endPos != 0 ? endPos-1 : 0;
-        return new SimpleToken<>(new Location(start, endPos, line), null, TscriptTokenType.EOF);
+        return new SimpleToken<>(new Location(start, endPos, line, file), null, TscriptTokenType.EOF);
     }
 
     private Token<TscriptTokenType> scan(){
@@ -102,7 +110,7 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
         Token<TscriptTokenType> token = scanSpecial();
         if (token != null) return token;
 
-        Location location = new Location(endPos-1, endPos, line);
+        Location location = new Location(endPos-1, endPos, line, file);
         char c = consumeChar();
         throw  Errors.unexpectedToken(location, c);
     }
@@ -118,37 +126,29 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     }
 
     private void skipWhitespaceAndComments(){
-        char c = peekChar();
-        while (Character.isWhitespace(c) || c == '#') {
-            while (Character.isWhitespace(c)) {
-                c = consumeChar();
-                if (c == '\n') line++;
-                c = peekChar();
-            }
-            if (c == '#') {
+        while (reader.hasNext()) {
+            char c = peekChar();
+            if (Character.isWhitespace(c)) {
                 consumeChar();
-                c = consumeChar();
-                if (c == '*'){
-                    c = consumeChar();
-                    while (reader.hasNext()){
-                        if (c == '*'){
-                            c = consumeChar();
-                            if (c == '#'){
-                                c = peekChar();
-                                break;
-                            }
-                        }
-                        else if (c == '\n')
-                            line++;
-                        c = consumeChar();
-                    }
+                if (c == '\n') line++;
+                continue;
+            }
+            if (c != '#') break;
+            consumeChar();
+            if (reader.hasNext() && peekChar() == '*') {
+                // block comment #* ... *#
+                consumeChar();
+                char previous = 0;
+                while (reader.hasNext()) {
+                    char d = consumeChar();
+                    if (d == '\n') line++;
+                    if (previous == '*' && d == '#') break;
+                    previous = d;
                 }
-                else {
-                    do {
-                        consumeChar();
-                    }
-                    while (reader.hasNext() && (c = peekChar()) != '\n');
-                }
+            }
+            else {
+                // line comment: up to (not including) the end of the line
+                while (reader.hasNext() && peekChar() != '\n') consumeChar();
             }
         }
         startPos = endPos;
@@ -157,7 +157,7 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     private Token<TscriptTokenType> scanSpecial(){
         char c = peekChar();
         return switch (c){
-            case '[', ']', '(', ')', '{', '}', ';', ',', ':' -> {
+            case '[', ']', '(', ')', '{', '}', ';', ',', ':', '|' -> {
                 consumeChar();
                 String lexeme = Character.toString(c);
                 yield new SimpleToken<>(createLocation(), lexeme, TscriptTokenType.fromLexeme(lexeme));
@@ -192,14 +192,6 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
         else if (c == '/' && peekChar() == '/') {
             lexeme += consumeChar();
         }
-        else if (c == '+' && peekChar() == '+') {
-            consumeChar();
-            return new SimpleToken<>(createLocation(), "++", TscriptTokenType.PLUS_PLUS);
-        }
-        else if (c == '-' && peekChar() == '-') {
-            consumeChar();
-            return new SimpleToken<>(createLocation(), "--", TscriptTokenType.MINUS_MINUS);
-        }
 
         if (peekChar() == '=')
             lexeme += consumeChar();
@@ -216,7 +208,8 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
         StringBuilder buffer = new StringBuilder();
         char c = peekChar();
 
-        while (Character.isLetter(c) || c == '_'){
+        // the first character is a letter or '_' (see nextIsLetter), the following ones may also be digits
+        while (Character.isLetterOrDigit(c) || c == '_'){
             buffer.append(c);
             consumeChar();
             if (!reader.hasNext()) break;
@@ -232,37 +225,57 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
     }
 
     private Token<TscriptTokenType> scanString(){
-        consumeChar();
+        consumeChar(); // opening quote
         StringBuilder buffer = new StringBuilder();
-        char c;
 
-        do {
-            char next = scanNextStringChar();
-            if (next == '"')
-                return new SimpleToken<>(createLocation(), buffer.toString(), TscriptTokenType.STRING);
-            buffer.append(next);
+        while (true) {
             if (!reader.hasNext())
-                throw Errors.missingSymbol(new Location(endPos-1, endPos, line), "\"");
-            c = peekChar();
-        } while (c != '"');
-
-        consumeChar();
-
-        return new SimpleToken<>(createLocation(), buffer.toString(), TscriptTokenType.STRING);
+                throw Errors.missingSymbol(new Location(Math.max(0, endPos-1), endPos, line, file), "\"");
+            char c = peekChar();
+            if (c == '\n' || c == '\r')
+                throw Errors.unterminatedString(new Location(startPos, endPos, line, file));
+            consumeChar();
+            if (c == '"')
+                return new SimpleToken<>(createLocation(), buffer.toString(), TscriptTokenType.STRING);
+            if (c == '\\')
+                buffer.append(scanEscapeSequence());
+            else
+                buffer.append(c);
+        }
     }
 
-    private char scanNextStringChar() {
+    /**
+     * Scans the part of an escape sequence after the backslash:
+     * {@code \\ \" \/ \b \f \n \r \t} and {@code \\uXXXX} (four hex digits).
+     */
+    private char scanEscapeSequence() {
+        if (!reader.hasNext())
+            throw Errors.missingSymbol(new Location(Math.max(0, endPos-1), endPos, line, file), "\"");
+        int escapeStart = endPos - 1;
         char c = consumeChar();
-        if (c == '\\'){
-            c = consumeChar();
-            if (c == 'n') c = '\n';
-            else if (c == 'b') c = '\b';
-            else if (c == 't') c = '\t';
-            else if (c != '\\' && c != '"') {
-                throw Errors.invalidEscapeCharacter(new Location(endPos-1, startPos, line));
+        return switch (c) {
+            case '\\' -> '\\';
+            case '"' -> '"';
+            case '/' -> '/';
+            case 'b' -> '\b';
+            case 'f' -> '\f';
+            case 'n' -> '\n';
+            case 'r' -> '\r';
+            case 't' -> '\t';
+            case 'u' -> {
+                int code = 0;
+                for (int i = 0; i < 4; i++) {
+                    char d = peekChar();
+                    int digit = Character.digit(d, 16);
+                    if (digit < 0 || !reader.hasNext())
+                        throw Errors.invalidUnicodeEscape(new Location(escapeStart, endPos, line, file));
+                    consumeChar();
+                    code = code * 16 + digit;
+                }
+                yield (char) code;
             }
-        }
-        return c;
+            default -> throw Errors.invalidEscapeCharacter(new Location(escapeStart, endPos, line, file), c);
+        };
     }
 
     private boolean nextIsNumeric(){
@@ -291,8 +304,9 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
         while (radixSet.contains(c) || c == '_' || c == '.'){
 
             if (c == '_'){
-                consume();
+                consumeChar();
                 c = peekChar();
+                continue;
             }
 
             if (c == '.'){
@@ -308,6 +322,23 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
             c = peekChar();
         }
 
+        if (radixSet == DECIMAL_DIGITS && (c == 'e' || c == 'E')) {
+            // exponent: 1e3, 2.5E-3
+            buffer.append(consumeChar());
+            c = peekChar();
+            if (c == '+' || c == '-') {
+                buffer.append(consumeChar());
+                c = peekChar();
+            }
+            if (!DECIMAL_DIGITS.contains(c))
+                throw Errors.missingExponentDigits(createLocation());
+            while (DECIMAL_DIGITS.contains(c)) {
+                buffer.append(consumeChar());
+                c = peekChar();
+            }
+            return new SimpleToken<>(createLocation(), buffer.toString(), TscriptTokenType.FLOAT);
+        }
+
         return completeToNumericToken(buffer, fractionFound, radixSet);
     }
 
@@ -317,14 +348,18 @@ public class TscriptScanner implements Lexer<TscriptTokenType> {
         if(radixSet == DECIMAL_DIGITS && fractionFound)
             return new SimpleToken<>(location, buffer.toString(), TscriptTokenType.FLOAT);
 
-        int radix = radixSet.size();
-        try {
-            int parsed = Integer.parseInt(buffer.toString(), radix);
-            return new SimpleToken<>(location, Integer.toString(parsed), TscriptTokenType.INTEGER);
-        }catch (NumberFormatException e){
-            BigInteger parsed = new BigInteger(buffer.toString(), radix);
-            return new SimpleToken<>(location, parsed.toString(), TscriptTokenType.FLOAT);
+        int radix = radixSet == HEX_DIGITS ? 16 : radixSet.size();
+        BigInteger parsed = new BigInteger(buffer.toString(), radix);
+        if (radixSet == DECIMAL_DIGITS) {
+            // as in the reference implementation, decimal integer literals must fit into 32 bits
+            if (parsed.compareTo(BigInteger.valueOf(Integer.MAX_VALUE)) > 0)
+                throw Errors.integerLiteralTooLarge(location);
+            return new SimpleToken<>(location, parsed.toString(), TscriptTokenType.INTEGER);
         }
+        // binary, octal and hexadecimal literals describe the 32 bits of the integer: 0xFFFFFFFF is -1
+        if (parsed.bitLength() > 32)
+            throw Errors.integerLiteralTooLarge(location);
+        return new SimpleToken<>(location, Integer.toString(parsed.intValue()), TscriptTokenType.INTEGER);
     }
 
     private char scanDigit(Set<Character> radixSet){

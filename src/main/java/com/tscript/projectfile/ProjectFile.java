@@ -1,5 +1,6 @@
 package com.tscript.projectfile;
 
+import com.tscript.runtime.tni.NativeClass;
 import com.tscript.runtime.tni.NativeFunction;
 
 import java.io.File;
@@ -32,8 +33,16 @@ public class ProjectFile {
                         if (split.length != 2) throw new Exception();
                         String included = split[1];
                         Class<?> clazz = Class.forName(included);
+                        if (NativeClass.class.isAssignableFrom(clazz)) {
+                            NativeClass nativeClass = (NativeClass) clazz.getConstructor().newInstance();
+                            if (projectFile.nativeClasses.containsKey(nativeClass.getName())) {
+                                throw new Exception("native class '" + nativeClass.getName() + "' already loaded");
+                            }
+                            projectFile.nativeClasses.put(nativeClass.getName(), nativeClass);
+                            continue;
+                        }
                         if (!NativeFunction.class.isAssignableFrom(clazz)) {
-                            throw new Exception("included class " + included + " is not a native function");
+                            throw new Exception("included class " + included + " is neither a native function nor a native class");
                         }
                         NativeFunction nativeFunction = (NativeFunction) clazz.getConstructor().newInstance();
                         if (projectFile.natives.containsKey(nativeFunction.getName())) {
@@ -69,6 +78,11 @@ public class ProjectFile {
                         if (split.length != 2) throw new Exception();
                         File root = new File(split[1]);
                         projectFile.roots.add(root);
+                    }
+                    case "checkstyle" -> {
+                        if (split.length != 2 || !(split[1].equalsIgnoreCase("on") || split[1].equalsIgnoreCase("off")))
+                            throw new Exception("'on' or 'off' expected for flag 'checkstyle'");
+                        projectFile.checkstyle = split[1].equalsIgnoreCase("on");
                     }
                     case "jit" -> {
                         try {
@@ -125,7 +139,9 @@ public class ProjectFile {
                     }
                 }
                 else if (file.getAbsolutePath().endsWith(".tscript")) {
-                    projectFile.sourcePaths.add(file.toPath().getParent().toAbsolutePath().toString());
+                    String directory = file.toPath().getParent().toAbsolutePath().toString();
+                    projectFile.sourcePaths.add(directory);
+                    projectFile.packageSourcePaths.add(directory);
                 }
                 else if (file.getAbsolutePath().endsWith(".tscriptc")) {
                     projectFile.roots.add(file.toPath().getParent().toAbsolutePath().toFile());
@@ -161,11 +177,19 @@ public class ProjectFile {
             }
             actual.natives.put(entry.getKey(), entry.getValue());
         }
+        for (Map.Entry<String, NativeClass> entry : merged.nativeClasses.entrySet()) {
+            if (actual.nativeClasses.containsKey(entry.getKey())){
+                throw new Exception("native class '" + entry.getKey() + "' already loaded");
+            }
+            actual.nativeClasses.put(entry.getKey(), entry.getValue());
+        }
     }
 
 
 
     private final Map<String, NativeFunction> natives = new HashMap<>();
+
+    private final Map<String, NativeClass> nativeClasses = new HashMap<>();
 
     private final Set<String> sourcePaths = new HashSet<>();
 
@@ -179,6 +203,11 @@ public class ProjectFile {
 
     private boolean jitEnabled = true;
 
+    private boolean checkstyle = false;
+
+    /** the source directories of packages (e.g. the tdk), they are not style checked */
+    private final Set<String> packageSourcePaths = new HashSet<>();
+
     /** the project files of packages that were loaded already */
     private Set<File> loaded = new HashSet<>();
 
@@ -186,6 +215,14 @@ public class ProjectFile {
 
     public NativeFunction getNative(String name) {
         return natives.get(name);
+    }
+
+    /**
+     * @param name the name of a native class, as declared in Tscript ({@code native class Name})
+     * @return its Java implementation or null
+     */
+    public NativeClass getNativeClass(String name) {
+        return nativeClasses.get(name);
     }
 
     public File[] getRoots() {
@@ -210,5 +247,15 @@ public class ProjectFile {
 
     public boolean isJitEnabled() {
         return jitEnabled;
+    }
+
+    /** Whether the coding style of the sources is checked ({@code checkstyle on}), as the reference implementation can. */
+    public boolean isCheckstyleEnabled() {
+        return checkstyle;
+    }
+
+    /** Whether the source directory belongs to a package (and not to the project itself). */
+    public boolean isPackageSourcePath(String path) {
+        return packageSourcePaths.contains(path) || packageSourcePaths.contains(Path.of(path).toAbsolutePath().toString());
     }
 }

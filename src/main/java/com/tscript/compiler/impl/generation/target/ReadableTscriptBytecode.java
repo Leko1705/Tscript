@@ -44,6 +44,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
         write("magic: 0xDEAD");
         write("module-name: " + file.getModuleName());
         if (!file.getSourceFile().isEmpty()) write("source: " + file.getSourceFile());
+        for (int i = 0; i < file.getIncludedFiles().size(); i++)
+            write("included file " + (i + 1) + ": " + file.getIncludedFiles().get(i));
         write("minor: " + file.getVersion().getMinor());
         write("major: " + file.getVersion().getMajor());
         write("entrypoint: " + file.getEntryPoint());
@@ -262,7 +264,7 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
 
     @Override
     public void writePutClosure(Extend inst) {
-        writeInst("EXTEND " + inst.address);
+        writeInst("EXTEND " + inst.address + " " + inst.visibility.name().toLowerCase() + (inst.mutable ? " mutable" : ""));
     }
 
     @Override
@@ -372,7 +374,9 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
 
     @Override
     public void writeNewLine(NewLine inst) {
-        writeInst("NEW_LINE " + inst.line);
+        int line = inst.line & ((1 << com.tscript.compiler.impl.generation.gen.CompFile.LINE_BITS) - 1);
+        int file = inst.line >>> com.tscript.compiler.impl.generation.gen.CompFile.LINE_BITS;
+        writeInst("NEW_LINE " + line + (file == 0 ? "" : " (included file " + file + ")"));
     }
 
     @Override
@@ -413,6 +417,11 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     @Override
     public void writePushThis(PushThis inst) {
         writeInst("PUSH_THIS");
+    }
+
+    @Override
+    public void writePushObject(PushObject inst) {
+        writeInst("PUSH_OBJECT");
     }
 
     @Override

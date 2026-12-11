@@ -41,6 +41,11 @@ public class TscriptAnnotator implements Annotator {
                     .range(TextRange.from(element.getTextRange().getEndOffset(), 0)).afterEndOfLine().create();
             return;
         }
+        if (type == TscriptTokenTypes.IN) {
+            // 'in' is a weak keyword: lexed as identifier, it is a keyword only in for loops (where the parser marks it)
+            highlight(holder, element, TscriptColors.KEYWORD);
+            return;
+        }
         if (type == TscriptElementTypes.VISIBILITY_LABEL) {
             highlight(holder, element.getFirstChild(), TscriptColors.VISIBILITY_LABEL);
             return;
@@ -65,6 +70,8 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
         if (element instanceof TscriptReferenceExpression || element instanceof TscriptSuperExpression) {
+            // web-tscript: an unquoted key is a string (colored by the web mode annotator)
+            if (com.tscript.intellij.web.TscriptWebModeSettings.isWebDictionaryKey(element)) return;
             annotateReference((TscriptPsiElement) element, holder);
             return;
         }
@@ -111,18 +118,20 @@ public class TscriptAnnotator implements Annotator {
     }
 
     /** The color of a declaration's own name: unlike usages, static method declarations are not italic. */
-    static @Nullable TextAttributesKey declarationColorOf(PsiElement declaration) {
+    public static @Nullable TextAttributesKey declarationColorOf(PsiElement declaration) {
         if (declaration instanceof TscriptFunctionDeclaration function && function.isMethod() && function.isStatic()) {
             return TscriptColors.STATIC_METHOD_DECLARATION;
         }
         return colorOf(declaration, false);
     }
 
-    static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {
+    public static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {
         if (target == null) return null;
         boolean builtin = TscriptBuiltins.isBuiltinsFile(target.getContainingFile());
         if (target instanceof TscriptFunctionDeclaration function) {
-            if (builtin && !function.isMethod()) return TscriptColors.BUILTIN_FUNCTION;
+            if (isOperatorFunctionName(function.getName())) return TscriptColors.OPERATOR_FUNCTION;
+            // only the functions on the top level of the prelude are builtins (print, but not math.sqrt)
+            if (builtin && function.getParent() instanceof PsiFile) return TscriptColors.BUILTIN_FUNCTION;
             if (function.isMethod()) {
                 if (function.isStatic()) return TscriptColors.STATIC_METHOD;
                 return called ? TscriptColors.METHOD_CALL : TscriptColors.METHOD_DECLARATION;
@@ -161,7 +170,17 @@ public class TscriptAnnotator implements Annotator {
         PsiElement nameElement = element instanceof TscriptReferenceExpression r ? r.getReferenceNameElement()
                 : ((TscriptSuperExpression) element).getReferenceNameElement();
         boolean called = element.getParent() instanceof TscriptCallExpression call && call.getCallee() == element;
-        highlight(holder, nameElement, colorOf(target, called));
+        TextAttributesKey color = colorOf(target, called);
+        // operator functions are colored also where they can not be resolved (x.__str__() with an unknown x)
+        if (target == null && nameElement != null && isOperatorFunctionName(nameElement.getText())) color = TscriptColors.OPERATOR_FUNCTION;
+        if (target == null && nameElement != null && TscriptTypeHint.ANY.equals(nameElement.getText()) && TscriptTypeHint.isInTypeHint(element))
+            color = TscriptColors.BUILTIN_TYPE;
+        highlight(holder, nameElement, color);
+    }
+
+    /** Names of operator functions (and other "dunder" names): __str__. */
+    public static boolean isOperatorFunctionName(@Nullable String name) {
+        return name != null && name.length() > 4 && name.startsWith("__") && name.endsWith("__");
     }
 
     private static void annotateString(PsiElement element, AnnotationHolder holder) {
@@ -179,11 +198,26 @@ public class TscriptAnnotator implements Annotator {
             if (i + 1 >= text.length()) break;
             char c = text.charAt(i + 1);
             TextRange range = TextRange.from(start + i, 2);
-            if (c == 'n' || c == 'b' || c == 't' || c == '\\' || c == '"') {
+            if (c == 'u') {
+                // \\uXXXX with four hexadecimal digits
+                int digits = 0;
+                while (digits < 4 && i + 2 + digits < end && Character.digit(text.charAt(i + 2 + digits), 16) >= 0) digits++;
+                range = TextRange.from(start + i, 2 + digits);
+                if (digits == 4) {
+                    holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(TscriptColors.VALID_ESCAPE).create();
+                }
+                else {
+                    holder.newAnnotation(HighlightSeverity.ERROR, "Invalid unicode escape sequence: \\u must be followed by four hexadecimal digits")
+                            .range(range).textAttributes(TscriptColors.INVALID_ESCAPE).create();
+                }
+                i += 1 + digits;
+                continue;
+            }
+            if (c == 'n' || c == 'b' || c == 't' || c == 'r' || c == 'f' || c == '/' || c == '\\' || c == '"') {
                 holder.newSilentAnnotation(HighlightSeverity.INFORMATION).range(range).textAttributes(TscriptColors.VALID_ESCAPE).create();
             }
             else {
-                holder.newAnnotation(HighlightSeverity.ERROR, "Invalid escape sequence (valid are \\n, \\t, \\b, \\\\ and \\\")")
+                holder.newAnnotation(HighlightSeverity.ERROR, "Invalid escape sequence (valid are \\\\, \\\", \\/, \\b, \\f, \\n, \\r, \\t and \\uXXXX)")
                         .range(range).textAttributes(TscriptColors.INVALID_ESCAPE).create();
             }
             i++;

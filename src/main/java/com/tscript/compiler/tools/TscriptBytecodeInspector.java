@@ -21,7 +21,7 @@ public class TscriptBytecodeInspector implements Compiler {
 
         try {
             TscriptParser parser = TscriptParser.getDefaultSetup(in);
-            TCTree tree = parser.parseProgram();
+            TCTree tree = com.tscript.compiler.impl.parse.IncludeResolver.resolve(parser.parseProgram(), TscriptCompiler.sourceFile(args));
 
             check(tree);
 
@@ -33,7 +33,7 @@ public class TscriptBytecodeInspector implements Compiler {
         catch (CompileException e){
             // rethrow the exception in order to hide
             // core compiler logic
-            throw new CompileException(e.message, e.location, e.phase);
+            throw new CompileException(e.message, e.location, e.phase, e.file);
         }
         catch (Exception e) {
             throw new InternalToolException(e);

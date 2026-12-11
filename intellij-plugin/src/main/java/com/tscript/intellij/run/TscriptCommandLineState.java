@@ -82,6 +82,14 @@ public class TscriptCommandLineState extends CommandLineState {
         parameters.add("-Dstdout.encoding=UTF-8");
         parameters.add("-Dstderr.encoding=UTF-8");
         if (!StringUtil.isEmptyOrSpaces(configuration.getVmOptions())) parameters.addParametersString(configuration.getVmOptions());
+        // canvas and turtle are shown in the "Tscript Graphics" tool window
+        try {
+            int port = com.tscript.intellij.graphics.TscriptGraphicsService.getInstance(configuration.getProject()).getPort();
+            parameters.add("-D" + com.tscript.runtime.view.GraphicsContext.VIEW_PORT_PROPERTY + "=" + port);
+        }
+        catch (java.io.IOException e) {
+            // the graphics are shown in a window of the program instead
+        }
 
         String classpath = runtimeClasspath();
         if (!StringUtil.isEmptyOrSpaces(configuration.getAdditionalClasspath())) {

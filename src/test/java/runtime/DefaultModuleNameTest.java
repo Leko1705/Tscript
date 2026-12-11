@@ -13,7 +13,8 @@ public class DefaultModuleNameTest {
     public void defaultNames() {
         Assertions.assertEquals("main", TscriptCompiler.defaultModuleName("/project/src/main.tscript"));
         Assertions.assertEquals("my_lib", TscriptCompiler.defaultModuleName("my_lib.tscript"));
-        Assertions.assertNull(TscriptCompiler.defaultModuleName("lib2.tscript"), "digits are no identifier letters");
+        Assertions.assertEquals("lib2", TscriptCompiler.defaultModuleName("lib2.tscript"), "identifiers may contain digits");
+        Assertions.assertNull(TscriptCompiler.defaultModuleName("2lib.tscript"), "identifiers do not start with a digit");
         Assertions.assertNull(TscriptCompiler.defaultModuleName("my-lib.tscript"));
         Assertions.assertNull(TscriptCompiler.defaultModuleName("class.tscript"), "keywords are no names");
         Assertions.assertNull(TscriptCompiler.defaultModuleName(null));

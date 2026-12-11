@@ -18,7 +18,10 @@ public final class NativeConfirm extends NativeFunction {
 
     @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
-        int dialogResult = JOptionPane.showConfirmDialog(null, TNIUtils.toString(env, arguments.get(0)));
+        String message = TNIUtils.toString(env, arguments.get(0));
+        if (message == null) return null;
+        if (Dialogs.useConsole()) return TBoolean.of(Dialogs.confirm(env, message));
+        int dialogResult = JOptionPane.showConfirmDialog(null, message, "Tscript", JOptionPane.YES_NO_OPTION);
         if(dialogResult == JOptionPane.YES_OPTION){
             return TBoolean.TRUE;
         }

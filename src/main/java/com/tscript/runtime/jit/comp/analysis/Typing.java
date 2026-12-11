@@ -163,7 +163,9 @@ public class Typing {
 
         @Override
         public IRType visitPow(Pow node, Void unused) {
-            return arithmetic(node);
+            // Integer ^ Integer is an Integer or (for negative exponents) a Real: only known for Reals
+            IRType l = type(node.getLeft()), r = type(node.getRight());
+            return isNumeric(l) && isNumeric(r) && (l == REAL || r == REAL) ? REAL : UNKNOWN;
         }
 
         @Override

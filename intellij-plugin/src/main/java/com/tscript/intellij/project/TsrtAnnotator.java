@@ -40,7 +40,7 @@ public class TsrtAnnotator implements Annotator {
         checkDuplicate(entry, command, commandElement, holder);
 
         switch (command) {
-            case JIT -> {
+            case JIT, CHECKSTYLE -> {
                 if (!argument.equalsIgnoreCase("on") && !argument.equalsIgnoreCase("off")) {
                     holder.newAnnotation(HighlightSeverity.ERROR, "'on' or 'off' expected").range(argumentElement).create();
                 }

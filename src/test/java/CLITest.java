@@ -36,10 +36,10 @@ public class CLITest {
 
 
     private void runTscriptc(String... args){
-        tscriptc.main(args);
+        org.junit.jupiter.api.Assertions.assertEquals(0, new picocli.CommandLine(new tscriptc()).execute(args));
     }
 
     private void runTscriptRunner(String... args){
-        tscript.main(args);
+        org.junit.jupiter.api.Assertions.assertEquals(0, new picocli.CommandLine(new tscript()).execute(args));
     }
 }

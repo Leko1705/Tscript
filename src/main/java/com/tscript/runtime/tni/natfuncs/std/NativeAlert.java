@@ -18,7 +18,10 @@ public final class NativeAlert extends NativeFunction {
 
     @Override
     public TObject evaluate(Environment env, List<TObject> arguments) {
-        JOptionPane.showMessageDialog(null, TNIUtils.toString(env, arguments.get(0)));
+        String message = TNIUtils.toString(env, arguments.get(0));
+        if (message == null) return null;
+        if (Dialogs.useConsole()) Dialogs.alert(env, message);
+        else JOptionPane.showMessageDialog(null, message);
         return Null.INSTANCE;
     }
 }

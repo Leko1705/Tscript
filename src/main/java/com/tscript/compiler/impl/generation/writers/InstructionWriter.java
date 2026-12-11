@@ -108,6 +108,8 @@ public interface InstructionWriter {
 
     void writePushThis(PushThis inst);
 
+    void writePushObject(PushObject inst);
+
     void writeReturn(Return inst);
 
     void writeSetOwner(SetOwner inst);

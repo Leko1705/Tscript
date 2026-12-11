@@ -47,10 +47,23 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
 
     /** No false positives: the sources of the repository are valid Tscript. */
     public void testRepositorySourcesHaveNoErrors() throws IOException {
+        int n = 0;
         for (Path source : TscriptTestUtil.repositorySources()) {
             // the prelude keeps its path: native classes are only allowed there
             String path = source.endsWith(Prelude.RESOURCE) ? Prelude.RESOURCE : "test.tscript";
-            List<String> errors = problems(path, Files.readString(source, StandardCharsets.UTF_8), HighlightSeverity.ERROR);
+            String text = Files.readString(source, StandardCharsets.UTF_8);
+            java.util.regex.Matcher include = java.util.regex.Pattern.compile("^include\\s+\"([^\"]+)\"", java.util.regex.Pattern.MULTILINE).matcher(text);
+            if (include.find()) {
+                // a file with includes keeps its name and directory, next to the files it includes
+                String dir = "sources" + n++ + "/";
+                include.reset();
+                while (include.find()) {
+                    Path included = source.resolveSibling(include.group(1));
+                    myFixture.addFileToProject(dir + include.group(1), Files.readString(included, StandardCharsets.UTF_8));
+                }
+                path = dir + source.getFileName();
+            }
+            List<String> errors = problems(path, text, HighlightSeverity.ERROR);
             assertEmpty(source.toString(), errors);
         }
     }

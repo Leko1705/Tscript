@@ -27,7 +27,7 @@ public class RuntimeErrorTest {
                 f();
                 print("not reached");
                 """));
-        Assertions.assertTrue(output.matches("(?s)error in [^:]+: boom\nin error \\(native\\)\nin f \\(line: 2; module: main\\)\n.*exit code: 1\n"), output);
+        Assertions.assertTrue(output.matches("(?s)error in [^:]+: boom\n\tin error \\(native\\)\n\tin f \\(line: 2; module: main\\)\n.*exit code: 1\n"), output);
         Assertions.assertFalse(output.contains("not reached"), output);
         Assertions.assertFalse(output.contains("Exception"), output);
     }

@@ -27,7 +27,7 @@ public class TsrtCompletionContributor extends CompletionContributor {
                     }
                 }
                 else if (type == TsrtTokenTypes.ARGUMENT && position.getParent() instanceof TsrtEntry entry
-                        && entry.getCommand() == TsrtCommand.JIT) {
+                        && (entry.getCommand() == TsrtCommand.JIT || entry.getCommand() == TsrtCommand.CHECKSTYLE)) {
                     result.addElement(LookupElementBuilder.create("on").bold());
                     result.addElement(LookupElementBuilder.create("off").bold());
                 }

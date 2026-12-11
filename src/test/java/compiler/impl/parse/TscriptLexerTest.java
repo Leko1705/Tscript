@@ -36,7 +36,28 @@ public class TscriptLexerTest {
         features.add(new TestFeature(List.of(FLOAT), "12.", true)); // test float
         features.add(new TestFeature(List.of(FLOAT), ".12", true)); // test float
         features.add(new TestFeature(List.of(PLUS), "+", true)); // test add
-        features.add(new TestFeature(List.of(PLUS_PLUS), "++", true)); // test double add
+        features.add(new TestFeature(List.of(PLUS, PLUS), "++", true)); // '++' are two operators, as in the reference implementation
+        features.add(new TestFeature(List.of(MINUS, MINUS, INTEGER), "--5", true)); // -(-5)
+        features.add(new TestFeature(List.of(IDENTIFIER), "x1", true)); // digits in identifiers
+        features.add(new TestFeature(List.of(IDENTIFIER), "_a_1b2", true));
+        features.add(new TestFeature(List.of(INTEGER, IDENTIFIER), "1x", true));
+        features.add(new TestFeature(List.of(IDENTIFIER), "in", true)); // 'in' is no keyword
+        features.add(new TestFeature(List.of(EXPORT, INCLUDE, OPERATOR), "export include operator", true)); // reserved
+        features.add(new TestFeature(List.of(STRING), "\"say \\\"hi\\\"\"", true)); // escaped quotes
+        features.add(new TestFeature(List.of(STRING), "\"\\r\\f\\/\\b\\n\\t\\\\\"", true)); // escapes
+        features.add(new TestFeature(List.of(STRING), "\"\\u00e4\"", true)); // unicode escape
+        features.add(new TestFeature(List.of(STRING), "\"\\u00g4\"", false)); // invalid unicode escape
+        features.add(new TestFeature(List.of(STRING), "\"\\q\"", false)); // invalid escape
+        features.add(new TestFeature(List.of(STRING), "\"a\nb\"", false)); // line break in string
+        features.add(new TestFeature(List.of(FLOAT), "1e3", true)); // exponents
+        features.add(new TestFeature(List.of(FLOAT), "2.5E-3", true));
+        features.add(new TestFeature(List.of(FLOAT), "2e+10", true));
+        features.add(new TestFeature(List.of(FLOAT), "2e", false));
+        features.add(new TestFeature(List.of(INTEGER), "0xff", true)); // lower case hex digits
+        features.add(new TestFeature(List.of(INTEGER), "2147483647", true));
+        features.add(new TestFeature(List.of(INTEGER), "2147483648", false)); // too large
+        features.add(new TestFeature(List.of(INTEGER), "0xFFFFFFFF", true)); // 32 bits
+        features.add(new TestFeature(List.of(INTEGER), "1_000", true));
         features.add(new TestFeature(List.of(PLUS, MINUS), "+-", true)); // test operator difference
         features.add(new TestFeature(List.of(ADD_ASSIGN), "+=", true)); // test op assign
 
@@ -61,18 +82,39 @@ public class TscriptLexerTest {
         }
     }
 
+    @Test
+    public void tokenValues(){
+        Assertions.assertEquals("say \"hi\"", lexeme("\"say \\\"hi\\\"\""));
+        Assertions.assertEquals("\r\f/\b\n\t\\", lexeme("\"\\r\\f\\/\\b\\n\\t\\\\\""));
+        Assertions.assertEquals("A\u00e4", lexeme("\"\\u0041\\u00E4\""));
+        Assertions.assertEquals("\u00e4\u00f6\u00fc", lexeme("\"\u00e4\u00f6\u00fc\""));
+        Assertions.assertEquals("-1", lexeme("0xFFFFFFFF"));
+        Assertions.assertEquals("255", lexeme("0xff"));
+        Assertions.assertEquals("1000", lexeme("1_000"));
+        Assertions.assertEquals("x1", lexeme("x1"));
+    }
+
+    private String lexeme(String input){
+        TscriptScanner scanner = new TscriptScanner(new UnicodeReader(new ByteArrayInputStream(input.getBytes(java.nio.charset.StandardCharsets.UTF_8))));
+        return scanner.consume().getLexeme();
+    }
+
     private List<TscriptTokenType> tokenize(String input){
         ByteArrayInputStream bais = new ByteArrayInputStream(input.getBytes());
         UnicodeReader unicodeReader = new UnicodeReader(bais);
         TscriptScanner scanner = new TscriptScanner(unicodeReader);
 
-        if (!scanner.hasNext()) return List.of(EOF);
-
         List<TscriptTokenType> tokens = new ArrayList<>();
-        while (scanner.hasNext()){
-            Token<TscriptTokenType> token = scanner.consume();
-            Assertions.assertNotNull(token);
-            tokens.add(token.getTag());
+        try {
+            if (!scanner.hasNext()) return List.of(EOF);
+            while (scanner.hasNext()){
+                Token<TscriptTokenType> token = scanner.consume();
+                Assertions.assertNotNull(token);
+                tokens.add(token.getTag());
+            }
+        }
+        catch (com.tscript.compiler.source.utils.CompileException e){
+            tokens.add(ERROR);
         }
         return tokens;
     }

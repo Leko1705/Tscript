@@ -32,14 +32,17 @@ public class TReal extends PrimitiveObject<Double> {
                             return new TReal(integer.getValue().doubleValue());
                         }
 
+                        if (value instanceof TBoolean b){
+                            return new TReal(b.getValue() ? 1 : 0);
+                        }
+
                         if (value instanceof TString string){
-                            try {
-                                return new TReal(Double.parseDouble(string.getValue()));
-                            }
-                            catch (NumberFormatException e){
+                            Double parsed = NumberConversion.parseRealString(string.getValue());
+                            if (parsed == null) {
                                 env.reportRuntimeError("can not convert string '" + string.getValue() + "' to Real");
                                 return null;
                             }
+                            return new TReal(parsed);
                         }
 
                         env.reportRuntimeError("can not convert " + value.getDisplayName() + " to Real");
@@ -86,7 +89,7 @@ public class TReal extends PrimitiveObject<Double> {
 
         @Override
         public TObject evaluate(Environment env, List<TObject> arguments) {
-            return TBoolean.of(!getValue().isInfinite());
+            return TBoolean.of(Double.isFinite(getValue()));
         }
     }
 
@@ -164,4 +167,34 @@ public class TReal extends PrimitiveObject<Double> {
             return INF;
         }
     }
+
+    @Override
+    public String getDisplayName() {
+        return format(getValue());
+    }
+
+    /**
+     * Formats a number as the reference implementation (JavaScript) does: 1.0 is "1",
+     * 0.5 is "0.5", 1e21 is "1e+21", 1e-7 is "1e-7" (exponential below 1e-6 and from 1e21 on).
+     */
+    @JITSensitive
+    public static String format(double value) {
+        if (Double.isNaN(value)) return "NaN";
+        if (Double.isInfinite(value)) return value > 0 ? "Infinity" : "-Infinity";
+        if (value == 0) return "0";
+        java.math.BigDecimal decimal = new java.math.BigDecimal(Double.toString(value)).stripTrailingZeros();
+        double abs = Math.abs(value);
+        if (abs >= 1e-6 && abs < 1e21)
+            return decimal.toPlainString();
+        // exponential notation: d.ddde+x
+        String digits = decimal.unscaledValue().abs().toString();
+        int exponent = digits.length() - 1 - decimal.scale();
+        StringBuilder sb = new StringBuilder();
+        if (value < 0) sb.append('-');
+        sb.append(digits.charAt(0));
+        if (digits.length() > 1) sb.append('.').append(digits, 1, digits.length());
+        sb.append('e').append(exponent >= 0 ? "+" : "-").append(Math.abs(exponent));
+        return sb.toString();
+    }
+
 }

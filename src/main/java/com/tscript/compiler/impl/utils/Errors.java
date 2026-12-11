@@ -20,12 +20,50 @@ public class Errors {
         return new CompileException("'" + name + "' already defined", location, Phase.CHECKING);
     }
 
-    public static CompileException nativeClassOutsideOfPrelude(Location location){
-        return new CompileException("native classes can only be declared in the Tscript prelude", location, Phase.CHECKING);
+    public static CompileException operatorFunctionCanNotBeStatic(Location location){
+        return new CompileException("operator functions can not be static", location, Phase.CHECKING);
     }
 
-    public static CompileException nativeConstructorOutsideOfPrelude(Location location){
-        return new CompileException("native constructors can only be declared in the Tscript prelude", location, Phase.CHECKING);
+    public static CompileException unknownOperatorFunction(String name, java.util.Collection<String> known, Location location){
+        return new CompileException("'" + name + "' is no operator function (operator functions: "
+                + String.join(", ", new java.util.TreeSet<>(known)) + ")", location, Phase.CHECKING);
+    }
+
+    public static CompileException invalidOperatorSignature(String name, int parameterCount, Location location){
+        return new CompileException("operator function '" + name + "' must have "
+                + (parameterCount == 0 ? "no parameters" : parameterCount + " parameters"), location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeClassCanNotExtend(Location location){
+        return new CompileException("native classes can not extend other classes", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeConstructorOutsideOfNativeClass(Location location){
+        return new CompileException("native constructors are only allowed in native classes", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeFieldOutsideOfNativeClass(Location location){
+        return new CompileException("native fields are only allowed in native classes", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeFieldCanNotBeInitialized(Location location){
+        return new CompileException("native fields can not be initialized", location, Phase.CHECKING);
+    }
+
+    public static CompileException nativeClassConstructorMustCallSuper(Location location){
+        return new CompileException("the constructor of a native class must call the native constructor with ': super(...)'", location, Phase.CHECKING);
+    }
+
+    public static CompileException canNotAccessOuterLocal(String name, Location location){
+        return new CompileException("can not access '" + name + "': local variables of an enclosing function are not accessible (pass it as a parameter or use a closure)", location, Phase.CHECKING);
+    }
+
+    public static CompileException invalidAssignmentTarget(Location location){
+        return new CompileException("can not assign to this expression (only to variables, members and items of containers)", location, Phase.CHECKING);
+    }
+
+    public static CompileException canNotAssignToBuiltin(String name, Location location){
+        return new CompileException("can not assign to the builtin '" + name + "'", location, Phase.CHECKING);
     }
 
     public static CompileException constantMustBeInitialized(Location location){
@@ -118,6 +156,26 @@ public class Errors {
 
     public static CompileException invalidEscapeCharacter(Location location) {
         return new CompileException("invalid escape character", location, Phase.PARSING);
+    }
+
+    public static CompileException invalidEscapeCharacter(Location location, char c) {
+        return new CompileException("invalid escape sequence '\\" + c + "' (valid are \\\\, \\\", \\/, \\b, \\f, \\n, \\r, \\t and \\uXXXX)", location, Phase.PARSING);
+    }
+
+    public static CompileException invalidUnicodeEscape(Location location) {
+        return new CompileException("invalid unicode escape sequence: '\\u' must be followed by four hexadecimal digits", location, Phase.PARSING);
+    }
+
+    public static CompileException unterminatedString(Location location) {
+        return new CompileException("string literal not terminated before the end of the line", location, Phase.PARSING);
+    }
+
+    public static CompileException missingExponentDigits(Location location) {
+        return new CompileException("missing digits in the exponent of a number", location, Phase.PARSING);
+    }
+
+    public static CompileException integerLiteralTooLarge(Location location) {
+        return new CompileException("integer literal too large (Integers have 32 bits; write a Real like 3000000000.0 instead)", location, Phase.PARSING);
     }
 
     public static CompileException unexpectedToken(Location location, char c) {

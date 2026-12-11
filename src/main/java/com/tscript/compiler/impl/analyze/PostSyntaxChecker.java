@@ -8,6 +8,11 @@ import java.util.Set;
 
 public class PostSyntaxChecker {
 
+    /** The operator functions with the number of their parameters. */
+    public static final java.util.Map<String, Integer> OPERATOR_FUNCTIONS = java.util.Map.of(
+            "__str__", 0
+    );
+
     public static void check(Tree tree){
         tree.accept(new Checker());
     }
@@ -16,6 +21,9 @@ public class PostSyntaxChecker {
     private static class Checker extends TreeScanner<Void, Void> {
 
         boolean isConstant = false;
+
+        /** Whether the innermost enclosing class is a native class. */
+        boolean inNativeClass = false;
 
         @Override
         public Void visitFunction(FunctionTree node, Void unused) {
@@ -31,6 +39,17 @@ public class PostSyntaxChecker {
                 throw Errors.canNotUsePrivateOnAbstract(node.getLocation());
             }
 
+            if (modifiers.contains(Modifier.OPERATOR)) {
+                if (modifiers.contains(Modifier.STATIC))
+                    throw Errors.operatorFunctionCanNotBeStatic(node.getLocation());
+                Integer parameterCount = OPERATOR_FUNCTIONS.get(node.getName());
+                if (parameterCount == null)
+                    throw Errors.unknownOperatorFunction(node.getName(), OPERATOR_FUNCTIONS.keySet(), node.getLocation());
+                // abstract functions are declared without parameter list
+                if (!modifiers.contains(Modifier.ABSTRACT) && node.getParameters().size() != parameterCount)
+                    throw Errors.invalidOperatorSignature(node.getName(), parameterCount, node.getLocation());
+            }
+
             if (node.getBody() != null)
                 scan(node.getBody(), null);
 
@@ -40,25 +59,71 @@ public class PostSyntaxChecker {
 
         @Override
         public Void visitClass(ClassTree node, Void unused) {
-            if (node.getModifiers().getFlags().contains(Modifier.NATIVE))
-                throw Errors.nativeClassOutsideOfPrelude(node.getLocation());
-            return super.visitClass(node, unused);
+            boolean isNative = node.getModifiers().getFlags().contains(Modifier.NATIVE);
+            if (isNative && node.getSuper() != null && !node.getSuper().isEmpty())
+                throw Errors.nativeClassCanNotExtend(node.getLocation());
+            boolean outer = inNativeClass;
+            inNativeClass = isNative;
+            try {
+                return super.visitClass(node, unused);
+            }
+            finally {
+                inNativeClass = outer;
+            }
+        }
+
+        @Override
+        public Void visitNamespace(NamespaceTree node, Void unused) {
+            boolean outer = inNativeClass;
+            inNativeClass = false;
+            try {
+                return super.visitNamespace(node, unused);
+            }
+            finally {
+                inNativeClass = outer;
+            }
         }
 
         @Override
         public Void visitConstructor(ConstructorTree node, Void unused) {
-            if (node.getModifiers().getFlags().contains(Modifier.NATIVE))
-                throw Errors.nativeConstructorOutsideOfPrelude(node.getLocation());
+            boolean isNative = node.getModifiers().getFlags().contains(Modifier.NATIVE);
+            if (isNative && !inNativeClass)
+                throw Errors.nativeConstructorOutsideOfNativeClass(node.getLocation());
+            if (!isNative && inNativeClass
+                    && node instanceof com.tscript.compiler.impl.utils.TCTree.TCConstructorTree tc
+                    && !tc.explicitSuperCall)
+                throw Errors.nativeClassConstructorMustCallSuper(node.getLocation());
             return super.visitConstructor(node, unused);
         }
 
         @Override
         public Void visitVarDefs(VarDefsTree node, Void unused) {
+            if (node.getModifiers().getFlags().contains(Modifier.NATIVE)) {
+                if (!inNativeClass)
+                    throw Errors.nativeFieldOutsideOfNativeClass(node.getLocation());
+                for (VarDefTree def : node.getDefinitions()) {
+                    if (def.getInitializer() != null)
+                        throw Errors.nativeFieldCanNotBeInitialized(def.getLocation());
+                }
+                return null;
+            }
             boolean isConstant = this.isConstant;
             this.isConstant = node.getModifiers().getFlags().contains(Modifier.CONSTANT);
             scan(node.getDefinitions(), null);
             this.isConstant = isConstant;
             return null;
+        }
+
+        @Override
+        public Void visitLambda(LambdaTree node, Void unused) {
+            boolean outer = inNativeClass;
+            inNativeClass = false;
+            try {
+                return super.visitLambda(node, unused);
+            }
+            finally {
+                inNativeClass = outer;
+            }
         }
 
         @Override
@@ -73,6 +138,11 @@ public class PostSyntaxChecker {
         public Void visitAssign(AssignTree node, Void unused) {
             if (node.getLeftOperand() instanceof CallTree){
                 throw Errors.canNotAssignToCallResult(node.getLocation());
+            }
+            ExpressionTree target = node.getLeftOperand();
+            if (!(target instanceof VariableTree || target instanceof MemberAccessTree
+                    || target instanceof ContainerAccessTree || target instanceof SuperTree)){
+                throw Errors.invalidAssignmentTarget(node.getLocation());
             }
             return super.visitAssign(node, unused);
         }

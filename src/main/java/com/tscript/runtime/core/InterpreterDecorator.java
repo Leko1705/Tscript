@@ -204,12 +204,12 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void makeArray(byte size) {
+    public void makeArray(int size) {
         interpreter.makeArray(size);
     }
 
     @Override
-    public void makeDict(byte size) {
+    public void makeDict(int size) {
         interpreter.makeDict(size);
     }
 
@@ -314,13 +314,18 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
+    public void pushObject() {
+        interpreter.pushObject();
+    }
+
+    @Override
     public void dup() {
         interpreter.dup();
     }
 
     @Override
-    public void extend(byte b1, byte b2) {
-        interpreter.extend(b1, b2);
+    public void extend(byte b1, byte b2, byte flags) {
+        interpreter.extend(b1, b2, flags);
     }
 
 }

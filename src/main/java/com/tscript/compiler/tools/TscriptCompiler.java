@@ -5,6 +5,7 @@ import com.tscript.compiler.impl.generation.Generator;
 import com.tscript.compiler.impl.generation.compiled.CompiledFile;
 import com.tscript.compiler.impl.generation.target.Target;
 import com.tscript.compiler.impl.generation.target.TscriptBytecode;
+import com.tscript.compiler.impl.parse.IncludeResolver;
 import com.tscript.compiler.impl.parse.TscriptParser;
 import com.tscript.compiler.impl.utils.DottetClassNameFormatter;
 import com.tscript.compiler.impl.utils.TCTree;
@@ -20,8 +21,14 @@ public class TscriptCompiler implements Compiler {
     public void run(InputStream in, OutputStream out, String[] args) {
 
         try {
+            if (hasFlag(args, "--checkstyle")) {
+                // the style checker needs the source text
+                byte[] source = in.readAllBytes();
+                StyleChecker.check(new String(source, java.nio.charset.StandardCharsets.UTF_8));
+                in = new java.io.ByteArrayInputStream(source);
+            }
             TscriptParser parser = TscriptParser.getDefaultSetup(in);
-            TCTree tree = parser.parseProgram();
+            TCTree tree = IncludeResolver.resolve((TCTree.TCRootTree) parser.parseProgram(), sourceFile(args));
 
             check(tree);
 
@@ -33,12 +40,18 @@ public class TscriptCompiler implements Compiler {
         catch (CompileException e){
             // rethrow the exception in order to hide
             // core compiler logic
-            throw new CompileException(e.message, e.location, e.phase);
+            throw new CompileException(e.message, e.location, e.phase, e.file);
         }
         catch (Exception e) {
             throw new InternalToolException(e);
         }
 
+    }
+
+    static boolean hasFlag(String[] args, String flag) {
+        if (args == null) return false;
+        for (String arg : args) if (flag.equals(arg)) return true;
+        return false;
     }
 
     /**
@@ -80,7 +93,8 @@ public class TscriptCompiler implements Compiler {
         if (name.isEmpty()) return null;
         for (int i = 0; i < name.length(); i++) {
             char c = name.charAt(i);
-            if (!Character.isLetter(c) && c != '_') return null;
+            // letters, '_' and (not as first character) digits, as for identifiers
+            if (!Character.isLetter(c) && c != '_' && (i == 0 || !Character.isDigit(c))) return null;
         }
         if (com.tscript.compiler.impl.parse.TscriptTokenType.fromLexeme(name) != com.tscript.compiler.impl.parse.TscriptTokenType.IDENTIFIER) {
             return null;

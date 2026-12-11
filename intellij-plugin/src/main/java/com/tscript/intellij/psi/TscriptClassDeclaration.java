@@ -33,6 +33,10 @@ public class TscriptClassDeclaration extends TscriptNamedElementImpl implements 
         return ref.resolveDeep() instanceof TscriptClassDeclaration cls ? cls : null;
     }
 
+    public boolean isNative() {
+        return hasChild(TscriptTokenTypes.NATIVE);
+    }
+
     public boolean isAbstract() {
         return hasChild(TscriptTokenTypes.ABSTRACT);
     }

@@ -1,125 +1,66 @@
 module std;
 
+# Throws an exception if the value got is not of the type expected.
 function requireType(got, expected) {
     if Type(got) != expected then {
         throw "type mismatch -> expected " + expected + " but got " + Type(got);
     }
 }
 
-namespace math {
-
-    function e() {
-        return 2.718281828459045;
-    }
-
-    function pi(){
-        return 3.141592653589793;
-    }
-
-    function abs(x){
-        if x > 0 then return x;
-        else return -x;
-    }
-
-    function max(a, b){
-        if a > b then return a;
-        else return b;
-    }
-
-    function min(a, b){
-        if a < b then return a;
-        else return b;
-    }
-
-    function sign(x){
-        if x > 0 then return 1;
-        else if x < 0 then return -1;
-        else return 0;
-    }
-}
-
-namespace canvas {
-    native function height();
-    native function width();
-    native function clear();
-    native function line(fromX, fromY, toX, toY);
-    native function rect(x, y, width, height);
-    native function fillRect(x, y, width, height);
-    native function frameRect(x, y, width, height);
-    native function circle(x, y, radius);
-    native function fillCircle(x, y, radius);
-    native function frameCircle(x, y, radius);
-    native function text(x, y, str);
-}
-
-namespace turtle {
-    native function move(distance);
-    native function turn(degrees);
-    native function color(red, green, blue);
-    native function pen(down);
-    native function reset(x = 0, y = 0, degrees = 0, down = true);
-}
-
-
-class Thread {
-
-    private:
-    var runnable;
-    var nativeThread;
+# A thread of execution: runs a function concurrently with the other threads.
+native class Thread {
 
     public:
-    constructor(runnable, daemon=false){
-        if Type(runnable) != Function then
-            throw "IllegalTypeError for runnable: Function expected; got " + (typeof runnable);
-        if Type(daemon) != Boolean then
-            throw "IllegalTypeError for daemon: Boolean expected; got " + (typeof daemon);
-        this.runnable = runnable;
-        nativeThread = Thread_spawn_native(runnable, daemon);
+    # Creates a thread that calls the runnable (a function without parameters)
+    # when it is started. The program does not wait for daemon threads to end.
+    constructor(runnable, daemon=false) : super(checkType(runnable, Function, "runnable"), checkType(daemon, Boolean, "daemon")) {
     }
 
-    function name(){
-        return nativeThread.name();
-    }
+    # Returns the name of the thread.
+    native function name();
 
-    function id(){
-        return nativeThread.id();
-    }
+    # Returns the id of the thread.
+    native function id();
 
-    function start(){
-        nativeThread.start();
-    }
+    # Starts the thread: the runnable is called in the new thread.
+    native function start();
 
-    function stop(){
-        nativeThread.stop();
-    }
+    # Stops the thread.
+    native function stop();
 
-    function __str__(){
-        return name();
-    }
-
+    # Returns the thread that calls this function.
     static native function currentThread();
 
     private:
-    static native function Thread_spawn_native(func, daemon);
+    static function checkType(value, type, name){
+        if Type(value) != type then
+            throw "IllegalTypeError for " + name + ": " + type + " expected; got " + Type(value);
+        return value;
+    }
 }
 
 
 
+# A sequence of 32 bits, stored in an Integer. The operations return new
+# BitStreams, a BitStream is never modified.
 class BitStream {
 
     private:
         var x;
 
-    public: constructor(value=0){
+    # Creates the bit stream of an Integer or a copy of a BitStream.
+    public: constructor(value: Integer | BitStream = 0){
         if Type(value) == Integer then x = value;
         else if Type(value) == BitStream then x = value.getValue();
         else throw "Integer, BitStream expected; got " + Type(value);
     }
 
+    # Returns the BitStream with all 32 bits set.
     public: static function allSet(){
         return BitStream(not 0);
     }
 
+    # Returns the bits as a (signed) Integer.
     public: function getValue(){
         return x;
     }
@@ -129,7 +70,8 @@ class BitStream {
         return Real(toDecimalString(__str__()));
     }
 
-    public: function __str__(){
+    # Returns the 32 bits as a string of 0s and 1s (most significant bit first).
+    public: operator function __str__(){
         var s = "";
         for var k in 0:31 do{
             if (x and 2^k) != 0 then s = "1" + s;
@@ -138,19 +80,24 @@ class BitStream {
         return lsb() + s;
     }
 
+    # Checks whether the bits equal an Integer or another BitStream.
     public: function equals(value){
         if Type(value) == Integer then return x == value;
         return __str__() == value.toString();
     }
 
+    # Returns a BitStream without set bits.
     public: function clear(){
         return BitStream(0);
     }
 
+    # Returns the bits shifted to the left by the given number of positions.
     public: function shiftLeft(times=1){
         return BitStream(x * 2^times);
     }
 
+    # Returns the bits shifted to the right by the given number of positions
+    # (arithmetic shift: the sign bit is kept).
     public: function shiftRight(times=1){
         var d = BitStream(x);
         d = d.removeBit(0);
@@ -164,33 +111,40 @@ class BitStream {
         return d;
     }
 
+    # Returns the bits of the sum of the value and the Integer.
     public: function add(factor){
         return BitStream(x + factor);
     }
 
+    # Returns the bits of the difference of the value and the Integer.
     public: function sub(factor){
         return BitStream(x - factor);
     }
 
+    # Returns the inverted bits.
     public: function NOT(){
         return BitStream(not x);
     }
 
+    # Returns the bitwise and with an Integer or a BitStream.
     public: function AND(value){
         if Type(value) == BitStream then value = value.getValue();
         return BitStream(x and value);
     }
 
+    # Returns the bitwise or with an Integer or a BitStream.
     public: function OR(value){
         if Type(value) == BitStream then value = value.getValue();
         return BitStream(x or value);
     }
 
+    # Returns the bitwise exclusive or with an Integer or a BitStream.
     public: function XOR(value){
         if Type(value) == BitStream then value = value.getValue();
         return BitStream(x xor value);
     }
 
+    # Returns the sign bit (1 for negative values, otherwise 0).
     public: function lsb(){
         if x < 0 then
             return 1;
@@ -198,35 +152,44 @@ class BitStream {
             return 0;
     }
 
+    # Returns the bits with the sign bit flipped.
     public: function lsbFlip(){
         return flipBit(31);
     }
 
+    # Returns the bit at the index (0 is the least significant bit) as 0 or 1.
     public: function getBit(index){
         if (x and 2^index) != 0 then return 1;
         else return 0;
     }
 
+    # Returns the bits with the bit at the index set.
     public: function setBit(index){
         return BitStream(x or 2^index);
     }
 
+    # Returns a BitStream in which exactly the bits of the range are set.
     public: function setBits(range){
         return BitStream((2^(range.end()-range.begin())-1) * 2^range.begin());
     }
 
+    # Returns the bits with the bit at the index cleared.
     public: function removeBit(index){
         return BitStream(x and not 2^index);
     }
 
+    # Returns the bits with the bit at the index flipped.
     public: function flipBit(index){
         return BitStream(x xor 2^index);
     }
 
+    # Checks whether the bit at the index is set.
     public: function bitSet(index){
         return (x and 2^index) != 0;
     }
 
+    # Returns the number of significant bits, i.e. the position of the highest
+    # set bit plus one (0 if no bit is set).
     public: function lastBitIndex(){
         var s = __str__().split("");
         for var i in 0:s.size() do{
@@ -235,6 +198,7 @@ class BitStream {
         return 0;
     }
 
+    # Converts a string of 0s and 1s to an Integer.
     public: static function parseInt(binaryStream){
         if not parsable(binaryStream) then
             throw "input must be a string of 1s and 0s";
@@ -296,33 +260,50 @@ class BitStream {
 
 }
 
+# Access to the Java platform the runtime runs on (Java classes and objects).
 namespace java {
 
+    # Loads the Java class with the given fully qualified name. Calling the
+    # class creates a Java object; its public methods and fields can be used
+    # like members of Tscript objects.
     native function loadClass(name);
 
+    # Releases a class loaded by loadClass (the class itself or its name).
     native function dropClass(dropped);
 
+    # Checks whether the value is a Java class loaded by loadClass.
     native function isJavaType(type);
+
+    # Returns the Java String object of the string (values of other types are
+    # converted to strings first), e.g. toJavaString("abc").matches("a.*").
+    native function toJavaString(str);
 
 }
 
+# Regular expressions (Java syntax, see java.util.regex.Pattern).
 namespace regex {
 
+    # Checks whether the whole string matches the pattern.
     function matches(str, pattern) {
         return java.toJavaString(str).matches(pattern);
     }
 
+    # Checks whether a part of the string matches the pattern.
     function find(str, pattern) {
         var Pattern = java.loadClass("java.util.regex.Pattern");
-        return Pattern.compile(pattern).matcher(str).find();
+        var found = Pattern.compile(pattern).matcher(str).find();
         java.dropClass(Pattern);
         java.dropClass("java.util.regex.Matcher");
+        return found;
     }
 
 }
 
+# Simple TCP networking.
 namespace net {
 
+    # A TCP server: calls the request handler with a net.Request for every
+    # message it receives.
     class Server {
 
         private:
@@ -331,6 +312,8 @@ namespace net {
         var running = false;
 
         public:
+        # Creates a server for the port (an Integer); the handler is a function
+        # with one parameter, the request.
         constructor(port, requestHandler) {
             requireType(port, Integer);
             requireType(requestHandler, Function);
@@ -338,6 +321,8 @@ namespace net {
             handler = requestHandler;
         }
 
+        # Starts accepting connections; in a new thread if inBackground is true,
+        # otherwise the call only returns when the server is stopped.
         function start(inBackground=false) {
             if inBackground then {
                 Thread(function[startImpl]() {
@@ -349,6 +334,7 @@ namespace net {
             }
         }
 
+        # Stops the server.
         function stop(){
             running = false;
             aReturn.close();
@@ -387,15 +373,18 @@ namespace net {
 
     }
 
+    # A message received by a net.Server.
     class Request {
 
         private:
         var aReturn;
 
         public:
+        # The message received.
         var message;
 
         public:
+        # Created by the server for a socket and the message it received.
         constructor(aReturn, msg) {
             var Socket = java.loadClass("java.net.Socket");
             requireType(aReturn, Socket);
@@ -403,6 +392,7 @@ namespace net {
             this.message = msg;
         }
 
+        # Sends a String as response to the client.
         function respond(msg) {
             requireType(msg, String);
             java.loadClass("java.io.PrintWriter")(aReturn.getOutputStream(), true).println(msg);
@@ -410,6 +400,7 @@ namespace net {
 
     }
 
+    # A TCP client.
     class Client {
 
         private:
@@ -418,6 +409,8 @@ namespace net {
         var aReturn;
 
         public:
+        # Creates a client for the server with the ip address (a String) and the
+        # port (an Integer); connect() opens the connection.
         constructor(ip, port) {
 
             requireType(ip, String);
@@ -428,16 +421,19 @@ namespace net {
 
         }
 
+        # Connects to the server.
         function connect(){
             aReturn = java.loadClass("java.net.Socket")(ip, port);
         }
 
+        # Closes the connection (if it is open).
         function close(){
             if aReturn == null then return;
             aReturn.close();
             aReturn = null;
         }
 
+        # Sends a String to the server.
         function send(msg){
             if aReturn == null then throw "client not connected";
             requireType(msg, String);

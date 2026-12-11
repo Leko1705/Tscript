@@ -68,9 +68,17 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitMemberAccess(TCTree.TCMemberAccessTree node, Void unused) {
 
-        if (node.expression instanceof ThisTree){
+        if (node.expression instanceof ThisTree && node.sym != null){
             dupIfRequireReload();
-            func.getInstructions().add(new StoreInternal(node.sym.address));
+            if (node.sym.isStatic()) {
+                func.getInstructions().add(new StoreStatic(PoolPutter.putUtf8(context, node.memberName)));
+            }
+            else if (node.sym.inSuperClass) {
+                func.getInstructions().add(new StoreSuper(PoolPutter.putUtf8(context, node.memberName)));
+            }
+            else {
+                func.getInstructions().add(new StoreInternal(node.sym.address));
+            }
             user.stackShrinks();
             return null;
         }

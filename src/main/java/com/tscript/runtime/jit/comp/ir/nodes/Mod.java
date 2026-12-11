@@ -28,7 +28,7 @@ public class Mod extends BinaryOp {
         IRValue rhs = getRight();
 
         if (lhs instanceof Int l && rhs instanceof Int r && r.value != 0) {
-            return tool.builder().integer(l.value % r.value);
+            return tool.builder().integer(com.tscript.runtime.core.ALU.intMod(l.value, r.value));
         }
         if (tool.isIntegerOf(rhs, 1) && tool.isInt(lhs)) {
             return tool.builder().integer(0);

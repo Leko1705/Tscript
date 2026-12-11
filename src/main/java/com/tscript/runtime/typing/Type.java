@@ -42,7 +42,7 @@ public interface Type extends Callable, Callable.Metadata {
 
     @Override
     default String getDisplayName() {
-        return "Type<" + getName() + ">";
+        return "<Type " + getName() + ">";
     }
 
 

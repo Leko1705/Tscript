@@ -52,7 +52,8 @@ public enum TscriptTokenType {
     WHILE("while"),
     DO("do"),
     FOR("for"),
-    IN("in"),
+    /** 'in' is not a keyword (as in the reference implementation), the scanner returns it as identifier. */
+    IN,
     BREAK("break"),
     CONTINUE("continue"),
     TRY("try"),
@@ -89,6 +90,7 @@ public enum TscriptTokenType {
     COMMA(","),
     SEMI(";"),
     COLON(":"),
+    BAR("|"),
     PLUS_PLUS("++"),
     MINUS_MINUS("--"),
     MODULE("module"),
@@ -96,6 +98,11 @@ public enum TscriptTokenType {
     FROM("from"),
     USE("use"),
     NAMESPACE("namespace"),
+    INCLUDE("include"),
+    /** reserved for future use */
+    EXPORT("export"),
+    /** reserved for future use */
+    OPERATOR("operator"),
     EOF,
     ERROR,
     IDENTIFIER;

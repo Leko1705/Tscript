@@ -30,6 +30,25 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     private int maxLocals = 0;
 
     private final Deque<List<LoopFlowAction>> cfgStack = new ArrayDeque<>();
+    /** per cfgStack level: number of enclosing try blocks, and whether it is a loop (else a switch) */
+    private final Deque<int[]> cfgLevels = new ArrayDeque<>();
+    private int tryDepth = 0;
+
+    private void pushCfg(List<LoopFlowAction> actions, boolean loop) {
+        cfgStack.push(actions);
+        cfgLevels.push(new int[]{tryDepth, loop ? 1 : 0});
+    }
+
+    private List<LoopFlowAction> popCfg() {
+        cfgLevels.pop();
+        return cfgStack.remove();
+    }
+
+    /** leaves the try blocks a jump out to a level with the given try depth crosses */
+    private void leaveTriesDownTo(int depth) {
+        for (int i = depth; i < tryDepth; i++)
+            func.getInstructions().add(new LeaveTry());
+    }
 
     private int line;
 
@@ -238,7 +257,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitThis(TCThisTree node, Void unused) {
-        func.getInstructions().add(new PushThis());
+        // 'this' is the complete object, also in the code of a super class
+        func.getInstructions().add(node.ownPart ? new PushThis() : new PushObject());
         stackGrows();
         return null;
     }
@@ -333,6 +353,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         while (listItr.hasPrevious()) {
             listItr.previous().accept(this, null);
         }
+        if (node.getContents().size() > 0xFFFF)
+            throw new com.tscript.compiler.source.utils.CompileException("too many items in array literal (at most 65535)", node.getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
         func.getInstructions().add(new MakeArray(node.getContents().size()));
         stackGrows();
         stackShrinks(node.getContents().size());
@@ -349,6 +371,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             valueItr.previous().accept(this, null);
         }
 
+        if (node.getKeys().size() > 0xFFFF)
+            throw new com.tscript.compiler.source.utils.CompileException("too many entries in dictionary literal (at most 65535)", node.getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
         func.getInstructions().add(new MakeDict(node.getKeys().size()));
         stackShrinks(node.getKeys().size() * 2 - 1);
 
@@ -437,8 +461,22 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitMemberAccess(TCMemberAccessTree node, Void unused) {
 
-        if (node.expression instanceof ThisTree){
-            func.getInstructions().add(new LoadInternal(node.sym.address));
+        if (node.expression instanceof ThisTree && node.sym != null){
+            stackGrows();
+            newLine(node);
+            String name = node.getMemberName();
+            if (node.sym instanceof Symbol.FunctionSymbol funcSym && funcSym.isAbstract()) {
+                func.getInstructions().add(new LoadAbstract(PoolPutter.putUtf8(context, name)));
+            }
+            else if (node.sym.isStatic()) {
+                func.getInstructions().add(new LoadStatic(PoolPutter.putUtf8(context, name)));
+            }
+            else if (node.sym.inSuperClass) {
+                func.getInstructions().add(new LoadSuper(PoolPutter.putUtf8(context, name)));
+            }
+            else {
+                func.getInstructions().add(new LoadInternal(node.sym.address));
+            }
             return null;
         }
 
@@ -491,6 +529,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         stackShrinks();
 
         scan(node.thenStatement, null);
+        forgetLine();
 
         if (node.getElseStatement() == null) {
             branchIf.address = func.getInstructions().size();
@@ -500,6 +539,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             int ifEndIndex = func.getInstructions().size();
 
             scan(node.elseStatement, null);
+            forgetLine();
             int elseEndIndex = func.getInstructions().size();
 
             branchIf.address = ifEndIndex;
@@ -524,7 +564,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
         scan(node.expression, null);
 
-        cfgStack.push(new ArrayList<>());
+        pushCfg(new ArrayList<>(), false);
 
         for (TCCaseTree caseTree : node.cases) {
             func.getInstructions().add(new Dup());
@@ -539,18 +579,55 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             stackShrinks();
 
             scan(caseTree.statement, null);
+            forgetLine();
             branch.address = func.getInstructions().size();
         }
+
+        // break and continue inside a case still have the switch value on the stack
+        List<LoopFlowAction> caseActions = popCfg();
 
         func.getInstructions().add(new Pop());
         stackShrinks();
 
+        pushCfg(new ArrayList<>(), false);
         scan(node.defaultCase, null);
+        List<LoopFlowAction> defaultActions = popCfg();
+        forgetLine();
 
-        List<LoopFlowAction> switchCFActions = cfgStack.remove();
-        for (LoopFlowAction action : switchCFActions) {
+        if (!caseActions.isEmpty()) {
+            Goto skipPads = new Goto(0);
+            func.getInstructions().add(skipPads);
+
+            boolean hasBreak = caseActions.stream().anyMatch(LoopFlowAction::isBreak);
+            boolean hasContinue = caseActions.stream().anyMatch(a -> !a.isBreak());
+
+            int breakPad = func.getInstructions().size();
+            if (hasBreak) {
+                func.getInstructions().add(new Pop());
+                defaultActions.add(new LoopFlowAction.BreakAction(skipPads));
+                skipPads = new Goto(0);
+                func.getInstructions().add(skipPads);
+            }
+            int continuePad = func.getInstructions().size();
+            if (hasContinue) {
+                func.getInstructions().add(new Pop());
+                Goto toLoop = new Goto(0);
+                func.getInstructions().add(toLoop);
+                defaultActions.add(new LoopFlowAction.ContinueAction(toLoop));
+            }
+            for (LoopFlowAction action : caseActions) {
+                action.getInstruction().address = action.isBreak() ? breakPad : continuePad;
+            }
+            skipPads.address = func.getInstructions().size();
+        }
+
+        for (LoopFlowAction action : defaultActions) {
             if (action.isBreak()){
                 action.getInstruction().address = func.getInstructions().size();
+            }
+            else if (!cfgStack.isEmpty()) {
+                // continue belongs to the enclosing loop
+                cfgStack.element().add(action);
             }
         }
 
@@ -564,6 +641,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitBreak(TCBreakTree node, Void unused) {
+        if (!cfgLevels.isEmpty()) leaveTriesDownTo(cfgLevels.element()[0]);
         AddressedInstruction instruction = new Goto(0);
         func.getInstructions().add(instruction);
         cfgStack.element().add(new LoopFlowAction.BreakAction(instruction));
@@ -572,6 +650,9 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitContinue(TCContinueTree node, Void unused) {
+        for (int[] level : cfgLevels) {
+            if (level[1] == 1) { leaveTriesDownTo(level[0]); break; }
+        }
         AddressedInstruction instruction = new Goto(0);
         func.getInstructions().add(instruction);
         cfgStack.element().add(new LoopFlowAction.ContinueAction(instruction));
@@ -581,14 +662,17 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitDoWhileLoop(TCDoWhileTree node, Void unused) {
         int headerAddress = func.getInstructions().size();
+        forgetLine();
 
-        cfgStack.push(new LinkedList<>());
+        pushCfg(new LinkedList<>(), true);
 
         scan(node.statement, null);
 
-        List<LoopFlowAction> loopCFActions = cfgStack.remove();
+        List<LoopFlowAction> loopCFActions = popCfg();
 
         int conditionStartAddress = func.getInstructions().size();
+        forgetLine(); // reached by continue as well
+        newLine(node.condition);
         scan(node.condition, null);
         func.getInstructions().add(new BranchIfTrue(headerAddress));
         stackShrinks();
@@ -602,6 +686,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
                 instruction.address = conditionStartAddress;
             }
         }
+        forgetLine();
 
         return null;
     }
@@ -620,6 +705,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         // get itr from top of stack -> no growth or shrink
 
         int jumpBackAddr = func.getInstructions().size();
+        forgetLine();
         AddressedInstruction branchItr = new BranchItr(0);
         func.getInstructions().add(branchItr);
 
@@ -641,20 +727,27 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             stackShrinks();
         }
 
-        cfgStack.push(new LinkedList<>());
+        pushCfg(new LinkedList<>(), true);
         scan(node.statement, null);
-        List<LoopFlowAction> loopCFActions = cfgStack.remove();
+        List<LoopFlowAction> loopCFActions = popCfg();
         closeScope();
 
         func.getInstructions().add(new Goto(jumpBackAddr));
+
+        // BRANCH_ITR pops the exhausted iterator itself; a break leaves it on the stack
+        int breakAddr = func.getInstructions().size();
+        if (loopCFActions.stream().anyMatch(LoopFlowAction::isBreak)) {
+            func.getInstructions().add(new Pop());
+        }
         branchItr.address = func.getInstructions().size();
+        forgetLine();
 
         stackShrinks(); // pop the iterator implicitly
 
         for (LoopFlowAction loopCFAction : loopCFActions) {
             AddressedInstruction instruction = loopCFAction.getInstruction();
             if (loopCFAction.isBreak()){
-                instruction.address = func.getInstructions().size();
+                instruction.address = breakAddr;
             }
             else {
                 instruction.address = jumpBackAddr;
@@ -669,7 +762,9 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         AddressedInstruction enterTry =  new EnterTry(0);
         func.getInstructions().add(enterTry);
 
+        tryDepth++;
         scan(node.tryStatement, null);
+        tryDepth--;
         int tryEndIndex = func.getInstructions().size()+1;
         enterTry.address = tryEndIndex+1;
         func.getInstructions().add(new LeaveTry());
@@ -682,11 +777,13 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         func.getInstructions().add(new StoreLocal(asLocalAddress(exVarAddr)));
         stackShrinks();
 
+        forgetLine();
         openScope();
         declareLocal(node.exceptionVar.sym.name, exVarAddr);
         scan(node.catchStatement, null);
         closeScope();
         goto_.address = func.getInstructions().size();
+        forgetLine();
 
         return null;
     }
@@ -810,12 +907,26 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         return null;
     }
 
+    /**
+     * Records the line (and the file, for code of included files) of the tree in the frame,
+     * if it differs from the one recorded last on this path (see {@link #forgetLine()}).
+     */
     void newLine(Tree tree){
-        int newLine = tree.getLocation().line();
-        if (newLine > line){
+        com.tscript.compiler.source.utils.Location location = tree.getLocation();
+        if (location.line() <= 0) return; // generated code without a source line
+        int newLine = context.getFile().encodeLine(location.line(), location.file());
+        if (newLine != line){
             line = newLine;
             func.getInstructions().add(new NewLine(line));
         }
+    }
+
+    /**
+     * Called where control flow joins or jumps back (loop heads, after branches): the line
+     * recorded at runtime depends on the path taken, so the next line is recorded again.
+     */
+    private void forgetLine() {
+        line = -1;
     }
 
     public void stackGrows(){

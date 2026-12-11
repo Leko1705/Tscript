@@ -98,13 +98,8 @@ public class NativeDeclarationTest {
             print(Type.isOfType(1, Integer));
             try print(1, 2); catch var e do print(e);
 
-            # natives of the tdk, registered by its .tsrt files; the methods of the
-            # native thread object are declared in the prelude (internal.Thread)
-            native function Thread_spawn_native(func, daemon);
+            # natives of the tdk, registered by its .tsrt files
             native function isJavaType(type);
-            var thread = Thread_spawn_native(function() {}, false);
-            thread.start();
-            print(Type(thread.id()));
             print(isJavaType(1));
             """;
 
@@ -117,17 +112,16 @@ public class NativeDeclarationTest {
             true
             too many arguments for function 'greet'
             greet has not parameter 'nme'
-            true
-            true
-            false
+            3
+            3
+            null
 
             a-b
-            [7, 7]
-            [1, 2]
+            [7,7]
+            [1,2]
             true
             true
             too many arguments for function 'print'
-            Type<Real>
             false
             exit code: 0
             """;
@@ -185,16 +179,6 @@ public class NativeDeclarationTest {
         CompileException e = Assertions.assertThrows(CompileException.class, () -> compile("native function f;"));
         Assertions.assertEquals("missing '('", e.message);
         Assertions.assertDoesNotThrow(() -> compile("native function f(a, b = 1);"));
-    }
-
-    @Test
-    public void nativeClassesAreOnlyAllowedInThePrelude() {
-        CompileException e = Assertions.assertThrows(CompileException.class,
-                () -> compile("native class A { public: native constructor(x); }"));
-        Assertions.assertEquals("native classes can only be declared in the Tscript prelude", e.message);
-        e = Assertions.assertThrows(CompileException.class,
-                () -> compile("class A { public: native constructor(x); }"));
-        Assertions.assertEquals("native constructors can only be declared in the Tscript prelude", e.message);
     }
 
     private static void compile(String program) {

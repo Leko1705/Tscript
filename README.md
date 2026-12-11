@@ -50,6 +50,9 @@ public class Main {
 }
 ```
 
+The behaviour follows the reference implementation; `scripts/reference-tests/run.sh` runs its
+test programs against this implementation.
+
 ## Documentation
 
 How to:

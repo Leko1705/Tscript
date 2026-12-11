@@ -104,6 +104,11 @@ public class TscriptBytecode
 
         // debug info
         write(file.getSourceFile());
+        List<String> includedFiles = file.getIncludedFiles();
+        write(Conversion.to2Bytes(includedFiles.size()));
+        for (String included : includedFiles) {
+            write(included);
+        }
     }
 
     private void writeParameters(List<CompiledFunction.Parameter> parameters) {
@@ -176,12 +181,17 @@ public class TscriptBytecode
 
     @Override
     public void writeRange(RangeEntry entry) {
-        write(entry.getIndex(), entry.getTag(), entry.get().get(0).byteValue(), entry.get().get(1).byteValue());
+        // references to the pool entries of begin and end (2 bytes each)
+        write(entry.getIndex(), entry.getTag());
+        write(Conversion.to2Bytes(entry.get().get(0)));
+        write(Conversion.to2Bytes(entry.get().get(1)));
     }
 
     @Override
     public void writeArray(ArrayEntry entry) {
-        write(entry.get().size());
+        // the number of items (2 bytes), then a reference (2 bytes) to the pool entry of each item
+        write(entry.getIndex(), entry.getTag());
+        write(Conversion.to2Bytes(entry.get().size()));
         for (Integer ref : entry.get()) {
             write(Conversion.to2Bytes(ref));
         }
@@ -189,7 +199,9 @@ public class TscriptBytecode
 
     @Override
     public void writeDictionary(DictionaryEntry entry) {
-        write(entry.get().size());
+        // the number of items (2 bytes), then references (2 bytes each) to the key and value of each item
+        write(entry.getIndex(), entry.getTag());
+        write(Conversion.to2Bytes(entry.get().size() / 2));
         for (Integer ref : entry.get()) {
             write(Conversion.to2Bytes(ref));
         }
@@ -362,6 +374,7 @@ public class TscriptBytecode
     @Override
     public void writePutClosure(Extend inst) {
         write(Opcode.EXTEND, Conversion.to2Bytes(inst.address));
+        write(inst.flags());
     }
 
     @Override
@@ -451,12 +464,12 @@ public class TscriptBytecode
 
     @Override
     public void writeMakeArray(MakeArray inst) {
-        write(Opcode.MAKE_ARRAY, (byte) inst.count);
+        write(Opcode.MAKE_ARRAY, Conversion.to2Bytes(inst.count));
     }
 
     @Override
     public void writeMakeDict(MakeDict inst) {
-        write(Opcode.MAKE_DICT, (byte) inst.count);
+        write(Opcode.MAKE_DICT, Conversion.to2Bytes(inst.count));
     }
 
     @Override
@@ -515,6 +528,11 @@ public class TscriptBytecode
     }
 
     @Override
+    public void writePushObject(PushObject inst) {
+        write(Opcode.PUSH_OBJECT);
+    }
+
+    @Override
     public void writeReturn(Return inst) {
         write(Opcode.RETURN);
     }
@@ -564,7 +582,7 @@ public class TscriptBytecode
             write(Conversion.to2Bytes(compiledClass.getSuperIndex()));
         }
 
-        write(compiledClass.isAbstract() ? 1 : 0);
+        write((compiledClass.isAbstract() ? 1 : 0) | (compiledClass.isNative() ? 2 : 0));
 
         CompiledClass.Constructor constructor = compiledClass.getConstructor();
         if (constructor == null || constructor.index() == -1) {
@@ -596,7 +614,13 @@ public class TscriptBytecode
             int specs = visibility(member.visibility);
             if (member.isMutable)
                 specs |= 8;
+            if (member.isNative)
+                specs |= 16;
+            if (member.nativeIndex != -1)
+                specs |= 32;
             write(specs);
+            if (member.nativeIndex != -1)
+                write(Conversion.to2Bytes(member.nativeIndex));
         }
     }
 

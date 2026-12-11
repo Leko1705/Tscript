@@ -78,7 +78,7 @@ public class CanonicalizerTest {
         try {
             return ALU.performBinaryOperation(l, r, op, null);
         }
-        catch (ArithmeticException e) {
+        catch (ArithmeticException | ALU.ArithmeticFault e) {
             return null;
         }
     }

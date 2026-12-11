@@ -116,11 +116,41 @@ enum LogType {
 print(LogType.NORMAL); # prints: NORMAL
 ```
 
-### _\_str\__ Method
+### Operator Functions
 
-Tscript now supports `__str__` methods. If a class implements this
-method, an object of that class is printed as the return value of this
-`__str__` method.
+Classes can define operator functions with the `operator` keyword. Currently
+there is one operator function, `__str__`: an object of a class that defines it
+is printed (and converted to a string) as the return value of `__str__`.
+```javascript
+class Point {
+public:
+    var x, y;
+    constructor(x, y) { this.x = x; this.y = y; }
+    operator function __str__() { return "(" + x + ", " + y + ")"; }
+}
+print(Point(1, 2)); # prints: (1, 2)
+```
+Operator functions are overridden like other methods
+(`overridden operator function __str__()`) and can be called explicitly
+(`p.__str__()`). Unknown operator functions, operator functions with wrong
+parameters and static operator functions are compile errors. A `__str__`
+method defined without `operator` still works.
+
+### Type Hints
+
+Parameters, results of functions and variables can have optional type hints:
+```javascript
+function area(width: Integer | Real, height: Integer | Real = 1): Real {
+    return width * height;
+}
+var name: String | Null = null;
+var f = function(x: Integer): std.Thread { ... };
+```
+A hint is a type name, possibly qualified (`std.Thread`), or a union of type
+names (`Integer | Null`). `Any` allows every type, a union containing `Any`
+is `Any`. The compiler only checks the syntax of hints: they are not part of
+the bytecode and not checked at runtime. IDEs use them for their type
+analysis.
 
 ### Native Functions
 
@@ -165,6 +195,36 @@ class A {
     public: native function greet(name = "world");
 }
 ```
+
+### Native Classes
+
+Whole classes can be implemented in Java: a `native class` declares its native
+constructor, native fields (`native var`) and native methods, which are
+provided by the Java implementation. Native classes can also have non-native
+methods and fields, and non-native classes can extend them:
+```javascript
+native class Counter {
+public:
+    native constructor(start = 0);
+    native var count;
+    native function increment(by = 1);
+
+    function twice() { increment(); increment(); }
+}
+
+class NamedCounter : Counter {
+public:
+    var name;
+    constructor(name) : super(0) { this.name = name; }
+}
+```
+A non-native constructor of a native class must call the native constructor
+with `super(...)` (e.g. to check the arguments before). `native var` and
+`native constructor` are only allowed in native classes, native methods in all
+classes. Native classes can not extend other classes. The Java implementation
+(a `NativeClass`) is registered in the project file like a native function,
+see [How to write Native Functions](hotwo/writing_native_functions.md).
+The `Thread` class of the tdk is a native class.
 
 ### const Keyword
 In Tscript the `const` keyword is now supported.
@@ -286,4 +346,33 @@ See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and
 A file does not need a `module <name>;` line any more. Without one, the module is named after
 the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
 (`import main;`) like any other module. This only works for file names that are valid module
-names (letters and `_`, no keyword); a declared module name always takes precedence.
+names (letters, digits and `_`, not starting with a digit, no keyword); a declared module name
+always takes precedence.
+
+
+### Standalone Programs
+
+A program can be exported with the IntelliJ plugin (*Tools | Export Tscript Program as Runnable
+JAR*) into a JAR that contains the Tscript runtime and runs with `java -jar program.jar`
+(the counterpart of the standalone HTML export of the reference implementation).
+
+
+## Compatibility with the reference implementation
+
+Apart from the extensions above, programs behave as in the
+[reference implementation](https://github.com/TGlas/tscript):
+
+- the operator precedences: `-2^2 == -4`, `not a == b` is `not (a == b)`, `and` binds stronger
+  than `or`/`xor`, and `a+1:b` is the range `(a+1):b`
+- `//` and `%` round towards minus infinity (`-7 // 2 == -4`, `-7 % 3 == 2`), `2^-1 == 0.5`,
+  numbers compare by value (`1 == 1.0`), strings and arrays are ordered lexicographically
+- values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
+- `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
+- `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
+- the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
+  `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
+  `Dictionary.merge`; `save`/`load` store values in `~/.tscript/storage.json`
+- the optional style checks (`checkstyle on` in the project file)
+
+`scripts/reference-tests/run.sh` runs the test programs of the reference implementation
+against this implementation and writes a report of the differences.

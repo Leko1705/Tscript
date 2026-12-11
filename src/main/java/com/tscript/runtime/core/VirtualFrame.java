@@ -11,7 +11,7 @@ import java.util.Objects;
 public class VirtualFrame implements Frame {
 
     private final VirtualFunction.VirtualMetadata metadata;
-    private final TObject owner;
+    private TObject owner;
 
     public int ip = 0, sp = 0;
 
@@ -26,6 +26,8 @@ public class VirtualFrame implements Frame {
      */
     public boolean discardsResult = false;
     public final ArrayDeque<Integer> safeSpots = new ArrayDeque<>();
+    /** operand stack height at each ENTER_TRY (a surrounding for loop keeps its iterator there) */
+    private final ArrayDeque<Integer> safeSpotHeights = new ArrayDeque<>();
 
     public final Map<String, TObject> names = new HashMap<>();
 
@@ -60,6 +62,14 @@ public class VirtualFrame implements Frame {
     @Override
     public TObject getOwner() {
         return owner;
+    }
+
+    /**
+     * Replaces the owner: the constructor of a native class starts with a placeholder as its
+     * owner, the instance is created by the native constructor (its super call).
+     */
+    public void replaceOwner(TObject owner) {
+        this.owner = Objects.requireNonNull(owner);
     }
 
     @Override
@@ -118,15 +128,18 @@ public class VirtualFrame implements Frame {
 
     public void enterUnsafeSpot(int fallBackAddress) {
         safeSpots.push(fallBackAddress);
+        safeSpotHeights.push(sp);
     }
 
     public void leaveUnsafeSpot() {
         safeSpots.pop();
+        safeSpotHeights.pop();
     }
 
     public void escapeError() {
         ip = safeSpots.pop();
-        sp = 0;
+        int height = safeSpotHeights.pop();
+        while (sp > height) stack[--sp] = null;
     }
 
     @Override

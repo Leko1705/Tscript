@@ -15,6 +15,11 @@ public class TscriptFunctionDeclaration extends TscriptNamedElementImpl implemen
         super(node);
     }
 
+    /** The type hint of the result ({@code function f(): Integer}) or null. */
+    public @Nullable TscriptTypeHint getReturnTypeHint() {
+        return TscriptTypeHint.of(this);
+    }
+
     @Override
     public @Nullable TscriptParameterList getParameterList() {
         return childOfType(TscriptParameterList.class);
@@ -28,6 +33,11 @@ public class TscriptFunctionDeclaration extends TscriptNamedElementImpl implemen
 
     public @Nullable TscriptBlock getBody() {
         return childOfType(TscriptBlock.class);
+    }
+
+    /** {@code operator function __str__()}. */
+    public boolean isOperator() {
+        return hasChild(TscriptTokenTypes.OPERATOR);
     }
 
     public boolean isNative() {

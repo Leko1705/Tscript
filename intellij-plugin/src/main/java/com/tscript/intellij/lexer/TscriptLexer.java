@@ -84,7 +84,7 @@ public class TscriptLexer extends LexerBase {
             lexNumber(pos);
         }
         else if (c == '.' && pos + 1 < endOffset && isDigit(buffer.charAt(pos + 1))) {
-            finish(scanDigits(pos + 1, 10), FLOAT);
+            finish(scanExponent(scanDigits(pos + 1, 10)), FLOAT);
         }
         else if (isIdentifierStart(c)) {
             while (pos < endOffset && isIdentifierPart(buffer.charAt(pos))) pos++;
@@ -128,7 +128,16 @@ public class TscriptLexer extends LexerBase {
         pos++;
         while (pos < endOffset) {
             char c = buffer.charAt(pos);
+            // a string ends at the end of the line (the compiler reports it as not terminated)
+            if (c == '\n' || c == '\r') {
+                finish(pos, STRING);
+                return;
+            }
             if (c == '\\') {
+                if (charAt(pos + 1) == '\n') {
+                    finish(pos + 1, STRING);
+                    return;
+                }
                 pos += 2;
                 continue;
             }
@@ -158,16 +167,28 @@ public class TscriptLexer extends LexerBase {
         }
         pos = scanDigits(pos, 10);
         if (charAt(pos) == '.') {
-            finish(scanDigits(pos + 1, 10), FLOAT);
+            finish(scanExponent(scanDigits(pos + 1, 10)), FLOAT);
             return;
         }
-        finish(pos, INTEGER);
+        int exponentEnd = scanExponent(pos);
+        finish(exponentEnd, exponentEnd != pos ? FLOAT : INTEGER);
+    }
+
+    /** Scans an optional exponent (e3, E-5) at pos, returns the end of the number. */
+    private int scanExponent(int pos) {
+        char c = charAt(pos);
+        if (c != 'e' && c != 'E') return pos;
+        int p = pos + 1;
+        if (charAt(p) == '+' || charAt(p) == '-') p++;
+        if (!isDigit(charAt(p))) return pos;
+        while (isDigit(charAt(p))) p++;
+        return p;
     }
 
     private int scanDigits(int pos, int radix) {
         while (pos < endOffset) {
             char c = buffer.charAt(pos);
-            if (c == '_' || Character.digit(c, radix) >= 0 && (radix != 16 || !Character.isLowerCase(c))) {
+            if (c == '_' || Character.digit(c, radix) >= 0) {
                 pos++;
             }
             else break;
@@ -196,12 +217,12 @@ public class TscriptLexer extends LexerBase {
     }
 
     public static boolean isIdentifierPart(char c) {
-        // like the compiler, identifiers consist of letters and underscores only
-        return Character.isLetter(c) || c == '_';
+        // like the compiler: letters, digits and underscores
+        return Character.isLetterOrDigit(c) || c == '_';
     }
 
     public static boolean isValidIdentifier(String name) {
-        if (name == null || name.isEmpty()) return false;
+        if (name == null || name.isEmpty() || !isIdentifierStart(name.charAt(0))) return false;
         for (int i = 0; i < name.length(); i++) {
             if (!isIdentifierPart(name.charAt(i))) return false;
         }

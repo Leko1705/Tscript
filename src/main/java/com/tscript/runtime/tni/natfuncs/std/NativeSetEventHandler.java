@@ -1,5 +1,9 @@
 package com.tscript.runtime.tni.natfuncs.std;
 
+import com.tscript.runtime.view.EventLoop;
+import com.tscript.runtime.view.GraphicsContext;
+import com.tscript.runtime.view.View;
+
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.typing.*;
@@ -30,17 +34,15 @@ public final class NativeSetEventHandler extends NativeFunction {
         }
 
         String eventEncoding = s.getValue();
-        Function func = handler == Null.INSTANCE ? null : (Function) handler;
-
-        switch (eventEncoding) {
-            case "timer" -> EventManager.getInstance().setTimerHandler(func);
-            case "canvas.mousemove" -> EventManager.getInstance().setMouseMoveHandler(func);
-            case "canvas.mousedown" -> EventManager.getInstance().setKeyDownHandler(func);
-            default -> {
-                env.reportRuntimeError("invalid event-type: " + eventEncoding);
-                return null;
-            }
+        if (!EventLoop.EVENTS.contains(eventEncoding)) {
+            env.reportRuntimeError("unknown event '" + eventEncoding + "'; known events are " + new java.util.TreeSet<>(EventLoop.EVENTS));
+            return null;
         }
+
+        EventLoop.of(env.getCurrentThread().getVM()).setHandler(eventEncoding, handler);
+        // canvas events need the canvas to be shown
+        if (eventEncoding.startsWith("canvas.") && handler != Null.INSTANCE)
+            GraphicsContext.of(env.getCurrentThread().getVM()).display(View.CANVAS);
 
         return Null.INSTANCE;
     }
