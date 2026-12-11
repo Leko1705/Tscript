@@ -482,6 +482,10 @@ public class Graph {
             return unique(new GetSuper(object));
         }
 
+        public IRValue completeObject(IRValue object) {
+            return unique(new CompleteObject(object));
+        }
+
         public IRValue loadMember(IRValue object, MemberAccess access, int index, String name) {
             return unique(new LoadMember(object, access, index, name));
         }

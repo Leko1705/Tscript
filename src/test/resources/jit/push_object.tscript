@@ -1,0 +1,58 @@
+# 'this' used as a value (PUSH_OBJECT) inside hot loops: it is the complete object,
+# also in the code of a super class.
+
+class Base {
+    public:
+    var hits = 0;
+    constructor() { }
+    function weight() {
+        return 1;
+    }
+    function self() {
+        return this;
+    }
+    function run(n, other) {
+        var s = 0;
+        for var i in 0:n do {
+            var me = this;
+            s = s + me.weight();
+            if me == other then s = s + 10;
+            if Type(this) == Base then s = s + 100;
+        }
+        return s;
+    }
+    function collect(n) {
+        var list = [];
+        for var i in 0:n do list.push(this);
+        return list;
+    }
+}
+
+class Derived: Base {
+    public:
+    constructor(): super() { }
+    function weight() {
+        return 2;
+    }
+}
+
+var b = Base();
+var d = Derived();
+print(b.run(50, b));
+print(d.run(50, d));
+print(d.run(50, b));
+print(b.self() == b);
+print(d.self() == d);
+print(Type(d.self()));
+var list = d.collect(30);
+print(list.size());
+print(list[0] == d);
+print(list[29].weight());
+
+# alternate the receivers so that the trace of a loop sees both classes
+var total = 0;
+for var k in 0:40 do {
+    if k % 2 == 0 then total = total + b.run(5, d);
+    else total = total + d.run(5, d);
+}
+print(total);

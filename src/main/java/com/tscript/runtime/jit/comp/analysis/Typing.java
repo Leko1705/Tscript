@@ -329,6 +329,12 @@ public class Typing {
         }
 
         @Override
+        public IRType visitCompleteObject(CompleteObject node, Void unused) {
+            // a part may belong to an instance of any sub class: its uses guard the type
+            return UNKNOWN;
+        }
+
+        @Override
         public IRType visitNewObject(NewObject node, Void unused) {
             return new ComplexType(node.type);
         }
