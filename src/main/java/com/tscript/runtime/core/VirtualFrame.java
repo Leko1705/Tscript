@@ -26,6 +26,8 @@ public class VirtualFrame implements Frame {
      */
     public boolean discardsResult = false;
     public final ArrayDeque<Integer> safeSpots = new ArrayDeque<>();
+    /** operand stack height at each ENTER_TRY (a surrounding for loop keeps its iterator there) */
+    private final ArrayDeque<Integer> safeSpotHeights = new ArrayDeque<>();
 
     public final Map<String, TObject> names = new HashMap<>();
 
@@ -126,15 +128,18 @@ public class VirtualFrame implements Frame {
 
     public void enterUnsafeSpot(int fallBackAddress) {
         safeSpots.push(fallBackAddress);
+        safeSpotHeights.push(sp);
     }
 
     public void leaveUnsafeSpot() {
         safeSpots.pop();
+        safeSpotHeights.pop();
     }
 
     public void escapeError() {
         ip = safeSpots.pop();
-        sp = 0;
+        int height = safeSpotHeights.pop();
+        while (sp > height) stack[--sp] = null;
     }
 
     @Override
