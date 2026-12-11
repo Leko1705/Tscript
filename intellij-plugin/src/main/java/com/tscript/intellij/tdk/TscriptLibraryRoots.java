@@ -65,7 +65,14 @@ public final class TscriptLibraryRoots {
         if (file == null || !file.isInLocalFileSystem()) return null;
         TscriptLibraries libraries = libraries();
         if (libraries.isEmpty()) return null;
-        TscriptLibraries.LibraryModule module = libraries.moduleOf(file.toNioPath());
+        Path path;
+        try {
+            path = file.toNioPath();
+        }
+        catch (UnsupportedOperationException e) {
+            return null; // e.g. an in-memory file
+        }
+        TscriptLibraries.LibraryModule module = libraries.moduleOf(path);
         return module == null ? null : module.name();
     }
 
