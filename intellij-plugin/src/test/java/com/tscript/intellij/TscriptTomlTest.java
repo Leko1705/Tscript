@@ -194,6 +194,42 @@ public class TscriptTomlTest extends BasePlatformTestCase {
         myFixture.checkResult("[dependencies]\nregex<caret> = \"2\"\n");
     }
 
+    public void testVersionsAreCompleted() throws Exception {
+        useLibraryRoots();
+        myFixture.configureByText("tscript.toml", "[dependencies]\nregex = \"<caret>\"\n");
+        myFixture.completeBasic();
+        assertEquals(List.of("1.2.0", "*"), myFixture.getLookupElementStrings());
+
+        myFixture.configureByText("tscript.toml", "[dependencies]\nregex = \"1.<caret>\"\n");
+        myFixture.completeBasic();
+        myFixture.checkResult("[dependencies]\nregex = \"1.2.0<caret>\"\n");
+
+        myFixture.configureByText("tscript.toml", "[dependencies]\nregex = { version = \"<caret>\" }\n");
+        myFixture.completeBasic();
+        assertEquals(List.of("1.2.0", "*"), myFixture.getLookupElementStrings());
+
+        myFixture.configureByText("tscript.toml", "[dependencies.regex]\nversion = '1<caret>'\n");
+        myFixture.completeBasic();
+        myFixture.checkResult("[dependencies.regex]\nversion = '1.2.0<caret>'\n");
+
+        // without an installed version: any
+        myFixture.configureByText("tscript.toml", "[dependencies]\ncolors = \"<caret>\"\n");
+        myFixture.completeBasic();
+        assertEquals(List.of("*"), myFixture.getLookupElementStrings());
+    }
+
+    public void testNoVersionCompletionElsewhere() throws Exception {
+        useLibraryRoots();
+        myFixture.configureByText("tscript.toml", "[dependencies]\nmylib = { path = \"<caret>\" }\n");
+        myFixture.completeBasic();
+        List<String> lookups = myFixture.getLookupElementStrings();
+        if (lookups != null) assertDoesntContain(lookups, "*", "1.2.0");
+        myFixture.configureByText("tscript.toml", "[package]\nversion = \"<caret>\"\n");
+        myFixture.completeBasic();
+        lookups = myFixture.getLookupElementStrings();
+        if (lookups != null) assertDoesntContain(lookups, "*", "1.2.0");
+    }
+
     public void testNoDependencyCompletionElsewhere() throws Exception {
         useLibraryRoots();
         myFixture.configureByText("tscript.toml", "[run]\nreg<caret>\n");

@@ -48,6 +48,7 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
             protected void addCompletions(@NotNull CompletionParameters parameters, @NotNull ProcessingContext context,
                                           @NotNull CompletionResultSet result) {
                 PsiElement position = parameters.getPosition();
+                if (addVersions(parameters, result)) return;
                 TomlTable table = dependencyTable(position);
                 if (table == null) return;
                 Set<String> declared = new HashSet<>();
@@ -65,6 +66,62 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
                 }
             }
         });
+    }
+
+    /**
+     * Completes the version of a dependency in its string: {@code regex = "<caret>"},
+     * {@code regex = { version = "<caret>" }} and {@code version} of {@code [dependencies.regex]}:
+     * the installed version and {@code "*"} (any).
+     * @return whether the position is a version
+     */
+    private static boolean addVersions(@NotNull CompletionParameters parameters, @NotNull CompletionResultSet result) {
+        PsiElement literal = PsiTreeUtil.getParentOfType(parameters.getPosition(), org.toml.lang.psi.TomlLiteral.class, false);
+        if (literal == null) return false;
+        String dependency = dependencyOfVersion(literal);
+        if (dependency == null) return false;
+        String text = literal.getText();
+        if (text.isEmpty() || (text.charAt(0) != '"' && text.charAt(0) != '\'') || text.startsWith("\"\"\"") || text.startsWith("'''")) return true;
+        int start = literal.getTextRange().getStartOffset() + 1;
+        int caret = parameters.getOffset();
+        if (caret < start) return true;
+        String prefix = parameters.getPosition().getContainingFile().getText().substring(start, caret);
+        CompletionResultSet versions = result.withPrefixMatcher(prefix);
+        Candidate candidate = candidates().get(dependency);
+        if (candidate != null && candidate.version() != null) {
+            versions.addElement(com.intellij.codeInsight.completion.PrioritizedLookupElement.withPriority(
+                    LookupElementBuilder.create(candidate.version()).withTypeText("installed", true), 2));
+        }
+        versions.addElement(com.intellij.codeInsight.completion.PrioritizedLookupElement.withPriority(
+                LookupElementBuilder.create(ANY_VERSION).withTypeText("any version", true), 1));
+        result.stopHere();
+        return true;
+    }
+
+    /** The name of the dependency whose version the literal is in a {@code tscript.toml}, or null. */
+    static @Nullable String dependencyOfVersion(@NotNull PsiElement literal) {
+        var file = literal.getContainingFile();
+        if (file == null || !TscriptProjectFiles.FILE_NAME.equals(file.getOriginalFile().getName())) return null;
+        if (!(literal.getParent() instanceof TomlKeyValue keyValue) || keyValue.getKey() == null) return null;
+        String key = keyValue.getKey().getText();
+        PsiElement owner = keyValue.getParent();
+        if (owner instanceof TomlTable table) {
+            String header = header(table);
+            if ("dependencies".equals(header)) return key;                                       // regex = "1.2"
+            if (header != null && header.startsWith("dependencies.") && key.equals("version")) {  // [dependencies.regex]
+                return header.substring("dependencies.".length());
+            }
+            return null;
+        }
+        if (owner instanceof org.toml.lang.psi.TomlInlineTable inline && key.equals("version")   // regex = { version = "1.2" }
+                && inline.getParent() instanceof TomlKeyValue dependency && dependency.getKey() != null
+                && dependency.getParent() instanceof TomlTable table && "dependencies".equals(header(table))) {
+            return dependency.getKey().getText();
+        }
+        return null;
+    }
+
+    private static @Nullable String header(@NotNull TomlTable table) {
+        return table.getHeader() == null || table.getHeader().getKey() == null ? null : table.getHeader().getKey().getText();
     }
 
     /** A package that can be a dependency. */

@@ -71,7 +71,9 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   are not installed, ignored settings of dependencies); `main` of `[run]` refers to its module
   and the paths (`src`, `natives`, `path` of dependencies, `out`, `inspection`, `roots`) to their
   files and directories (navigation, completion, rename); the names of `[dependencies]` are completed
-  from the installed packages and builtin modules, with their installed version (`regex = "1.2.0"`)
+  from the installed packages and builtin modules, with their installed version (`regex = "1.2.0"`),
+  and their versions (`regex = "<caret>"`, `{ version = "..." }`, `[dependencies.regex]`): the
+  installed one and `*`
 - Highlighting, completion, documentation and validation for the former `.tsrt` project files;
   paths and the `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
