@@ -36,7 +36,6 @@ public final class EventLoop {
     private final Map<String, TObject> handlers = new HashMap<>();
     private final LinkedBlockingQueue<Event> queue = new LinkedBlockingQueue<>();
     private volatile boolean inEventMode = false;
-    private volatile boolean quit = false;
     private volatile TObject result = Null.INSTANCE;
 
     /** Informed about event mode and finished event handlers (the graphics present finished frames). */
@@ -80,8 +79,10 @@ public final class EventLoop {
     }
 
     /**
-     * Handles events until quitEventMode is called (then the queued events are still
-     * handled) or the program ends.
+     * Handles events until quitEventMode is called or the program ends. As in the reference
+     * implementation, quitEventMode leaves event mode at once: a handler may then enter event mode
+     * again (a nested event loop, e.g. to show another screen); when the handler returns to a loop
+     * whose event mode was quit, that loop ends too. Queued events are not handled after quitting.
      * @return the value passed to quitEventMode, or null if an error was reported
      */
     public TObject enterEventMode(TThread thread) {
@@ -90,21 +91,12 @@ public final class EventLoop {
             return null;
         }
         inEventMode = true;
-        quit = false;
         result = Null.INSTANCE;
         Listener l = listener;
         if (l != null) l.eventModeChanged(true);
         try {
             long nextTimer = System.currentTimeMillis() + TIMER_PERIOD_MILLIS;
-            while (thread.isRunning()) {
-                if (quit) {
-                    // handle the queued events, then leave event mode
-                    Event event;
-                    while ((event = queue.poll()) != null) {
-                        if (!dispatch(thread, event)) return null;
-                    }
-                    return result;
-                }
+            while (thread.isRunning() && inEventMode) {
                 long now = System.currentTimeMillis();
                 if (hasHandler("timer") && now >= nextTimer) {
                     nextTimer = Math.max(nextTimer + TIMER_PERIOD_MILLIS, now + 1);
@@ -142,6 +134,6 @@ public final class EventLoop {
 
     public void quitEventMode(TObject value) {
         result = value == null ? Null.INSTANCE : value;
-        quit = true;
+        inEventMode = false;
     }
 }

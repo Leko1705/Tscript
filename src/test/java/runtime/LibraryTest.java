@@ -252,4 +252,31 @@ public class LibraryTest {
             }
         }
     }
+
+    /**
+     * As in the reference implementation, quitEventMode leaves event mode at once, so a handler
+     * can enter event mode again (a nested event loop, e.g. a pause screen of a game).
+     */
+    @Test
+    @Timeout(30)
+    public void nestedEventMode() throws IOException {
+        Assertions.assertEquals("outer tick\ninner done\nback in outer handler\ninner done\nend, ticks 3\nexit code: 0\n", run("""
+                var ticks = 0;
+                function inner() { ticks += 1; if ticks == 3 then quitEventMode("inner done"); }
+                function outer() {
+                    print("outer tick");
+                    quitEventMode("outer done");
+                    setEventHandler("timer", inner);
+                    print(enterEventMode());
+                    print("back in outer handler");
+                }
+                setEventHandler("timer", outer);
+                print(enterEventMode());
+                print("end, ticks " + ticks);
+                """));
+        Assertions.assertTrue(run("""
+                setEventHandler("timer", function() { enterEventMode(); });
+                enterEventMode();
+                """).contains("enterEventMode can not be called while the program is in event mode"));
+    }
 }
