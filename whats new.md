@@ -386,7 +386,7 @@ Apart from the extensions above, programs behave as in the
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
   `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
-  `Dictionary.merge`; `save`/`load` store values in `~/.tscript/storage.json`
+  `Dictionary.merge`; `save`/`load` store values in `storage.json` of `TSCRIPT_HOME` (`~/.tscript`)
 - the optional style checks (`checkstyle on` in the project file)
 
 `scripts/reference-tests/run.sh` runs the test programs of the reference implementation

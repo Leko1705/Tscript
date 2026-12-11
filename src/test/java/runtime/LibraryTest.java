@@ -45,6 +45,30 @@ public class LibraryTest {
     }
 
     @Test
+    public void storageIsInTscriptHome() throws IOException {
+        Path home = Files.createTempDirectory("tscript-home");
+        String oldStorage = System.clearProperty("tscript.storage");
+        String oldHome = System.setProperty("tscript.home", home.toString());
+        try {
+            Assertions.assertEquals(home.resolve("storage.json"), com.tscript.runtime.tni.natfuncs.lib.Storage.file());
+            Assertions.assertEquals("exit code: 0\n", run("save(\"k\", 42);"));
+            Assertions.assertTrue(Files.readString(home.resolve("storage.json")).contains("42"));
+
+            // a disabled home (an exported jar): the user's ~/.tscript
+            System.setProperty("tscript.home", "");
+            Assertions.assertEquals(Path.of(System.getProperty("user.home"), ".tscript", "storage.json"),
+                    com.tscript.runtime.tni.natfuncs.lib.Storage.file());
+        }
+        finally {
+            if (oldHome == null) System.clearProperty("tscript.home");
+            else System.setProperty("tscript.home", oldHome);
+            if (oldStorage != null) System.setProperty("tscript.storage", oldStorage);
+            Files.deleteIfExists(home.resolve("storage.json"));
+            Files.deleteIfExists(home);
+        }
+    }
+
+    @Test
     public void canvasDrawing() throws IOException {
         Assertions.assertEquals("""
                 [255,0,0,255]

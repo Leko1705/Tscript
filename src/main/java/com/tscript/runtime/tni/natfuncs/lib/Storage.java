@@ -1,5 +1,6 @@
 package com.tscript.runtime.tni.natfuncs.lib;
 
+import com.tscript.library.TscriptLibraries;
 import com.tscript.runtime.typing.*;
 
 import java.io.IOException;
@@ -12,19 +13,24 @@ import java.util.*;
  * The persistent key/value storage of {@code save}, {@code load}, {@code exists} and
  * {@code listKeys} (the reference implementation uses the browser's local storage).
  * <p>
- * The values are stored as JSON in one file: the system property {@code tscript.storage}
- * or {@code ~/.tscript/storage.json}. Values that can be stored are null, booleans,
- * numbers, strings, arrays and dictionaries with string keys.
+ * The values are stored as JSON in one file: the system property {@code tscript.storage},
+ * else {@code storage.json} in {@code TSCRIPT_HOME} (default {@code ~/.tscript}; if the home is
+ * disabled, e.g. in an exported jar, {@code ~/.tscript/storage.json}).
+ * Values that can be stored are null, booleans, numbers, strings, arrays and dictionaries with string keys.
  */
 public final class Storage {
 
     private Storage() {
     }
 
+    public static final String FILE_NAME = "storage.json";
+
     public static Path file() {
         String configured = System.getProperty("tscript.storage");
         if (configured != null && !configured.isBlank()) return Path.of(configured);
-        return Path.of(System.getProperty("user.home"), ".tscript", "storage.json");
+        Path home = TscriptLibraries.home();
+        if (home == null) home = Path.of(System.getProperty("user.home"), TscriptLibraries.DEFAULT_HOME);
+        return home.resolve(FILE_NAME);
     }
 
     /** Thrown for values that can not be stored. */

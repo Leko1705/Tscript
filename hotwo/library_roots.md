@@ -8,7 +8,7 @@ its standard library and `site-packages`, the Tscript home directory has two of 
 $TSCRIPT_HOME/              default: ~/.tscript
   lib/                      builtin modules, shipped with Tscript (e.g. std.tscript)
   packages/                 installed packages
-  storage.json              the storage of save/load (no library root)
+  storage.json              the storage of save/load (no library root; -Dtscript.storage=<file> to move it)
 ```
 
 | Setting        | Meaning                                                                                              |
