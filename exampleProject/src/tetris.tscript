@@ -978,7 +978,7 @@ class TetrisGame {
 
 
 # Preparations for the game before we enter eventmode
-var games = [TetrisGame(renderer=TetrisRenderer(height=canvas.height()/2)), TetrisGame(level=9, renderer = TetrisRenderer(height=canvas.height()/2, y=canvas.height()/2))];
+var games = [TetrisGame(renderer=TetrisRenderer(height=canvas.height()/2)), TetrisGame(level=9, renderer = TetrisRenderer(height=canvas.height()/2, y=canvas.height()/2), bot = TetrisBot())];
 #
 
 # The timer event handler is where the main functionality of the program is executed.
