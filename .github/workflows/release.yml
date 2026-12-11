@@ -1,0 +1,115 @@
+# Builds the release archives (tscript-<platform>.tar.gz / .zip with a bundled Java runtime) on
+# every platform and publishes them, their .sha256 files and the install scripts as a GitHub
+# release. Run it by pushing a version tag:
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Users then install the latest release with
+#   curl -fsSL https://github.com/Leko1705/Tscript/releases/latest/download/install.sh | sh
+#   irm https://github.com/Leko1705/Tscript/releases/latest/download/install.ps1 | iex
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag to create the release for, e.g. v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ github.event.inputs.version || github.ref_name }}
+
+jobs:
+  archive:
+    name: archive (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64,     os: ubuntu-latest }
+          - { platform: linux-aarch64, os: ubuntu-24.04-arm }
+          # Intel macOS runner; adjust the label if GitHub retires it.
+          - { platform: macos-x64,     os: macos-15-intel }
+          - { platform: macos-aarch64, os: macos-latest }
+          - { platform: windows-x64,   os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build archive
+        shell: bash
+        run: ./gradlew --no-daemon tscriptArchive "-PtscriptVersion=$VERSION"
+
+      - name: Check platform name
+        shell: bash
+        run: ls build/distributions/tscript-${{ matrix.platform }}.*
+
+      - name: Smoke test (install.sh)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          export TSCRIPT_HOME="$RUNNER_TEMP/tscript-home"
+          sh distribution/install.sh --no-modify-path \
+            --archive "build/distributions/tscript-${{ matrix.platform }}.tar.gz"
+          "$TSCRIPT_HOME/bin/tscript" --version
+          mkdir -p "$RUNNER_TEMP/hello/src" && cd "$RUNNER_TEMP/hello"
+          printf 'import std;\nprint("hello from tscript");\n' > src/main.tscript
+          printf 'src src\nout out\n\nrun main\n' > project.tsrt
+          test "$("$TSCRIPT_HOME/bin/tscript" -p project.tsrt)" = "hello from tscript"
+
+      - name: Smoke test (install.ps1)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'tscript-home'
+          ./distribution/install.ps1 -Directory $dir -NoModifyPath `
+            -Archive build/distributions/tscript-${{ matrix.platform }}.zip
+          $tscript = Join-Path $dir 'bin\tscript.bat'
+          & $tscript --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $project = Join-Path $env:RUNNER_TEMP 'hello'
+          New-Item -ItemType Directory -Force (Join-Path $project 'src') | Out-Null
+          Set-Content (Join-Path $project 'src\main.tscript') "import std;`nprint(`"hello from tscript`");"
+          Set-Content (Join-Path $project 'project.tsrt') "src src`nout out`n`nrun main"
+          Push-Location $project
+          $output = & $tscript -p project.tsrt
+          Pop-Location
+          if ($output -ne 'hello from tscript') { throw "unexpected output: $output" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tscript-${{ matrix.platform }}
+          path: build/distributions/tscript-${{ matrix.platform }}.*
+          if-no-files-found: error
+
+  release:
+    needs: archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Add install scripts
+        run: cp distribution/install.sh distribution/install.ps1 dist/
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -l dist
+          gh release create "$VERSION" dist/* --title "Tscript $VERSION" --generate-notes \
+            --target "$GITHUB_SHA"

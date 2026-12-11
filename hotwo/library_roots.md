@@ -149,24 +149,26 @@ like those of `std` (`StdNatives`): a `NativeModule` in `src/main/java` and a li
 runtime jar then; a jar in the package folder works as well.
 
 The build packs `tdk/` into the runtime, so every runtime brings its builtins: without an
-installation they are used directly (the last library root). An installation copies them to
+installation they are used directly (the last library root). An installation (see [installing Tscript](installing.md)) copies them to
 `$TSCRIPT_HOME/lib`, where they can be seen and are found first:
 
 ```shell
 ./gradlew installTscript                       # from the repository (-PtscriptHome=<dir> for another home)
-java -jar build/libs/tscript.jar install       # the same with the runtime jar (./gradlew tscriptJar)
-tscript install                                # an installed runtime installs itself again
+java -jar build/libs/tscript.jar self install  # the same with the runtime jar (./gradlew tscriptJar)
+tscript self install                           # an installed runtime installs itself again
 ```
 
 ```
 $TSCRIPT_HOME/                 ~/.tscript, or --home <dir>
   bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript -p project.tsrt'
   runtime/tscript.jar          the runtime with its dependencies
+  runtime/java/                the bundled Java runtime (release archives only)
   lib/                         = tdk/, replaced on every installation (lib/VERSION: its version)
   packages/                    installed packages, never changed by an installation
 ```
 
-The launch scripts use `JAVA_HOME` if it is set (else `java` of the `PATH`), and `TSCRIPT_OPTS`
+The launch scripts use the bundled Java runtime if there is one, else `JAVA_HOME` if it is set
+(else `java` of the `PATH`), and `TSCRIPT_OPTS`
 for further JVM options. They pass their installation as `tscript.home` unless `TSCRIPT_HOME`
 is set.
 

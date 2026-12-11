@@ -35,13 +35,25 @@ so the example project is run from the repository root.
 
 #### Installed:
 
+Install the latest release (it brings its own Java runtime, nothing else is needed):
+
 ```shell
-./gradlew installTscript          # or: ./gradlew tscriptJar && java -jar build/libs/tscript.jar install
-~/.tscript/bin/tscript -p exampleProject/project.tsrt
+curl -fsSL https://github.com/Leko1705/Tscript/releases/latest/download/install.sh | sh
 ```
 
-This installs the runtime and the builtin modules of [`tdk/`](tdk) into `~/.tscript` (see
-[library roots](hotwo/library_roots.md)); add `~/.tscript/bin` to your `PATH`.
+```powershell
+irm https://github.com/Leko1705/Tscript/releases/latest/download/install.ps1 | iex
+```
+
+Then, in a new terminal:
+
+```shell
+tscript -p exampleProject/project.tsrt
+```
+
+This installs Tscript into `~/.tscript` and puts `tscript` on the `PATH` (see
+[installing Tscript](hotwo/installing.md)). From a checkout of this repository,
+`./gradlew installTscript` installs the current sources instead (using the Java of the build).
 
 #### From Java Code:
 ```java

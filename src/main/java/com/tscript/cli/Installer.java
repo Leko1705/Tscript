@@ -13,7 +13,9 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Installs the running Tscript runtime into a Tscript home directory ({@code tscript install}):
+ * Installs the running Tscript runtime into a Tscript home directory ({@code tscript self install};
+ * end users install a release with the install scripts of distribution/ instead, which also bring
+ * a Java runtime):
  * <pre>
  * $TSCRIPT_HOME/              ~/.tscript by default
  *   bin/tscript, tscript.bat  launch scripts (add bin/ to the PATH)
@@ -40,6 +42,8 @@ public final class Installer {
         home = home.toAbsolutePath().normalize();
         if (!Files.isRegularFile(runtimeJar) || !runtimeJar.getFileName().toString().endsWith(".jar"))
             throw new IOException("the runtime is not run from a jar (" + runtimeJar + "): build it with './gradlew tscriptJar'");
+        if (home.equals(Path.of(System.getProperty("user.home")).toAbsolutePath().normalize()) || home.getParent() == null)
+            throw new IOException("refusing to install into " + home + ": its bin/, runtime/ and lib/ would be replaced");
 
         Path runtime = Files.createDirectories(home.resolve(RUNTIME));
         Path target = runtime.resolve(RUNTIME_JAR);
@@ -49,8 +53,8 @@ public final class Installer {
         out.println("runtime:  " + target);
 
         Path bin = Files.createDirectories(home.resolve(BIN));
-        writeScript(bin.resolve("tscript"), unixScript(), true);
-        writeScript(bin.resolve("tscript.bat"), windowsScript(), false);
+        writeScript(bin.resolve("tscript"), script("tscript"), true);
+        writeScript(bin.resolve("tscript.bat"), script("tscript.bat"), false);
         out.println("commands: " + bin);
 
         Path lib = home.resolve(TscriptLibraries.BUILTINS_FOLDER);
@@ -95,40 +99,23 @@ public final class Installer {
         }
     }
 
-    /** The JVM options of the launch scripts (UTF-8 output, as the Gradle application). */
-    private static final String JVM_OPTIONS = "-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8";
+    /** The launch scripts packed into the runtime (from distribution/bin of the repository). */
+    public static final String SCRIPT_RESOURCES = "tscript/bin/";
 
-    static String unixScript() {
-        return """
-                #!/bin/sh
-                # Runs the Tscript runtime of this installation, e.g.: tscript -p project.tsrt
-                # The installation is the directory above this script, unless TSCRIPT_HOME is set.
-                SCRIPT="$0"
-                while [ -h "$SCRIPT" ]; do
-                    LINK=$(ls -ld "$SCRIPT" | sed 's/.*-> //')
-                    case "$LINK" in
-                        /*) SCRIPT="$LINK" ;;
-                        *) SCRIPT="$(dirname "$SCRIPT")/$LINK" ;;
-                    esac
-                done
-                INSTALLATION=$(cd "$(dirname "$SCRIPT")/.." && pwd)
-                if [ -n "$JAVA_HOME" ]; then JAVA="$JAVA_HOME/bin/java"; else JAVA=java; fi
-                exec "$JAVA" %s $TSCRIPT_OPTS "-Dtscript.home=${TSCRIPT_HOME:-$INSTALLATION}" -jar "$INSTALLATION/runtime/tscript.jar" "$@"
-                """.formatted(JVM_OPTIONS);
+    static String script(String name) throws IOException {
+        try (var in = Installer.class.getClassLoader().getResourceAsStream(SCRIPT_RESOURCES + name)) {
+            if (in == null) throw new IOException("this runtime contains no launch script " + name);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
     }
 
-    static String windowsScript() {
-        return """
-                @echo off\r
-                rem Runs the Tscript runtime of this installation, e.g.: tscript -p project.tsrt\r
-                rem The installation is the directory above this script, unless TSCRIPT_HOME is set.\r
-                setlocal\r
-                set "INSTALLATION=%%~dp0.."\r
-                set "HOME_DIRECTORY=%%INSTALLATION%%"\r
-                if defined TSCRIPT_HOME set "HOME_DIRECTORY=%%TSCRIPT_HOME%%"\r
-                set "JAVA=java"\r
-                if defined JAVA_HOME set "JAVA=%%JAVA_HOME%%\\bin\\java"\r
-                "%%JAVA%%" %s %%TSCRIPT_OPTS%% "-Dtscript.home=%%HOME_DIRECTORY%%" -jar "%%INSTALLATION%%\\runtime\\tscript.jar" %%*\r
-                """.formatted(JVM_OPTIONS);
+    /** The version of this runtime (the release it was built for, or "dev"). */
+    public static String version() {
+        try (var in = Installer.class.getClassLoader().getResourceAsStream("tscript/version.txt")) {
+            return in == null ? "dev" : new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+        }
+        catch (IOException e) {
+            return "dev";
+        }
     }
 }

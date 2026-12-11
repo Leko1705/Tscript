@@ -17,10 +17,10 @@ import java.util.concurrent.Callable;
 
 @CommandLine.Command(
         name = "tscript runtime",
-        version = "tscript runtime 1.0",
+        versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
         description = "Compiler of the tscript programming language",
-        subcommands = {tscript.Install.class})
+        subcommands = {tscript.Self.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -113,7 +113,30 @@ public class tscript implements Callable<Integer> {
         return vm.execute(bootModule);
     }
 
-    /** {@code tscript install}: installs this runtime and its builtin modules, see {@link Installer}. */
+    /** {@code tscript --version}: the release of the runtime. */
+    static final class Version implements CommandLine.IVersionProvider {
+        @Override
+        public String[] getVersion() {
+            return new String[]{"tscript " + Installer.version()};
+        }
+    }
+
+    /**
+     * {@code tscript self ...}: manages the installation of Tscript itself ({@code tscript install}
+     * is reserved for installing packages).
+     */
+    @CommandLine.Command(name = "self", mixinStandardHelpOptions = true,
+            description = "manages the installation of Tscript itself",
+            subcommands = {Install.class})
+    static final class Self implements Callable<Integer> {
+        @Override
+        public Integer call() {
+            new CommandLine(this).usage(System.out);
+            return 0;
+        }
+    }
+
+    /** {@code tscript self install}: installs this runtime and its builtin modules, see {@link Installer}. */
     @CommandLine.Command(name = "install", mixinStandardHelpOptions = true,
             description = "installs this runtime: launch scripts, the runtime and the builtin modules into the Tscript home"
                     + " (TSCRIPT_HOME, default ~/.tscript); installed packages are kept")
@@ -132,7 +155,7 @@ public class tscript implements Callable<Integer> {
             }
             java.nio.file.Path jar = Installer.runningJar();
             if (jar == null) {
-                System.err.println("the runtime is not run from a jar: build it with './gradlew tscriptJar' and run 'java -jar build/libs/tscript.jar install'");
+                System.err.println("the runtime is not run from a jar: build it with './gradlew tscriptJar' and run 'java -jar build/libs/tscript.jar self install'");
                 return 1;
             }
             try {

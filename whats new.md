@@ -14,8 +14,9 @@ include "colors";      # ~/.tscript/packages/colors.tscript (the extension is op
 ```
 Packages bring their natives in jars, registered by a `NativeModule` service instead of a
 project file. The builtin modules (`tdk/`, e.g. `std`) are packed into the runtime, so projects
-need no `package` line for them, and `./gradlew installTscript` (or `tscript install`) installs
-the runtime and the builtins into `~/.tscript`. See [library roots](hotwo/library_roots.md).
+need no `package` line for them, and the install scripts of a release (`install.sh`, `install.ps1`) install
+Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PATH`. See
+[library roots](hotwo/library_roots.md) and [installing Tscript](hotwo/installing.md).
 
 ### Dictionaries
 Dictionaries now allow other key types than `String`, for example:
