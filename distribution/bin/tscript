@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs the Tscript runtime of this installation, e.g.: tscript -p my-project
+#
+# The installation is the directory above this script (symbolic links to the script are
+# followed). Java: the one bundled with the installation (runtime/java), else JAVA_HOME, else
+# java of the PATH. TSCRIPT_OPTS: further JVM options. The Tscript home (library roots) is the
+# installation, unless TSCRIPT_HOME is set.
+SCRIPT="$0"
+while [ -h "$SCRIPT" ]; do
+    LINK=$(ls -ld "$SCRIPT" | sed 's/.*-> //')
+    case "$LINK" in
+        /*) SCRIPT="$LINK" ;;
+        *) SCRIPT="$(dirname "$SCRIPT")/$LINK" ;;
+    esac
+done
+INSTALLATION=$(cd "$(dirname "$SCRIPT")/.." && pwd)
+
+if [ -x "$INSTALLATION/runtime/java/bin/java" ]; then
+    JAVA="$INSTALLATION/runtime/java/bin/java"
+elif [ -n "${JAVA_HOME:-}" ]; then
+    JAVA="$JAVA_HOME/bin/java"
+else
+    JAVA=java
+fi
+
+# shellcheck disable=SC2086 # TSCRIPT_OPTS holds several options
+exec "$JAVA" -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 ${TSCRIPT_OPTS:-} \
+    "-Dtscript.home=${TSCRIPT_HOME:-$INSTALLATION}" \
+    -jar "$INSTALLATION/runtime/tscript.jar" "$@"
