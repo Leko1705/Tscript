@@ -22,8 +22,10 @@ import org.toml.lang.psi.TomlLiteral;
 import org.toml.lang.psi.TomlTable;
 
 /**
- * {@code main} of [run] in a {@code tscript.toml} refers to the module it runs: navigation,
- * completion, and renaming the module updates it.
+ * References in a {@code tscript.toml}: {@code main} of [run] refers to the module it runs
+ * (navigation, completion, and renaming the module updates it); the paths ({@code src},
+ * {@code natives}, {@code path} of a dependency, {@code out}, {@code inspection}, {@code roots})
+ * refer to their files and directories, relative to the project file.
  */
 public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
 
@@ -32,8 +34,12 @@ public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
         registrar.registerReferenceProvider(PlatformPatterns.psiElement(TomlLiteral.class), new PsiReferenceProvider() {
             @Override
             public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element, @NotNull ProcessingContext context) {
-                TextRange range = isMainModule(element) ? valueRange(element.getText()) : null;
-                return range == null ? PsiReference.EMPTY_ARRAY : new PsiReference[]{new ModuleReference(element, range)};
+                boolean main = isMainModule(element);
+                if (!main && !isPath(element)) return PsiReference.EMPTY_ARRAY;
+                TextRange range = valueRange(element.getText());
+                if (range == null) return PsiReference.EMPTY_ARRAY;
+                if (main) return new PsiReference[]{new ModuleReference(element, range)};
+                return pathReferences(element, range);
             }
         });
     }
@@ -47,6 +53,68 @@ public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
                 || !"run".equals(table.getHeader().getKey().getText())) return false;
         PsiFile file = element.getContainingFile();
         return file != null && TscriptProjectFiles.FILE_NAME.equals(file.getName());
+    }
+
+    /** the keys of paths in their tables */
+    private static final java.util.Map<String, java.util.Set<String>> PATHS = java.util.Map.of(
+            "package", java.util.Set.of("src", "natives"),
+            "build", java.util.Set.of("out", "inspection", "roots"));
+
+    /**
+     * Whether the element is a path of a {@code tscript.toml}: a string (or a string of an array)
+     * of a path key, or {@code path} of a dependency ({@code x = { path = ".." }},
+     * {@code [dependencies.x]}).
+     */
+    static boolean isPath(@NotNull PsiElement element) {
+        if (!(element instanceof TomlLiteral)) return false;
+        PsiElement parent = element.getParent();
+        if (parent instanceof org.toml.lang.psi.TomlArray) parent = parent.getParent();
+        if (!(parent instanceof TomlKeyValue keyValue) || keyValue.getKey() == null) return false;
+        PsiFile file = element.getContainingFile();
+        if (file == null || !TscriptProjectFiles.FILE_NAME.equals(file.getName())) return false;
+        String key = keyValue.getKey().getText();
+        PsiElement owner = keyValue.getParent();
+        if (owner instanceof org.toml.lang.psi.TomlInlineTable inline) {
+            // mylib = { path = "../mylib" } in [dependencies]
+            return key.equals("path") && element.getParent() == keyValue && inline.getParent() instanceof TomlKeyValue dependency
+                    && dependency.getParent() instanceof TomlTable table && "dependencies".equals(header(table));
+        }
+        if (!(owner instanceof TomlTable table)) return false;
+        String header = header(table);
+        if (header == null) return false;
+        if (header.startsWith("dependencies.")) return key.equals("path") && element.getParent() == keyValue;
+        java.util.Set<String> keys = PATHS.get(header);
+        return keys != null && keys.contains(key);
+    }
+
+    private static @Nullable String header(@NotNull TomlTable table) {
+        return table.getHeader() == null || table.getHeader().getKey() == null ? null : table.getHeader().getKey().getText();
+    }
+
+    /** References of the parts of a path, relative to the directory of the project file. */
+    private static PsiReference @NotNull [] pathReferences(@NotNull PsiElement element, @NotNull TextRange range) {
+        String path = range.substring(element.getText());
+        if (path.isEmpty()) return PsiReference.EMPTY_ARRAY;
+        com.intellij.psi.PsiDirectory directory = element.getContainingFile().getOriginalFile().getContainingDirectory();
+        var set = new com.intellij.psi.impl.source.resolve.reference.impl.providers.FileReferenceSet(
+                path, element, range.getStartOffset(), null, true) {
+            @Override
+            public @NotNull java.util.Collection<com.intellij.psi.PsiFileSystemItem> computeDefaultContexts() {
+                return directory == null ? super.computeDefaultContexts() : java.util.List.of(directory);
+            }
+
+            @Override
+            public boolean isSoft() {
+                // out and inspection need not exist yet; the annotator reports missing sources
+                return true;
+            }
+
+            @Override
+            public boolean isAbsolutePathReference() {
+                return new java.io.File(path).isAbsolute();
+            }
+        };
+        return set.getAllReferences();
     }
 
     /** The text in the quotes of a one-line string ("main" or 'main'), or null. */

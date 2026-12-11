@@ -146,4 +146,56 @@ public class TscriptTomlTest extends BasePlatformTestCase {
         myFixture.configureByText("tscript.toml", "[package]\nname = \"ga<caret>me\"\n");
         assertNull("only main of [run]", myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()));
     }
+
+    /** The paths of a tscript.toml refer to their files and directories, relative to it. */
+    public void testPathsAreReferences() {
+        myFixture.addFileToProject("app/code/main.tscript", "print(1);");
+        myFixture.addFileToProject("app/libs/natives.jar", "");
+        myFixture.addFileToProject("mylib/tscript.toml", "");
+        myFixture.addFileToProject("other/tscript.toml", "");
+        PsiFile toml = myFixture.addFileToProject("app/tscript.toml", """
+                [package]
+                name = "code"
+                src = ["code"]
+                natives = ["libs/natives.jar"]
+
+                [dependencies]
+                mylib = { path = "../mylib" }
+                regex = "1.2"
+
+                [dependencies.other]
+                path = "../other"
+
+                [build]
+                out = "out"
+                """);
+        myFixture.configureFromExistingVirtualFile(toml.getVirtualFile());
+        String text = toml.getText();
+
+        assertEquals("app/code", resolvePath(text, "\"code\"]", 1));
+        assertEquals("app/libs/natives.jar", resolvePath(text, "natives.jar", 6));
+        assertEquals("mylib", resolvePath(text, "../mylib", 5));
+        assertEquals("other", resolvePath(text, "../other", 5));
+        assertNull("out does not exist yet", resolvePath(text, "\"out\"", 1));
+        assertNull("no path", myFixture.getFile().findReferenceAt(text.indexOf("1.2")));
+        assertNull("the name is no path", myFixture.getFile().findReferenceAt(text.indexOf("\"code\"\n") + 1));
+    }
+
+    /** Renaming a directory updates its path in the tscript.toml. */
+    public void testRenameDirectoryUpdatesPath() {
+        PsiFile main = myFixture.addFileToProject("app/code/main.tscript", "print(1);");
+        PsiFile toml = myFixture.addFileToProject("app/tscript.toml", "[package]\nsrc = \"code\"\n");
+        myFixture.renameElement(main.getContainingDirectory(), "sources");
+        assertEquals("[package]\nsrc = \"sources\"\n", getPsiManager().findFile(toml.getVirtualFile()).getText());
+    }
+
+    /** The path the reference at the offset of the text after the anchor resolves to, relative to the temp directory. */
+    private String resolvePath(String text, String anchor, int offset) {
+        com.intellij.psi.PsiReference reference = myFixture.getFile().findReferenceAt(text.indexOf(anchor) + offset);
+        assertNotNull(anchor, reference);
+        PsiElement resolved = reference.resolve();
+        if (resolved == null) return null;
+        String path = ((com.intellij.psi.PsiFileSystemItem) resolved).getVirtualFile().getPath();
+        return path.substring(path.indexOf("/src/") + 5);
+    }
 }

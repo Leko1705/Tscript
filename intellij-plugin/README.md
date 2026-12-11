@@ -68,7 +68,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   documentation of their tables and keys (a JSON schema for the IDE's TOML support), and the
   runtime's checks while typing (unknown keys, wrong types, missing directories, dependencies that
   are not installed, ignored settings of dependencies); `main` of `[run]` refers to its module
-  (navigation, completion, rename)
+  and the paths (`src`, `natives`, `path` of dependencies, `out`, `inspection`, `roots`) to their
+  files and directories (navigation, completion, rename)
 - Highlighting, completion, documentation and validation for the former `.tsrt` project files;
   paths and the `run` module are references (navigation, completion, rename)
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
