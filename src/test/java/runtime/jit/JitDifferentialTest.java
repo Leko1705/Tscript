@@ -48,6 +48,13 @@ public class JitDifferentialTest {
         compareWithInterpreter(program, "2", "5", "10");
     }
 
+    /** Every level recompiles right away, with the side traces that exist so far stitched in. */
+    @ParameterizedTest
+    @MethodSource("programs")
+    public void minimalThresholds(String program) throws Exception {
+        compareWithInterpreter(program, "2", "2", "2");
+    }
+
     private void compareWithInterpreter(String program, String threshold, String threshold2, String threshold3) throws Exception {
         File root = compile(program);
         String expected = run(root, program, false, null, null, null);

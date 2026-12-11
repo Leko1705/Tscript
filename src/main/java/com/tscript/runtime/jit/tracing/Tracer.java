@@ -287,7 +287,15 @@ public class Tracer extends InterpreterDecorator {
                 stack.add(known != null && IRType.isExact(known) ? builder.stackValue(i, known) : builder.stackValue(i));
             }
 
-            // speculate on the types of the entry values, so that they can be kept unboxed in the trace
+            for (int i = 0; i < metadata.locals(); i++) {
+                TObject value = top.locals[i];
+                if (value == null) continue;
+                IRType known = knownLocals.get(i);
+                locals.put(i, known != null && IRType.isExact(known) ? builder.local(i, known) : builder.local(i));
+            }
+
+            // speculate on the types of the entry values, so that they can be kept unboxed in the trace;
+            // a failing speculation restores the entry state, which has to include the locals
             State entryState = state();
             for (int i = 0; i < top.sp; i++) {
                 stack.set(i, speculateEntry(stack.get(i), top.stack[i], entryState));
@@ -295,9 +303,7 @@ public class Tracer extends InterpreterDecorator {
             for (int i = 0; i < metadata.locals(); i++) {
                 TObject value = top.locals[i];
                 if (value == null) continue;
-                IRType known = knownLocals.get(i);
-                IRValue local = known != null && IRType.isExact(known) ? builder.local(i, known) : builder.local(i);
-                locals.put(i, speculateEntry(local, value, entryState));
+                locals.put(i, speculateEntry(locals.get(i), value, entryState));
             }
             // the header itself is opened by record()
         }

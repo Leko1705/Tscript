@@ -1,0 +1,25 @@
+# A side trace (started inside intersectsPoint) speculates on the types of its entry values;
+# when the values change from Integer to Real, the entry guard must restore the locals too.
+class R {
+  private: var pos; var w; var h;
+  public: constructor(x, y, w_, h_) { pos = [x, y]; w = w_; h = h_; }
+  public: function getSize() { return [w, h]; }
+  public: function intersectsPoint(point) {
+    var s = getSize();
+    if pos[0] <= point[0] and point[0] <= pos[0]+s[0] and
+            pos[1] <= point[1] and point[1] <= pos[1]+s[1] then {
+        return true;
+    }
+    return false;
+  }
+}
+var obstacles = [R(0, 500, 1000, 100)];
+var hits = 0;
+for var t in 0:3000 do {
+  if t == 1500 then obstacles = [R(0, 500, 1000/3, 100), R(1000/3-5, 450, 1000/3+5, 150)];
+  for var i in 0:obstacles.size() do {
+    if obstacles[i].intersectsPoint([t % 700, 510]) then hits += 1;
+    if obstacles[i].intersectsPoint([t % 700 + 0.5, 490]) then hits += 1;
+  }
+}
+print(hits);
