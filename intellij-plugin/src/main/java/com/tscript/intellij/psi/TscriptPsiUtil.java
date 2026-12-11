@@ -90,4 +90,46 @@ public final class TscriptPsiUtil {
     public static boolean isOfType(@Nullable PsiElement element, @NotNull IElementType type) {
         return element != null && element.getNode() != null && element.getNode().getElementType() == type;
     }
+
+    /**
+     * The closure variables without value of lambdas ({@code function[x](...)}) that take the
+     * value of the local variable or parameter: they have its name, and it is the nearest
+     * declaration of that name where the lambda is created.
+     */
+    public static @NotNull java.util.List<TscriptParameter> implicitCaptures(@NotNull TscriptNamedElement declaration) {
+        String name = declaration.getName();
+        PsiElement scope = getLocalScopeOwner(declaration);
+        if (name == null || scope == null) return java.util.List.of();
+        java.util.List<TscriptParameter> result = new java.util.ArrayList<>();
+        for (TscriptParameter closure : com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(scope, TscriptParameter.class)) {
+            if (!closure.isClosure() || closure.getDefaultValue() != null || !name.equals(closure.getName())) continue;
+            PsiElement lambda = getLocalScopeOwner(closure);
+            if (lambda == null || lambda.getTextOffset() < declaration.getTextOffset()) continue;
+            if (nearestDeclaration(name, lambda, scope) == declaration) result.add(closure);
+        }
+        return result;
+    }
+
+    /** The innermost local variable or parameter with the name that is visible where the element is. */
+    private static @Nullable PsiElement nearestDeclaration(String name, PsiElement at, PsiElement scope) {
+        PsiElement best = null, bestOwner = null;
+        java.util.List<TscriptNamedElement> candidates = new java.util.ArrayList<>();
+        candidates.addAll(com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(scope, TscriptVariable.class));
+        candidates.addAll(com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(scope, TscriptParameter.class));
+        if (scope instanceof TscriptParametersOwner owner) candidates.addAll(owner.getParameters());
+        for (TscriptNamedElement candidate : candidates) {
+            if (!name.equals(candidate.getName()) || candidate.getTextOffset() > at.getTextOffset()) continue;
+            if (candidate instanceof TscriptParameter parameter && parameter.isClosure()) {
+                // closure variables are only visible inside their own lambda
+                if (getLocalScopeOwner(parameter) == at) continue;
+            }
+            PsiElement owner = getLocalScopeOwner(candidate);
+            if (owner == null || !com.intellij.psi.util.PsiTreeUtil.isAncestor(owner, at, false)) continue;
+            if (bestOwner == null || com.intellij.psi.util.PsiTreeUtil.isAncestor(bestOwner, owner, false)) {
+                best = candidate;
+                bestOwner = owner;
+            }
+        }
+        return best;
+    }
 }

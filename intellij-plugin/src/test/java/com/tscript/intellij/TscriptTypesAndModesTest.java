@@ -206,6 +206,30 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
                 """, "Type 'T' has no member 'kind'");
     }
 
+    public void testAlternativeTypeChecksAreKeptApart() {
+        String shapes = """
+                class Circle { public: function getRadius() { return 1; } }
+                class Rectangle { public: function getSize() { return 1; } }
+                class Polygon { public: function getSize() { return 1; } }
+                class Line { }
+                function inter(s1, s2) {
+                    if Type(s1) == Circle and Type(s2) == Circle then return s1.getRadius() + s2.getRadius();
+                    else if (Type(s1) == Rectangle or Type(s1) == Polygon) and Type(s2) == Circle then return s2.getRadius();
+                    else if Type(s1) == Circle and (Type(s2) == Rectangle or Type(s2) == Polygon) then return inter(s2, s1);
+                    else if (Type(s1) == Rectangle or Type(s1) == Polygon) and (Type(s2) == Rectangle or Type(s2) == Polygon) then
+                        return s2.getSize();
+                    return false;
+                }
+                """;
+        assertNoProblem(shapes + "inter(Circle(), Rectangle()); inter(Polygon(), Circle());\n", "has no member");
+        // getSize is used on s2 only for rectangles and polygons
+        assertNoProblem(shapes + "inter(Rectangle(), Line());\n", "has no member");
+        assertEquals("Rectangle | Polygon", result("""
+                class Rectangle {} class Polygon {}
+                function f(x) { if Type(x) == Rectangle or Type(x) == Polygon then return x; return Rectangle(); }
+                """, "f"));
+    }
+
     // ---------------------------------------------------------------- syntax
 
     public void testTypeHintsParse() {

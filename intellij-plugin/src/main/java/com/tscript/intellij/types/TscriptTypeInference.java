@@ -310,10 +310,11 @@ public final class TscriptTypeInference {
     /**
      * A member the function uses on a parameter ({@code p.name}).
      *
-     * @param filters the type checks the passed value went through to get to the use (e.g.
-     *                {@code p != null}): a passed value that does not pass them never gets there
+     * @param paths the type checks the passed value went through to get to the use (e.g.
+     *              {@code p != null}), one set for each way there: a passed value that does not
+     *              pass all checks of one of them never gets there
      */
-    public record MemberUse(@NotNull String name, @NotNull Set<TscriptTypeFilter> filters) {
+    public record MemberUse(@NotNull String name, @NotNull Set<Set<TscriptTypeFilter>> paths) {
     }
 
     /**
@@ -332,8 +333,8 @@ public final class TscriptTypeInference {
             if (!Objects.equals(qualifier.getReferenceName(), parameter.getName())) continue;
             if (qualifier.resolveDeep() != parameter || ref.getReferenceName() == null) continue;
             TscriptFlowValue value = TscriptFlowAnalysis.valueAt(qualifier, parameter);
-            if (value == null) result.add(new MemberUse(ref.getReferenceName(), Set.of()));
-            else if (value.entryFilters() != null) result.add(new MemberUse(ref.getReferenceName(), value.entryFilters()));
+            if (value == null) result.add(new MemberUse(ref.getReferenceName(), Set.of(Set.of())));
+            else if (value.entryPaths() != null) result.add(new MemberUse(ref.getReferenceName(), value.entryPaths()));
             // otherwise the parameter holds an assigned value there
         }
         return result;

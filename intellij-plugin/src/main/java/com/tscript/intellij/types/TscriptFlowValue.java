@@ -9,23 +9,29 @@ import java.util.*;
 /**
  * What the flow analysis knows about a variable at one point of a function: the values it may
  * have are the value the parameter had when the function was called (passed through type checks,
- * see {@link #entryFilters()}) and/or values of the assigned types (see {@link #isAny()} and
+ * see {@link #entryPaths()}) and/or values of the assigned types (see {@link #isAny()} and
  * {@link #types()}).
  */
 public final class TscriptFlowValue {
 
+    /**
+     * How many different ways through the type checks are told apart (e.g. the two sides of
+     * {@code Type(x) == A or Type(x) == B}); more are merged into the checks they all share.
+     */
+    private static final int MAX_PATHS = 8;
+
     /** A parameter at the start of its function: the value passed by the caller. */
-    static final TscriptFlowValue ENTRY = new TscriptFlowValue(Set.of(), false, Set.of());
+    static final TscriptFlowValue ENTRY = new TscriptFlowValue(Set.of(Set.of()), false, Set.of());
 
     /** Anything (an assignment of unknown type). */
     static final TscriptFlowValue ANY = new TscriptFlowValue(null, true, Set.of());
 
-    private final @Nullable Set<TscriptTypeFilter> entryFilters;
+    private final @Nullable Set<Set<TscriptTypeFilter>> entryPaths;
     private final boolean any;
     private final Set<TscriptTypeDeclaration> types;
 
-    private TscriptFlowValue(@Nullable Set<TscriptTypeFilter> entryFilters, boolean any, Set<TscriptTypeDeclaration> types) {
-        this.entryFilters = entryFilters;
+    private TscriptFlowValue(@Nullable Set<Set<TscriptTypeFilter>> entryPaths, boolean any, Set<TscriptTypeDeclaration> types) {
+        this.entryPaths = entryPaths;
         this.any = any;
         this.types = any ? Set.of() : types;
     }
@@ -36,11 +42,20 @@ public final class TscriptFlowValue {
     }
 
     /**
-     * The type checks the value passed by the caller went through to get here, or null if the
+     * The ways the value passed by the caller can get here: on each, it went through all of the
+     * type checks of the set (it gets here if it passes all checks of one of them). Null if the
      * variable can only hold assigned values here.
      */
-    public @Nullable Set<TscriptTypeFilter> entryFilters() {
-        return entryFilters;
+    public @Nullable Set<Set<TscriptTypeFilter>> entryPaths() {
+        return entryPaths;
+    }
+
+    /** The alternatives a passed value of the given type has when it gets here (empty: it never does). */
+    public static @NotNull Set<TscriptTypeDeclaration> arriving(@NotNull TscriptTypeDeclaration passed,
+                                                                 @NotNull Set<Set<TscriptTypeFilter>> paths) {
+        Set<TscriptTypeDeclaration> result = new LinkedHashSet<>();
+        for (Set<TscriptTypeFilter> path : paths) result.addAll(TscriptTypeFilter.applyAll(Set.of(passed), path));
+        return result;
     }
 
     boolean isAny() {
@@ -53,12 +68,13 @@ public final class TscriptFlowValue {
 
     /** The value on either of two paths. */
     @NotNull TscriptFlowValue join(@NotNull TscriptFlowValue other) {
-        Set<TscriptTypeFilter> entry;
-        if (entryFilters == null) entry = other.entryFilters;
-        else if (other.entryFilters == null) entry = entryFilters;
+        Set<Set<TscriptTypeFilter>> entry;
+        if (entryPaths == null) entry = other.entryPaths;
+        else if (other.entryPaths == null) entry = entryPaths;
         else {
-            entry = new LinkedHashSet<>(entryFilters);
-            entry.retainAll(other.entryFilters);
+            Set<Set<TscriptTypeFilter>> all = new LinkedHashSet<>(entryPaths);
+            all.addAll(other.entryPaths);
+            entry = simplify(all);
         }
         boolean joinedAny = any || other.any;
         Set<TscriptTypeDeclaration> joined = Set.of();
@@ -69,12 +85,42 @@ public final class TscriptFlowValue {
         return new TscriptFlowValue(entry, joinedAny, joined);
     }
 
+    /**
+     * Drops paths with all checks of another path (that one lets through at least the same
+     * values) and merges too many paths into the checks common to all of them.
+     */
+    private static Set<Set<TscriptTypeFilter>> simplify(Set<Set<TscriptTypeFilter>> paths) {
+        Set<Set<TscriptTypeFilter>> result = new LinkedHashSet<>();
+        for (Set<TscriptTypeFilter> path : paths) {
+            boolean covered = false;
+            for (Set<TscriptTypeFilter> other : paths) {
+                // 'other' has a part of the checks of 'path': it lets through everything 'path' does
+                if (other.size() < path.size() && path.containsAll(other)) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (!covered) result.add(path);
+        }
+        if (result.size() <= MAX_PATHS) return result;
+        Set<TscriptTypeFilter> common = null;
+        for (Set<TscriptTypeFilter> path : result) {
+            if (common == null) common = new LinkedHashSet<>(path);
+            else common.retainAll(path);
+        }
+        return Set.of(common == null ? Set.of() : common);
+    }
+
     /** The value after it passed the type check. */
     @NotNull TscriptFlowValue narrow(@NotNull TscriptTypeFilter filter) {
-        Set<TscriptTypeFilter> entry = null;
-        if (entryFilters != null) {
-            entry = new LinkedHashSet<>(entryFilters);
-            entry.add(filter);
+        Set<Set<TscriptTypeFilter>> entry = null;
+        if (entryPaths != null) {
+            entry = new LinkedHashSet<>();
+            for (Set<TscriptTypeFilter> path : entryPaths) {
+                Set<TscriptTypeFilter> narrowed = new LinkedHashSet<>(path);
+                narrowed.add(filter);
+                entry.add(narrowed);
+            }
         }
         if (any) {
             // Any passing 'is T' is a T; Any passing 'is not T' is still Any
@@ -91,17 +137,19 @@ public final class TscriptFlowValue {
     @NotNull TscriptType toType(@NotNull TscriptType entryType) {
         if (any) return TscriptType.ANY;
         Set<TscriptTypeDeclaration> result = new LinkedHashSet<>(types);
-        if (entryFilters != null) {
-            if (entryType.isAny()) {
-                TscriptTypeFilter positive = entryFilters.stream().filter(TscriptTypeFilter::positive).findFirst().orElse(null);
-                if (positive == null) return TscriptType.ANY;
-                // Any narrowed by a positive check is its type, the other checks apply to that
-                List<TscriptTypeFilter> rest = new ArrayList<>(entryFilters);
-                rest.remove(positive);
-                result.addAll(TscriptTypeFilter.applyAll(Set.of(positive.type()), rest));
-            }
-            else {
-                result.addAll(TscriptTypeFilter.applyAll(entryType.getAlternatives(), entryFilters));
+        if (entryPaths != null) {
+            for (Set<TscriptTypeFilter> path : entryPaths) {
+                if (entryType.isAny()) {
+                    TscriptTypeFilter positive = path.stream().filter(TscriptTypeFilter::positive).findFirst().orElse(null);
+                    if (positive == null) return TscriptType.ANY;
+                    // Any narrowed by a positive check is its type, the other checks apply to that
+                    List<TscriptTypeFilter> rest = new ArrayList<>(path);
+                    rest.remove(positive);
+                    result.addAll(TscriptTypeFilter.applyAll(Set.of(positive.type()), rest));
+                }
+                else {
+                    result.addAll(TscriptTypeFilter.applyAll(entryType.getAlternatives(), path));
+                }
             }
         }
         if (result.isEmpty()) return TscriptType.ANY;
@@ -113,16 +161,16 @@ public final class TscriptFlowValue {
     @Override
     public boolean equals(Object o) {
         return o instanceof TscriptFlowValue other && any == other.any
-                && Objects.equals(entryFilters, other.entryFilters) && types.equals(other.types);
+                && Objects.equals(entryPaths, other.entryPaths) && types.equals(other.types);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(entryFilters, any, types);
+        return Objects.hash(entryPaths, any, types);
     }
 
     @Override
     public String toString() {
-        return (entryFilters == null ? "" : "entry" + entryFilters + " ") + (any ? "Any" : types.toString());
+        return (entryPaths == null ? "" : "entry" + entryPaths + " ") + (any ? "Any" : types.toString());
     }
 }

@@ -80,8 +80,8 @@ public class TscriptTypeCheckInspection extends LocalInspectionTool {
                 String member = use.name();
                 for (TscriptTypeDeclaration alternative : actual.getAlternatives()) {
                     // a value the type checks on the way to the use sort out (e.g. 'p != null') never gets there
-                    java.util.Set<TscriptTypeDeclaration> arriving = com.tscript.intellij.types.TscriptTypeFilter.applyAll(
-                            java.util.Set.of(alternative), use.filters());
+                    java.util.Set<TscriptTypeDeclaration> arriving =
+                            com.tscript.intellij.types.TscriptFlowValue.arriving(alternative, use.paths());
                     if (arriving.stream().anyMatch(type -> !TscriptTypeInference.hasMember(type, member))) {
                         holder.registerProblem(value, "Type '" + alternative.getName() + "' has no member '" + member
                                 + "' (used on parameter '" + parameter.getName() + "' of '" + nameOf(called) + "')",

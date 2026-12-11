@@ -259,6 +259,26 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
                 "print(\"after throw\"); | (it follows a throw statement)"), unreachable);
     }
 
+    public void testVariablesTakenByClosuresAreUsed() {
+        myFixture.configureByText("closures.tscript", """
+                function f() {
+                    var listeners = {"timer": []};
+                    var unused = 1;
+                    var shadowed = 1;
+                    {
+                        var other = 2;
+                        g(function[listeners, other](e) { for var fun in listeners["timer"] do fun(e); return other; });
+                    }
+                    g(function[unused = 3]() { return unused; });
+                    g(function(shadowed) { return function[shadowed]() { return shadowed; }; });
+                }
+                function g(x) { return x; }
+                """);
+        List<String> unused = myFixture.doHighlighting().stream().map(i -> i.getDescription())
+                .filter(d -> d != null && d.endsWith("is never used")).sorted().toList();
+        assertEquals(List.of("Variable 'shadowed' is never used", "Variable 'unused' is never used"), unused);
+    }
+
     public void testRemoveLoopVariable() {
         applyFix("""
                 function f() {
