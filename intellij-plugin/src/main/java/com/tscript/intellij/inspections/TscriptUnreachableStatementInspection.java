@@ -17,8 +17,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Reports the statement directly after a return statement (in the same block or case) as never
- * executed. Only that one statement is reported, not all statements that follow it.
+ * Reports the statement directly after a return, throw, break or continue statement (in the same
+ * block) as never executed. Only that one statement is reported, not all statements that follow it.
  * Declarations (functions, classes, ...) are not executed in place, so they are not reported.
  */
 public class TscriptUnreachableStatementInspection extends LocalInspectionTool {
@@ -38,12 +38,22 @@ public class TscriptUnreachableStatementInspection extends LocalInspectionTool {
                 IElementType type = element.getNode().getElementType();
                 if (!TscriptElementTypes.STATEMENTS.contains(type) || NOT_REPORTED.contains(type)) return;
                 PsiElement previous = previousSignificant(element);
-                if (previous != null && previous.getNode().getElementType() == TscriptElementTypes.RETURN_STMT) {
-                    holder.registerProblem(element, "Statement is never executed (it follows a return statement)",
+                String jump = previous == null ? null : jumpKeyword(previous.getNode().getElementType());
+                if (jump != null) {
+                    holder.registerProblem(element, "Statement is never executed (it follows a " + jump + " statement)",
                             ProblemHighlightType.LIKE_UNUSED_SYMBOL);
                 }
             }
         };
+    }
+
+    /** The keyword of a statement after which execution never continues with the next one, or null. */
+    private static @Nullable String jumpKeyword(IElementType type) {
+        if (type == TscriptElementTypes.RETURN_STMT) return "return";
+        if (type == TscriptElementTypes.THROW_STMT) return "throw";
+        if (type == TscriptElementTypes.BREAK_STMT) return "break";
+        if (type == TscriptElementTypes.CONTINUE_STMT) return "continue";
+        return null;
     }
 
     /** The previous sibling that is no white space or comment. */

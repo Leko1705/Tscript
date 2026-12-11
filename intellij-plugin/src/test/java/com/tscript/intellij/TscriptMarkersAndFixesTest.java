@@ -213,7 +213,7 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
                 """));
     }
 
-    public void testStatementAfterReturnIsNeverExecuted() {
+    public void testStatementAfterJumpIsNeverExecuted() {
         myFixture.configureByText("unreachable.tscript", """
                 function f(x) {
                     if x then return 1;
@@ -235,13 +235,28 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
                     function g() {}
                     print("after declaration");
                 }
+                function k(x) {
+                    while true do {
+                        if x then { break; print("after break"); }
+                        continue;
+                        print("after continue");
+                    }
+                    throw "error";
+                    print("after throw");
+                }
                 """);
         assertEmpty(com.intellij.psi.util.PsiTreeUtil.findChildrenOfType(myFixture.getFile(), com.intellij.psi.PsiErrorElement.class));
         List<String> unreachable = myFixture.doHighlighting().stream()
-                .filter(i -> "Statement is never executed (it follows a return statement)".equals(i.getDescription()))
-                .map(i -> myFixture.getEditor().getDocument().getText().substring(i.startOffset, i.endOffset))
+                .filter(i -> i.getDescription() != null && i.getDescription().startsWith("Statement is never executed"))
+                .map(i -> myFixture.getEditor().getDocument().getText().substring(i.startOffset, i.endOffset)
+                        + " | " + i.getDescription().replace("Statement is never executed ", ""))
                 .toList();
-        assertEquals(List.of("print(\"first\");", "var y = 5;"), unreachable);
+        assertEquals(List.of(
+                "print(\"first\"); | (it follows a return statement)",
+                "var y = 5; | (it follows a return statement)",
+                "print(\"after break\"); | (it follows a break statement)",
+                "print(\"after continue\"); | (it follows a continue statement)",
+                "print(\"after throw\"); | (it follows a throw statement)"), unreachable);
     }
 
     public void testRemoveLoopVariable() {
