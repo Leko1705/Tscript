@@ -1,0 +1,33 @@
+
+# A thread of execution: runs a function concurrently with the other threads.
+native class Thread {
+
+    public:
+    # Creates a thread that calls the runnable (a function without parameters)
+    # when it is started. The program does not wait for daemon threads to end.
+    constructor(runnable, daemon=false) : super(checkType(runnable, Function, "runnable"), checkType(daemon, Boolean, "daemon")) {
+    }
+
+    # Returns the name of the thread.
+    native function name();
+
+    # Returns the id of the thread.
+    native function id();
+
+    # Starts the thread: the runnable is called in the new thread.
+    native function start();
+
+    # Stops the thread.
+    native function stop();
+
+    # Returns the thread that calls this function.
+    static native function currentThread();
+
+    private:
+    static function checkType(value, type, name){
+        if Type(value) != type then
+            throw "IllegalTypeError for " + name + ": " + type + " expected; got " + Type(value);
+        return value;
+    }
+}
+
