@@ -3,6 +3,7 @@ package com.tscript.compiler.impl.generation.gen;
 import com.tscript.compiler.impl.generation.compiled.CompiledFunction;
 import com.tscript.compiler.impl.generation.compiled.instruction.*;
 import com.tscript.compiler.impl.generation.gen.adapter.LambdaFunction;
+import com.tscript.compiler.impl.generation.gen.adapter.Method;
 import com.tscript.compiler.impl.generation.gen.adapter.NamespaceClass;
 import com.tscript.compiler.impl.generation.gen.adapter.TransformedWhileLoop;
 import com.tscript.compiler.impl.utils.Scope;
@@ -62,6 +63,20 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         this.context = context;
         func = new CompFunc(index, generated.name);
         this.handled = generated;
+    }
+
+    /**
+     * @return the prefix for the names of the functions, lambdas and classes declared in the
+     * generated function: its qualified name, the class for a constructor or static block, and
+     * nothing for the code on the top level of a module
+     */
+    private String childPrefix() {
+        String name = handled.name;
+        if (name.equals("__main__")) return "";
+        for (String suffix : List.of("@constructor", "@static")) {
+            if (name.endsWith(suffix)) return name.substring(0, name.length() - suffix.length());
+        }
+        return name;
     }
 
     /** A local variable whose scope is not yet closed: its end is not known yet. */
@@ -162,7 +177,10 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         }
         else {
             newLine(node);
-            FunctionGenerator generator = new FunctionGenerator(context, node);
+            // a function in a function is named after both, e.g. outer.inner
+            String prefix = childPrefix();
+            TCFunctionTree named = prefix.isEmpty() ? node : new Method(node, prefix);
+            FunctionGenerator generator = new FunctionGenerator(context, named);
             int index = generator.genParams().genBody().genReturn(null).complete();
             func.getInstructions().add(new LoadVirtual(index));
         }
@@ -189,7 +207,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitClass(TCClassTree node, Void unused) {
-        ClassGenerator generator = new ClassGenerator(context, node);
+        ClassGenerator generator = new ClassGenerator(context, node, childPrefix());
         int index = generator.generate();
         func.getInstructions().addAll(GenUtils.genTypeLoading(context, node, index));
         func.getInstructions().add(new StoreLocal(asLocalAddress(node.sym.address)));
@@ -385,7 +403,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitLambda(TCLambdaTree node, Void unused) {
 
-        LambdaFunction bridge = new LambdaFunction(node, "Lambda@" + context.getNextLambdaIndex());
+        // e.g. outer.anonymous:12 (the line of the lambda)
+        LambdaFunction bridge = new LambdaFunction(node, context.lambdaName(childPrefix(), node.getLocation().line()));
         FunctionGenerator generator = new FunctionGenerator(context, bridge);
         generator.genParams().genBody().genReturn(null).complete();
 

@@ -390,6 +390,15 @@ print(c);        # prints: 0
 ```
 
 
+### Qualified Function Names
+
+A function is printed and shown in stack traces with the namespaces, classes and functions it is
+declared in, e.g. `<Function N.C.m>`, `<Function outer.inner>`, `<Function math.sin>` or
+`<Function Array.push>`. An anonymous function is named after its line: `anonymous:12` on the top
+level, `outer.anonymous:12` inside the function `outer` (a second one in the same line is
+`anonymous:12#2`). The reference implementation prints only the name (`<Function m>`).
+
+
 ### JIT Compiler
 
 The virtual machine now contains a tracing just-in-time compiler. Frequently executed

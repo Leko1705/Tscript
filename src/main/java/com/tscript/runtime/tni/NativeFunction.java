@@ -8,9 +8,7 @@ import com.tscript.runtime.typing.Member;
 import com.tscript.runtime.typing.Parameters;
 import com.tscript.runtime.typing.TObject;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 
@@ -31,9 +29,13 @@ import java.util.Objects;
  */
 public abstract class NativeFunction extends Function implements Cloneable {
 
-    private static final Map<Class<?>, Metadata> metadata = new HashMap<>();
-
     private final Prelude.Ref declaration;
+
+    /** The qualified name if it is not the one of the declaration, see {@link #qualify(String)}. */
+    private String qualifiedName;
+
+    /** The metadata (with the qualified name), created on demand. */
+    private Metadata metadata;
 
     private Parameters parameters;
 
@@ -54,6 +56,23 @@ public abstract class NativeFunction extends Function implements Cloneable {
 
 
     public abstract String getName();
+
+    @Override
+    public String getQualifiedName() {
+        if (qualifiedName != null) return qualifiedName;
+        if (declaration != null) return declaration.getQualifiedName();
+        return getName();
+    }
+
+    /**
+     * Sets the qualified name, e.g. {@code Socket.send} for a method of a native class.
+     * @return this function
+     */
+    public NativeFunction qualify(String qualifiedName) {
+        this.qualifiedName = Objects.requireNonNull(qualifiedName);
+        this.metadata = null;
+        return this;
+    }
 
     /**
      * Evaluates this function.
@@ -91,7 +110,10 @@ public abstract class NativeFunction extends Function implements Cloneable {
 
     @Override
     public Metadata getMetadata() {
-        return metadata.computeIfAbsent(getClass(), k -> new NativeMetadata(getName()));
+        // the name in stack traces (one class may implement several functions, e.g. LibFunction)
+        Metadata m = metadata;
+        if (m == null) metadata = m = new NativeMetadata(getQualifiedName());
+        return m;
     }
 
     @Override

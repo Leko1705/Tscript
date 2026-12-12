@@ -111,6 +111,7 @@ public final class NativeClassType implements Type {
                     return false;
                 }
                 NativeFunction bound = method.bind(module.getNativeDeclaration(declared.nativeIndex()).getParameters(module.getPool()));
+                bound.qualify(name + "." + declared.name());
                 bound.setOwner(object);
                 members.put(Member.of(declared.visibility(), false, declared.name(), bound));
             }
