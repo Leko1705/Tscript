@@ -98,4 +98,38 @@ public class ScopeTest {
                 print(P.M.c);
                 """);
     }
+
+    @Test
+    public void variablesCanNotBeUsedAboveTheirDeclaration() throws IOException {
+        Assertions.assertTrue(run("print(a);\nvar a = 3;").contains("variable 'a' is used before its declaration"));
+        Assertions.assertTrue(run("function g() { print(b); var b = 1; }").contains("variable 'b' is used before"));
+        Assertions.assertTrue(run("for var i in 0:2 do { if i == 1 then print(q); var q = i; }").contains("variable 'q' is used before"));
+        Assertions.assertTrue(run("namespace N { print(a); var a = 1; }").contains("variable 'a' is used before"));
+        Assertions.assertTrue(run("a = 2; var a = 1;").contains("variable 'a' is used before"));
+        Assertions.assertTrue(run("var a = a;").contains("variable 'a' is used in its own initializer"));
+        Assertions.assertTrue(run("var a = 1; { var a = a + 1; }").contains("variable 'a' is used in its own initializer"));
+    }
+
+    @Test
+    public void functionsClassesAndNamespacesCanBeUsedAboveTheirDeclaration() throws IOException {
+        // a variable used above its declaration in a block is the variable outside of it;
+        // functions see the variables declared later (null before the declaration ran)
+        assertPrints("""
+                1
+                2
+                1
+                3
+                null
+                3
+                1
+                """, """
+                var a = 1;
+                { print(a); var a = 2; print(a); }
+                print(a);
+                print(f()); function f() { return 3; }
+                function g() { return c; }
+                print(g()); var c = 3; print(g());
+                print(N.x); namespace N { var x = 1; }
+                """);
+    }
 }

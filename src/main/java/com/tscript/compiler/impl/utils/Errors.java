@@ -126,6 +126,14 @@ public class Errors {
         return new CompileException("can not access '" + name + "': only the static members of an enclosing class are accessible in a nested class", location, Phase.CHECKING);
     }
 
+    public static CompileException canNotUseVariableBeforeDeclaration(String name, Location location){
+        return new CompileException("variable '" + name + "' is used before its declaration", location, Phase.CHECKING);
+    }
+
+    public static CompileException canNotUseVariableInItsInitializer(String name, Location location){
+        return new CompileException("variable '" + name + "' is used in its own initializer", location, Phase.CHECKING);
+    }
+
     public static CompileException canNotFindSymbol(String name, Location location){
         return new CompileException("can not find symbol '" + name + "'", location, Phase.CHECKING);
     }

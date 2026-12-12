@@ -467,6 +467,10 @@ Apart from the extensions above, programs behave as in the
 - a namespace can contain statements (`namespace N { for var i in 0:3 do print(i); }`); they run
   with the initializers when the namespace is initialized, which is before the statements of the
   program (as the namespace itself)
+- a variable can not be used above its declaration (`print(a); var a = 3;` and `var a = a;` are
+  compile errors; in a block, such a use is the variable outside of the block); functions, classes
+  and namespaces can be used above their declaration, and a function called before a variable
+  is declared sees `null`
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and
