@@ -644,7 +644,7 @@ public class BaseInterpreter implements Interpreter {
             }
             TObject value = loadedModule;
             for (int i = length; i < chain.length; i++) {
-                Member member = requireMember(value, chain[i], TNIUtils.searchMember(value, chain[i]), Visibility.PUBLIC);
+                Member member = requireMember(value, chain[i], TNIUtils.searchMember(value, chain[i], Visibility.PUBLIC), Visibility.PUBLIC);
                 if (member == null) return;
                 value = member.get();
             }
@@ -726,7 +726,7 @@ public class BaseInterpreter implements Interpreter {
             }
             while (curr != null){
                 TObject superObj = curr.getSuper();
-                Member member = TNIUtils.searchMember(superObj, name);
+                Member member = TNIUtils.searchMember(superObj, name, Visibility.PROTECTED);
                 if (member != null && member.getVisibility().ordinal() <= Visibility.PROTECTED.ordinal()){
                     thread.push(member.get());
                     return;
@@ -835,7 +835,7 @@ public class BaseInterpreter implements Interpreter {
 
     private Member loadMemberFromExternal(TObject lookedUp, byte b1, byte b2) {
         String memberName = getUtf8Constant(b1, b2);
-        Member member = TNIUtils.searchMember(lookedUp, memberName);
+        Member member = TNIUtils.searchMember(lookedUp, memberName, Visibility.PUBLIC);
         return requireMember(lookedUp, memberName, member, Visibility.PUBLIC);
     }
 
@@ -843,7 +843,7 @@ public class BaseInterpreter implements Interpreter {
     private Member loadMemberFromSuper(TObject subObject, byte b1, byte b2){
         TObject superObj = subObject.getSuper();
         String memberName = getUtf8Constant(b1, b2);
-        Member member = TNIUtils.searchMember(superObj, memberName);
+        Member member = TNIUtils.searchMember(superObj, memberName, Visibility.PROTECTED);
         return requireMember(superObj, memberName, member, Visibility.PROTECTED);
     }
 

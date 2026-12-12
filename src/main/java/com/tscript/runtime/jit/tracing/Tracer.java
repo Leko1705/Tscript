@@ -1289,11 +1289,18 @@ public class Tracer extends InterpreterDecorator {
             if (index != null) {
                 Member member = instance.member(index);
                 Visibility minimum = access == MemberAccess.SUPER ? Visibility.PROTECTED : Visibility.PUBLIC;
-                if (member.getVisibility().ordinal() > minimum.ordinal()) return null;
-                if (write && !member.isMutable()) return null;
-                int[] path = new int[depth + 1];
-                path[depth] = index;
-                return path;
+                // an inaccessible member is skipped, the search continues with the super object
+                // (as TNIUtils.searchMember with a visibility)
+                if (member.getVisibility().ordinal() <= minimum.ordinal()) {
+                    if (write && !member.isMutable()) return null;
+                    int[] path = new int[depth + 1];
+                    path[depth] = index;
+                    return path;
+                }
+            }
+            else if (instance.getType().loadMember(name) != null) {
+                // a static member reached through the instance: looked up by the generic path
+                return null;
             }
             object = object.getSuper();
             depth++;

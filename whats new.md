@@ -450,6 +450,8 @@ Apart from the extensions above, programs behave as in the
   written in, unless it is abstract. Private methods of subclasses do not override. Fields are not
   dispatched: `this.x` is the field of the class the code is written in (the reference implementation
   reads a field of the same name of a subclass)
+- members that are not accessible are skipped when a member is looked up: `obj.who()` calls the
+  public `who` of a superclass if the class of `obj` declares a private `who`
 - static members can be used through an instance (`a.s`, `a.sf()`, `a.s = 5`)
 - a class declared in a class belongs to the class, not to its instances: `A.B()` creates an
   instance of the nested class `B`, which uses the static members of `A` (also private ones)

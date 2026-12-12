@@ -99,4 +99,28 @@ public class ClassMemberTest {
                 """));
         Assertions.assertTrue(out.contains("can not access 'x'"), out);
     }
+
+    @Test
+    public void inaccessibleMembersAreSkippedByTheLookup() throws IOException {
+        // as in the reference implementation: a private method of a subclass does not hide the
+        // public method of its superclass from outside (and does not override it)
+        String program = """
+                class A { public: var s = "As"; function who() { return "A"; } function viaThis() { return this.who(); } }
+                class B : A { public: static var s = "Bs"; private: function who() { return "B"; } }
+                var b = B(); var r = null; var n = 0;
+                for var i in 0:30000 do { r = [b.who(), b.s, b.viaThis()]; if b.who() == "A" then n += 1; }
+                print(r); print(n);
+                """;
+        String expected = """
+                [A,Bs,A]
+                30000
+                """;
+        assertPrints(expected, program);
+        assertPrints(expected, program, "jit = true");
+        Assertions.assertTrue(TestProjects.run(Map.of("main.tscript", """
+                class A { private: function who() { return "A"; } }
+                class B : A { private: function who() { return "B"; } }
+                B().who();
+                """)).contains("who has private access"));
+    }
 }

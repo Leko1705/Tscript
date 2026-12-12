@@ -356,11 +356,11 @@ public final class JBCUtils {
     }
 
     private static Member accessibleMember(TThread thread, ImageFrame frame, int site, TObject object, String name, boolean protectedAccess) {
-        Member member = TNIUtils.searchMember(object, name);
+        Visibility minimum = protectedAccess ? Visibility.PROTECTED : Visibility.PUBLIC;
+        Member member = TNIUtils.searchMember(object, name, minimum);
         if (member == null) {
             reportError(thread, frame, site, InternalRuntimeErrorMessages.noSuchMember(object, name));
         }
-        Visibility minimum = protectedAccess ? Visibility.PROTECTED : Visibility.PUBLIC;
         if (member.getVisibility().ordinal() > minimum.ordinal()) {
             reportError(thread, frame, site, InternalRuntimeErrorMessages.invalidAccessVisibility(name, member.getVisibility()));
         }
