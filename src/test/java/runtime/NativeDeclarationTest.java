@@ -98,9 +98,9 @@ public class NativeDeclarationTest {
             print(Type.isOfType(1, Integer));
             try print(1, 2); catch var e do print(e);
 
-            # natives of the tdk (builtin natives of java), still found when declared in another module
-            native function isJavaType(type);
-            print(isJavaType(1));
+            # natives of the tdk (builtin natives of files), still found when declared in another module
+            native function info(path);
+            print(info("surely-not-an-existing-tscript-path") == null);
             """;
 
     private static final String EXPECTED = """
@@ -122,7 +122,7 @@ public class NativeDeclarationTest {
             true
             true
             too many arguments for function 'print'
-            false
+            true
             exit code: 0
             """;
 

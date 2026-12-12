@@ -13,7 +13,7 @@
  * JSON objects are Dictionaries, arrays are Arrays; numbers are Integers if they have no
  * fraction or exponent (and fit into an Integer), otherwise Reals.
  *#
-import java;
+import strings;
 
 
 #*
@@ -73,6 +73,9 @@ function write(value, indent, prefix) {
 }
 
 # a String in quotes, with escapes
+# the hexadecimal digits
+const HEX_DIGITS = "0123456789abcdef";
+
 function quote(str) {
     var result = "\"";
     for var i in 0:str.size() do {
@@ -83,11 +86,10 @@ function quote(str) {
         else if c == "\r" then result += "\\r";
         else if c == "\t" then result += "\\t";
         else {
-            var code = java.toJavaString(c).codePointAt(0);
+            var code = strings.codeOf(c);
             if code < 32 then {
-                var hex = java.loadClass("java.lang.Integer").toHexString(code);
-                while hex.size() < 4 do hex = "0" + hex;
-                result += "\\u" + hex;
+                var hex = HEX_DIGITS[code // 16] + HEX_DIGITS[code % 16];
+                result += "\\u00" + hex;
             }
             else result += c;
         }
@@ -222,8 +224,13 @@ class Parser {
                 else if e == "u" then {
                     var hex = text[pos + 2:pos + 6];
                     if hex.size() != 4 then fail("invalid unicode escape");
-                    try result += String.fromUnicode(java.loadClass("java.lang.Integer").parseInt(hex, 16));
-                    catch var ex do fail("invalid unicode escape");
+                    var code = 0;
+                    for var i in 0:4 do {
+                        var digit = HEX_DIGITS.find(hex[i].toLowerCase());
+                        if digit == null then fail("invalid unicode escape");
+                        code = code * 16 + digit;
+                    }
+                    result += String.fromUnicode(code);
                     pos += 4;
                 }
                 else if e == "\"" or e == "\\" or e == "/" then result += e;

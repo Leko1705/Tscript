@@ -238,27 +238,128 @@ public class StandardModulesTest {
     }
 
     @Test
-    public void javaObjectsOfNonPublicClassesCanBeUsedThroughTheirPublicInterfaces() throws IOException {
-        // List.of returns an instance of a JDK-internal class; its methods are called
-        // through the public interface java.util.List
-        assertPrints("Hello, Java\n3\nb\n[a,b]\n2\ntrue\nff\n", """
+    public void regexEngineSupportsLookAroundBackReferencesLazinessAndFlags() throws IOException {
+        assertPrints("[12,7]\n[a,c]\ntrue\ntrue\n<a>\n<a><b>\ntrue\n0\n[one,two]\ntrue\n[[12,34],5,7]\nsmith, john\n[a,b,c]\n1\\+1=2\\?\nregex: invalid pattern '(ab': missing ')' at position 3\nregex: invalid pattern 'a**': a quantifier can not follow a quantifier (group the repeated part instead) at position 2\n", """
 
-                import java;
-                var StringBuilder = java.loadClass("java.lang.StringBuilder");
-                var sb = StringBuilder();
-                sb.append("Hello, ").append("Java");
-                print(sb.toString());
-                var list = java.loadClass("java.util.List").of(1, 2, 3);
-                print(list.size());
-                print(java.toJavaString("a,b").split(",")[1]);
-                print(java.toJavaString("a,b").split(","));
-                var map = java.loadClass("java.util.HashMap")();
-                map.put("one", 1);
-                map.put(2, true);
-                print(map.get("one") + 1);
-                print(map.get(2));
-                var Long = java.loadClass("java.lang.Long");
-                print(Long.toHexString(255));
+                import regex;
+                print(regex.findAll("price: $12, cost: $7", "(?<=\\\\$)\\\\d+"));
+                print(regex.findAll("a1 b2 c3", "[a-z](?!2)"));
+                print(regex.matches("abcabc", "(abc)\\\\1"));
+                print(regex.matches("ab-ab", "(?<w>\\\\w+)-\\\\k<w>"));
+                print(regex.search("<a><b>", "<.+?>").group());
+                print(regex.search("<a><b>", "<.+>").group());
+                print(regex.compile("HELLO", regex.IGNORE_CASE).matches("hello"));
+                print(regex.findAll("one\\ntwo", "^\\\\w+$").size());
+                print(regex.compile("^\\\\w+$", regex.MULTILINE).findAll("one\\ntwo"));
+                print(regex.compile("a.b", regex.DOTALL).matches("a\\nb"));
+                var m = regex.search("x 12-34", "(\\\\d+)-(\\\\d+)");
+                print([m.groups(), m.start(2), m.end(2)]);
+                print(regex.replace("john smith", "(\\\\w+) (\\\\w+)", "$2, $1"));
+                print(regex.split("a1b2c", "\\\\d"));
+                print(regex.escape("1+1=2?"));
+                try regex.compile("(ab");
+                catch var e do print(e);
+                try regex.compile("a**");
+                catch var e do print(e);
+                """);
+    }
+
+    @Test
+    public void stringsAndJsonHandleUnicodeInTscript() throws IOException {
+        assertPrints("[65,8364,128512]\ntrue\ntrue\nfalse\n0\n\"tab\\tnew\\nline\\u0001\"\n8364\ntrue\n", """
+
+                import strings;
+                import json;
+                print([strings.codeOf("A"), strings.codeOf("€"), strings.codeOf("😀")]);
+                print(strings.isLetter("日本"));
+                print(strings.isLetter("שלום"));
+                print(strings.isLetter("a1"));
+                print(strings.compareIgnoreCase("Apple", "apple"));
+                print(json.stringify("tab\\tnew\\nline\\u0001"));
+                print(strings.codeOf(json.parse("\\"\\\\u20AC\\"")));
+                print(json.parse("\\"\\\\u20AC\\"") == "€");
+                """);
+    }
+
+    @Test
+    public void locksAreHeldByOneThread() throws IOException {
+        assertPrints("true\ntrue\nfalse\nfalse\nthreading.Lock.unlock: the lock is not held by the current thread\n", """
+
+                from threading import Lock;
+                from threading import Thread;
+                var lock = Lock();
+                print(lock.tryLock());
+                print(lock.isLocked());
+                var other = Thread(function[lock]() { print(lock.tryLock()); });
+                other.start();
+                other.join();
+                lock.unlock();
+                print(lock.isLocked());
+                try lock.unlock();
+                catch var e do print(e);
+                """);
+    }
+
+    @Test
+    public void filesNatives() throws IOException {
+        assertPrints("[file,3,directory,null]\n[[a.txt,sub],[c.txt]]\n[true,false,/x/z]\ntrue\ntrue\n", """
+
+                import files;
+                var dir = files.join(files.temporaryDirectory(), "tscript-native-test-" + Integer(time()));
+                files.createDirectory(files.join(dir, "sub"));
+                var path = files.join(dir, "a.txt");
+                files.writeText(path, "abc");
+                var info = files.info(path);
+                print([info["type"], info["size"], files.info(files.join(dir, "sub"))["type"], files.info(files.join(dir, "missing"))]);
+                files.copy(path, files.join(dir, "b.txt"));
+                files.move(files.join(dir, "b.txt"), files.join(dir, "sub/c.txt"));
+                print([files.list(dir), files.entries(files.join(dir, "sub"))]);
+                print([files.isAbsolute(dir), files.isAbsolute("a/b"), files.absolute("/x/./y/../z")]);
+                try files.delete(dir);
+                catch var e do print(e.find("files.delete: the directory is not empty") == 0);
+                files.deleteTree(dir);
+                try files.readText(path);
+                catch var e do print(e.find("files.readText: no such file or directory") == 0);
+                """);
+    }
+
+    @Test
+    public void systemNatives() throws IOException {
+        assertPrints("[true,<Type String>,true]\n[0,true]\nsystem.run: can not run 'surely-not-a-program-xyz'\n", """
+
+                import files;
+                import system;
+                var host = system.host();
+                print([host["processors"] > 0, typeof(host["os"]), host["workingDirectory"] == files.workingDirectory()]);
+                var run = system.run(["java", "-version"], files.temporaryDirectory());
+                print([run["exitCode"], run["output"].find("version") != null]);
+                try system.run(["surely-not-a-program-xyz"]);
+                catch var e do print(e);
+                """);
+    }
+
+    @Test
+    public void socketsTalkToEachOther() throws IOException {
+        assertPrints("PING\n", """
+
+                from threading import Thread;
+                import net;
+                var listener = net.Listener(0);
+                var port = listener.port();
+                var server = Thread(function[listener]() {
+                    var connection = net.Socket(listener);
+                    var text = connection.receiveAll();
+                    connection.send(text.toUpperCase());
+                    connection.close();
+                });
+                server.start();
+                var client = net.Socket("localhost", port);
+                client.send("ping");
+                client.finishSending();
+                print(client.receiveAll());
+                client.close();
+                server.join();
+                listener.close();
                 """);
     }
 

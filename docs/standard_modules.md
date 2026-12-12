@@ -15,20 +15,24 @@ Every function and class of the tdk has a doc string (`#* ... *#`), which the In
 plugin shows in its quick documentation (Ctrl+Q / F1). This page gives an overview of
 the modules.
 
+The tdk is written in Tscript. Only what Tscript can not do by itself is `native`: access to
+files (`files`), the environment and other programs (`system`), sockets (`net`), and threads
+and locks (`threading`). These natives are small and do not depend on Java, so the tdk does not
+tie Tscript to its Java host.
+
 | Module | Contents |
 |---|---|
 | [`arrays`](#arrays) | Functions on Arrays: `map`, `filter`, `reduce`, `sorted`, `zip`, `groupBy`, ... |
 | [`bits`](#bits) | The `Bits` class: bit manipulation on 32-bit Integers |
 | [`collections`](#collections) | `Stack`, `Queue`, `Set`, `PriorityQueue`, `Counter` |
 | [`files`](#files) | Reading and writing files, directories and paths |
-| [`java`](#java) | The bridge to Java classes and objects |
 | [`json`](#json) | Converting values to JSON and back |
-| [`net`](#net) | TCP `Server` and `Client` |
+| [`net`](#net) | TCP `Server` and `Client`, and the `Listener` and `Socket` they are built on |
 | [`numbers`](#numbers) | `gcd`, `isPrime`, `factorial`, `format`, `toBase`, ... |
 | [`random`](#random) | Random numbers, seeded `Random` generators, shuffling, sampling |
 | [`regex`](#regex) | Regular expressions |
 | [`strings`](#strings) | Functions on Strings: `trim`, `padStart`, `format`, `isDigit`, ... |
-| [`system`](#system) | Environment variables, system properties, running commands |
+| [`system`](#system) | Environment variables, information about the host, running programs |
 | [`testing`](#testing) | Assertions and a small test runner |
 | [`threading`](#threading) | `Thread`, `Lock` and `sleep` |
 | [`time`](#time) | The `Date` class, durations, `Stopwatch`, `measure` |
@@ -119,7 +123,8 @@ print(queue.pop());           # first
 
 ## files
 
-Paths are Strings.
+Paths are Strings. An error names the function and the reason, e.g.
+`files.readText: no such file or directory: notes.txt`.
 
 ```
 import files;
@@ -137,35 +142,12 @@ files.delete(path);
 | `readText`, `readLines` | Read a file |
 | `writeText`, `appendText`, `writeLines` | Write a file (created if missing) |
 | `exists`, `isFile`, `isDirectory`, `size`, `modified` | Information about a path |
-| `list(path=".")` | The names in a directory, sorted |
+| `info(path)` | A Dictionary with `type` (`"file"`, `"directory"` or `"other"`), `size` and `modified` (milliseconds since 1970), or `null` if nothing is at the path |
+| `list(path=".")`, `entries(path)` | The names in a directory, sorted / in no particular order |
 | `createDirectory` (with parents), `delete`, `deleteTree` | Create and delete |
 | `copy(source, target)`, `move(source, target)` | Copy and move (replacing the target) |
-| `join`, `absolute`, `name`, `parent`, `extension` | Path handling |
+| `join`, `isAbsolute`, `absolute` (also resolves `.` and `..`), `name`, `parent`, `extension` | Path handling |
 | `workingDirectory`, `temporaryDirectory` | Well-known directories |
-
-## java
-
-Loads Java classes. Calling a loaded class creates a Java object; its public methods and
-fields are used like those of Tscript objects. Integers, Reals, Booleans, Strings, `null`
-and Arrays are converted between Tscript and Java.
-
-```
-import java;
-
-var StringBuilder = java.loadClass("java.lang.StringBuilder");
-var sb = StringBuilder();
-sb.append("Hello, ").append("Java");
-print(sb.toString());   # Hello, Java
-```
-
-| Function | Description |
-|---|---|
-| `loadClass(name)` | The Java class with the fully qualified name |
-| `dropClass(classOrName)` | Releases a loaded class |
-| `isJavaType(value)` | Whether the value is a loaded Java class |
-| `toJavaString(value)` | The value as a Java String object, e.g. to call `String.matches` |
-
-Most other modules (`files`, `net`, `regex`, `system`, ...) are built on this bridge.
 
 ## json
 
@@ -206,6 +188,14 @@ server.stop();
 
 An error in the handler is printed and the server goes on with the next connection.
 
+`Server` and `Client` are written in Tscript on top of two native classes, which can also be
+used directly:
+
+| Class | Members |
+|---|---|
+| `Listener(port)` | Listens on the port (`0` for any free one); `port()`, `close()` |
+| `Socket(host, port)` or `Socket(listener)` | Connects to a host, or waits for the next connection to a `Listener`; `send(text)`, `finishSending()`, `receive()` (the next part of the text, or `null` once the other side finished sending), `receiveAll()`, `address()`, `close()` |
+
 ## numbers
 
 ```
@@ -243,8 +233,22 @@ seed. Both offer `next`, `integer(min, max)` (inclusive), `real(min=0.0, max=1.0
 
 ## regex
 
-Regular expressions with the syntax of Java's `java.util.regex`. A backslash in a Tscript
-string is written as `\\`.
+Regular expressions, implemented in Tscript. A backslash in a Tscript string is written
+as `\\`. The syntax:
+
+- characters: literals, `.` (any but a line break), escapes `\n` `\t` `\r` `\f` `\uFFFF` `\xFF`, and
+  `\` before a special character (`\.`, `\(`, ...)
+- classes: `[abc]`, `[a-z0-9]`, `[^...]`, `\d` `\w` `\s` and their negations `\D` `\W` `\S`
+- quantifiers: `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}`, each also lazy with `?` (`*?`, ...)
+- groups: `(...)`, named `(?<name>...)`, non-capturing `(?:...)`, back references `\1`, `\k<name>`
+- alternatives `a|b`, anchors `^` `$` `\A` `\z` `\Z`, word boundaries `\b` `\B`
+- look-arounds: `(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`
+
+A line break is `\n`, `\r\n`, `\r`, `\u0085`, `\u2028` or `\u2029`. Matches agree with those of
+Java's `java.util.regex` for these patterns. An invalid pattern raises an error naming the
+position. The matcher backtracks: a repeated group recurses once per repetition, so about 2000
+repetitions of a group like `(ab)*` fit into one match. Repeated characters, classes and `.`
+(`a*`, `\d+`, `.*`) have no such limit.
 
 ```
 import regex;
@@ -296,10 +300,12 @@ print(result["exitCode"]);                    # 0
 print(result["output"]);
 ```
 
-`env(name, fallback=null)`, `environment()`, `property(name, fallback=null)`, `platform()`,
-`user()`, `home()`, `processors()`, `lineSeparator()`, and
-`execute(command, directory=null)`, which runs a command (an Array of the program and its
-arguments) and returns a Dictionary with `exitCode` and `output`.
+`env(name, fallback=null)`, `environment()` (all variables), `platform()`, `user()`, `home()`,
+`processors()`, `lineSeparator()`, `host()` (a Dictionary with all of these and the working and
+temporary directories), and `execute(command, directory=null)`, which runs a command (an Array
+of the program and its arguments, or a String split at spaces) and returns a Dictionary with
+`exitCode` and `output` (standard output and errors). `run(arguments, directory=null)` is the
+same without normalizing the line breaks of the output.
 
 ## testing
 

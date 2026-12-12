@@ -126,7 +126,7 @@ The natives of a package belong to the package: a `native function matches(patte
 packages may both have a native called `matches`. The natives of library files that a module
 includes are those of their packages.
 
-The natives of the builtin modules (e.g. `threading` and `java`) are part of the runtime, so the tdk needs no project files for them. The
+The natives of the builtin modules (e.g. `threading` and `files`) are part of the runtime, so the tdk needs no project files for them. The
 natives of a project itself are jars in `natives` of its `tscript.toml`.
 
 

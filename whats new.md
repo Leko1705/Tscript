@@ -22,8 +22,9 @@ Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PA
 The builtin modules (the tdk) cover the everyday needs of a program, each documented with doc
 strings that the IDE shows:
 `arrays`, `collections` (`Stack`, `Queue`, `Set`, `PriorityQueue`, `Counter`), `strings`, `regex`,
-`json`, `files`, `system`, `net`, `time`, `threading`, `random`, `numbers`, `testing`, `bits`,
-`typing` and the bridge to Java, `java`.
+`json`, `files`, `system`, `net`, `time`, `threading`, `random`, `numbers`, `testing`, `bits` and
+`typing`. They are written in Tscript (the `regex` engine included); only access to files,
+programs, sockets, threads and locks is native, and those natives do not depend on Java.
 ```javascript
 import json;
 from collections import Counter;
@@ -274,7 +275,7 @@ with `super(...)` (e.g. to check the arguments before). `native var` and
 classes. Native classes can not extend other classes. The Java implementation
 (a `NativeClass`) is registered in the project file like a native function,
 see [How to write Native Functions](hotwo/writing_native_functions.md).
-The `Thread` class of the tdk is a native class.
+The `Thread`, `Lock`, `net.Listener` and `net.Socket` classes of the tdk are native classes.
 
 ### const Keyword
 In Tscript the `const` keyword is now supported.

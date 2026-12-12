@@ -11,7 +11,6 @@
  * print(strings.format("Hello {name}!", {"name": "Ada"}));  # Hello Ada!
  * ```
  *#
-import java;
 
 
 #* The whitespace characters: space, tab, line feed, carriage return, form feed. *#
@@ -218,14 +217,36 @@ function isDigit(str) {
     return consistsOf(str, DIGITS);
 }
 
-#* Whether the string is not empty and has only letters (of any alphabet). *#
+#*
+ * Whether the string is not empty and has only letters: those of the alphabets with upper
+ * and lower case (Latin, Greek, Cyrillic, ...) and of Hebrew, Arabic, Devanagari, Thai,
+ * Hiragana, Katakana, Hangul and the CJK ideographs.
+ *#
 function isLetter(str) {
     if str.size() == 0 then return false;
-    var Character = java.loadClass("java.lang.Character");
     for var i in 0:str.size() do {
-        if not Character.isLetter(codeOf(str[i])) then return false;
+        if not isLetterCharacter(str[i]) then return false;
     }
     return true;
+}
+
+# the letters without case, as ranges of code points (first and last)
+var UNCASED_LETTERS = [
+    [0x00AA, 0x00AA], [0x00BA, 0x00BA], [0x01BB, 0x01BB], [0x01C0, 0x01C3],
+    [0x05D0, 0x05EA], [0x0620, 0x064A], [0x0671, 0x06D3], [0x0904, 0x0939],
+    [0x0E01, 0x0E30], [0x3041, 0x3096], [0x30A1, 0x30FA], [0x3400, 0x4DBF],
+    [0x4E00, 0x9FFF], [0xAC00, 0xD7A3]
+];
+
+function isLetterCharacter(c) {
+    if LOWERCASE.find(c) != null or UPPERCASE.find(c) != null then return true;
+    var code = codeOf(c);
+    if code < 128 then return false;
+    if c.toUpperCase() != c.toLowerCase() then return true;
+    for var range in UNCASED_LETTERS do {
+        if code >= range[0] and code <= range[1] then return true;
+    }
+    return false;
 }
 
 #* Whether the string is not empty and has only letters and digits. *#
@@ -261,7 +282,36 @@ function isNumber(str) {
 #* The unicode code point of the first character, e.g. `codeOf("A")` is 65 (the opposite of `String.fromUnicode`). *#
 function codeOf(str) {
     if str.size() == 0 then throw "strings.codeOf: the string is empty";
-    return java.toJavaString(str).codePointAt(0);
+    var c = str[0];
+    if ASCII_CODES.has(c) then return ASCII_CODES[c];
+    var code = unitCode(c);
+    # a surrogate pair is one character beyond U+FFFF
+    if code >= 0xD800 and code <= 0xDBFF and str.size() > 1 then {
+        var low = unitCode(str[1]);
+        if low >= 0xDC00 and low <= 0xDFFF then return 0x10000 + (code - 0xD800) * 1024 + (low - 0xDC00);
+    }
+    return code;
+}
+
+# the codes of the ASCII characters
+var ASCII_CODES = asciiCodes();
+
+function asciiCodes() {
+    var codes = {};
+    for var code in 0:128 do codes[String.fromUnicode(code)] = code;
+    return codes;
+}
+
+# the code of a single UTF-16 unit: strings compare by their codes, so a binary search finds it
+function unitCode(c) {
+    var low = 0;
+    var high = 0xFFFF;
+    while low < high do {
+        var middle = (low + high) // 2;
+        if String.fromUnicode(middle) < c then low = middle + 1;
+        else high = middle;
+    }
+    return low;
 }
 
 #* The unicode code points of all characters. *#
@@ -273,7 +323,7 @@ function codes(str) {
 
 #* Compares two strings ignoring case: negative, 0 or positive (for `Array.sort`). *#
 function compareIgnoreCase(a, b) {
-    return java.toJavaString(a).compareToIgnoreCase(b);
+    return compare(a.toLowerCase(), b.toLowerCase());
 }
 
 #* Compares two strings: negative if `a` comes first, 0 if equal, else positive (for `Array.sort`). *#

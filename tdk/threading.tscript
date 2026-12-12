@@ -18,7 +18,6 @@
  * print(count);   # 4000
  * ```
  *#
-import java;
 
 
 #* A thread of execution: runs a function concurrently with the other threads. *#
@@ -68,52 +67,39 @@ native class Thread {
  * A lock: only one thread at a time holds it, the others wait in `lock()`. The thread that
  * holds it may lock it again (it is reentrant); it is free when it was unlocked as often.
  *#
-class Lock {
-
-    private:
-    var handle;
+native class Lock {
 
     public:
     #* Creates a free lock. *#
-    constructor() {
-        handle = java.loadClass("java.util.concurrent.locks.ReentrantLock")();
-    }
+    native constructor();
 
     #* Waits until the lock is free and takes it. *#
-    function lock() {
-        handle.lock();
-    }
+    native function lock();
 
     #* Takes the lock if it is free; returns whether it was taken. *#
-    function tryLock() {
-        return handle.tryLock();
-    }
+    native function tryLock();
 
     #* Releases the lock (taken by the current thread). *#
-    function unlock() {
-        handle.unlock();
-    }
+    native function unlock();
 
     #* Whether a thread holds the lock. *#
-    function isLocked() {
-        return handle.isLocked();
-    }
+    native function isLocked();
 
     #*
      * Calls the function (without parameters) while holding the lock and returns its
      * result. The lock is released also if the function throws an exception.
      *#
     function synchronized(fn) {
-        handle.lock();
+        lock();
         var result;
         try {
             result = fn();
         }
         catch var e do {
-            handle.unlock();
+            unlock();
             throw e;
         }
-        handle.unlock();
+        unlock();
         return result;
     }
 }
