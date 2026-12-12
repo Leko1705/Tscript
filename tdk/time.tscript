@@ -319,8 +319,8 @@ class Date {
  * The current date: in UTC, or in the local time zone if `local` is true. `cet` is the
  * same as `local` (the local time zone, e.g. Central European Time).
  *#
-function now(local=false, cet=false) {
-    return Date(local = local or cet);
+function now(local=false) {
+    return Date(local = local);
 }
 
 #* The current date at the start of the day (00:00), in UTC or the local time zone. *#
