@@ -69,4 +69,22 @@ public class WebTranspilerTest {
                 var x = 5; x <<= 2; print(x); x >>= 1; print(x); x >>>= 1; print(x);
                 """);
     }
+
+    @Test
+    public void membersKeepTheirVisibilityAndStatic() throws IOException {
+        assertSameOutput("""
+                class A {
+                public:
+                    var x = 1, y = 2;
+                    static var count = 0;
+                    static function make() { count += 1; return A(); }
+                    function sum() { return x + y + hidden(); }
+                private:
+                    var secret = 3;
+                    function hidden() { return secret; }
+                }
+                var a = A.make(); A.make();
+                print(a.sum()); print(A.count); print(a.x);
+                """);
+    }
 }

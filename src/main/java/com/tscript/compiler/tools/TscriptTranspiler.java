@@ -518,20 +518,20 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         }
 
         if (!webVersion && node.getFlags().contains(Modifier.CONSTANT))
-            stringBuilder.append("const");
+            stringBuilder.append("const ");
 
         if (node.getFlags().contains(Modifier.STATIC))
-            stringBuilder.append("static");
+            stringBuilder.append("static ");
 
         if (!webVersion) {
             if (node.getFlags().contains(Modifier.ABSTRACT))
-                stringBuilder.append("abstract");
+                stringBuilder.append("abstract ");
 
             if (node.getFlags().contains(Modifier.OVERRIDDEN))
-                stringBuilder.append("overridden");
+                stringBuilder.append("overridden ");
 
             if (node.getFlags().contains(Modifier.NATIVE))
-                stringBuilder.append("native");
+                stringBuilder.append("native ");
         }
 
         return null;
@@ -655,6 +655,13 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitVarDefs(VarDefsTree node, StringBuilder stringBuilder) {
+        // the visibility and static of fields (const replaces var)
+        for (Modifier modifier : node.getModifiers().getFlags()) {
+            if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
+        }
+        if (node.getModifiers().getFlags().contains(Modifier.STATIC)) {
+            stringBuilder.append("static ");
+        }
         if (!webVersion && node.getModifiers().getFlags().contains(Modifier.CONSTANT)){
             stringBuilder.append("const ");
         }
