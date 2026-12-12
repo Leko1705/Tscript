@@ -27,6 +27,27 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
     private final boolean webVersion;
 
     /**
+     * The function that replaces {@code >>>} in the web version, which has no unsigned shift: the
+     * value of {@code x} as an unsigned 32-bit number divided by {@code 2^n}, computed with
+     * Integers only (no intermediate result leaves the Integer range). Like the shift, it uses the
+     * lowest 5 bits of {@code n}.
+     */
+    static final String WEB_UNSIGNED_SHIFT = "tscript_unsignedShiftRight";
+
+    private static final String WEB_UNSIGNED_SHIFT_FUNCTION = """
+            function tscript_unsignedShiftRight(x, n) {
+                var k = n % 32;
+                if k == 0 then return x;
+                var shifted = x // 2^(k - 1) // 2;
+                if x >= 0 then return shifted;
+                return shifted + 2^(31 - k) + 2^(31 - k);
+            }
+            """;
+
+    /** Whether the program uses {@code >>>}, which the web version gets as a function. */
+    private boolean usesUnsignedShift;
+
+    /**
      * Creates a new tscript transpiler instance.
      * @param webVersion true if this transpiler targets the web version, else false
      */
@@ -96,6 +117,21 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
                 if (webVersion) {
                     scan(node.getLeftOperand(), stringBuilder);
                     stringBuilder.append(" // (2^");
+                    scan(node.getRightOperand(), stringBuilder);
+                    stringBuilder.append(")");
+                }
+                else {
+                    scan(node.getLeftOperand(), stringBuilder);
+                    stringBuilder.append(" ").append(node.getOperationType().encoding).append(" ");
+                    scan(node.getRightOperand(), stringBuilder);
+                }
+            }
+            case SHIFT_LR -> {
+                if (webVersion) {
+                    usesUnsignedShift = true;
+                    stringBuilder.append(WEB_UNSIGNED_SHIFT).append("(");
+                    scan(node.getLeftOperand(), stringBuilder);
+                    stringBuilder.append(", ");
                     scan(node.getRightOperand(), stringBuilder);
                     stringBuilder.append(")");
                 }
@@ -539,8 +575,11 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitRoot(RootTree node, StringBuilder stringBuilder) {
+        int start = stringBuilder.length();
+        usesUnsignedShift = false;
         scan(node.getDefinitions(), stringBuilder);
         scan(node.getStatements(), stringBuilder);
+        if (usesUnsignedShift) stringBuilder.insert(start, WEB_UNSIGNED_SHIFT_FUNCTION);
         return null;
     }
 
