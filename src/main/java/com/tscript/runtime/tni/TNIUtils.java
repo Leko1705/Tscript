@@ -182,11 +182,22 @@ public class TNIUtils {
         return !(object instanceof TArray a) || !a.getValue().isEmpty();
     }
 
+    /**
+     * Searches a member of the object, its super objects and, as in the reference implementation,
+     * the static members of their classes ({@code a.s} for a static {@code A.s}).
+     */
     public static Member searchMember(TObject object, String name) {
+        boolean instance = !(object instanceof Type);
         while (object != null){
             Member member = object.loadMember(name);
             if (member != null)
                 return member;
+            Type type = instance ? object.getType() : null;
+            if (type != null) {
+                member = type.loadMember(name);
+                if (member != null)
+                    return member;
+            }
             object = object.getSuper();
         }
         return null;
