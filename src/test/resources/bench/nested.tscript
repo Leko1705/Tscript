@@ -1,4 +1,3 @@
-module nested;
 function f(n) {
     var total = 0;
     for var a in 0:n do {

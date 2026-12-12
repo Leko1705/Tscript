@@ -11,7 +11,7 @@ public class RuntimeErrorTest {
     @Test
     public void errorsOfBuiltinsCanBeCaught() throws IOException {
         String output = TestProjects.run(Map.of("main.tscript", """
-                module main;
+
                 try error("boom"); catch var e do print("caught " + e);
                 try "abc".find(1); catch var e do print("caught");
                 print("after");
@@ -22,7 +22,7 @@ public class RuntimeErrorTest {
     @Test
     public void uncaughtErrorsOfBuiltinsEndTheProgramWithAStackTrace() throws IOException {
         String output = TestProjects.run(Map.of("main.tscript", """
-                module main;
+
                 function f() { error("boom"); }
                 f();
                 print("not reached");
@@ -36,14 +36,14 @@ public class RuntimeErrorTest {
     public void modulesCanBeImported() throws IOException {
         String output = TestProjects.run(Map.of(
                 "main.tscript", """
-                        module main;
+
                         import lib;
                         from lib import twice;
                         print(lib.twice(21));
                         print(twice(2));
                         """,
                 "lib.tscript", """
-                        module lib;
+
                         print("loading lib");
                         function twice(x) { return 2 * x; }
                         """));

@@ -78,24 +78,24 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     }
 
     public void testNativeFunctionsDeclareTheirParameters() {
-        assertProblem("module m; native function f(a, b = 1); f(1, 2, 3);", "Too many arguments");
-        assertProblem("module m; native function f(a, b = 1); f();", "Missing argument for parameter 'a'");
-        assertProblem("module m; native function f;", "'(' expected");
-        assertEmpty(problems("module m; native function f(a, b = 1); f(1); f(b = 2, a = 1);", HighlightSeverity.WEAK_WARNING));
+        assertProblem("native function f(a, b = 1); f(1, 2, 3);", "Too many arguments");
+        assertProblem("native function f(a, b = 1); f();", "Missing argument for parameter 'a'");
+        assertProblem("native function f;", "'(' expected");
+        assertEmpty(problems("native function f(a, b = 1); f(1); f(b = 2, a = 1);", HighlightSeverity.WEAK_WARNING));
     }
 
     public void testBuiltinsAreCheckedLikeOtherFunctions() {
-        assertProblem("module m; print(1, 2);", "Too many arguments");
-        assertProblem("module m; \"abc\".find();", "Missing argument for parameter 'searchterm'");
+        assertProblem("print(1, 2);", "Too many arguments");
+        assertProblem("\"abc\".find();", "Missing argument for parameter 'searchterm'");
     }
 
     public void testInternalTypesOfThePreludeAreNoBuiltins() {
-        assertProblem("module m; print(internal);", "internal");
+        assertProblem("print(internal);", "internal");
     }
 
     public void testValidCodeHasNoProblems() {
         List<String> problems = problems("""
-                module demo;
+
                 class A {
                 public:
                     var x;
@@ -113,11 +113,11 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     }
 
     public void testUnresolvedReference() {
-        assertProblem("module m;\nprint(unknownName);", "Can not find symbol 'unknownName'");
+        assertProblem("print(unknownName);", "Can not find symbol 'unknownName'");
     }
 
     public void testUnknownMemberIsAWarning() {
-        myFixture.configureByText("test.tscript", "module m;\nnamespace java { native function loadClass; }\njava.toJavaString(1);");
+        myFixture.configureByText("test.tscript", "namespace java { native function loadClass; }\njava.toJavaString(1);");
         List<HighlightInfo> infos = myFixture.doHighlighting();
         HighlightInfo info = infos.stream().filter(i -> "Can not find member 'toJavaString'".equals(i.getDescription())).findFirst().orElse(null);
         assertNotNull(infos.toString(), info);
@@ -125,43 +125,54 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     }
 
     public void testUnresolvedModule() {
-        assertProblem("module m;\nimport nowhere;", "Can not find module 'nowhere'");
+        assertProblem("import nowhere;", "Can not find module 'nowhere'");
     }
 
     public void testCompilerErrorsAreReported() {
         // the real compiler rejects this (it knows that 'y' is not defined)
-        assertProblem("module m;\nfunction f() { return y; }", "Tscript compiler:");
+        assertProblem("function f() { return y; }", "Tscript compiler:");
     }
 
     public void testSyntaxErrors() {
-        assertProblem("module m;\nvar x = ;", "Expression expected");
-        assertProblem("module m;\nprint(1)", "';' expected");
+        assertProblem("var x = ;", "Expression expected");
+        assertProblem("print(1)", "';' expected");
     }
 
     public void testSemanticChecks() {
-        assertProblem("module m;\nbreak;", "'break' outside of a loop");
-        assertProblem("module m;\nreturn 1;", "'return' outside of a function");
-        assertProblem("module m;\nconst c = 1;\nc = 2;", "Can not assign a value to constant 'c'");
-        assertProblem("module m;\nvar a = 1;\nvar a = 2;", "'a' is already defined in this scope");
-        assertProblem("module m;\nclass A { public: abstract function f; }", "Abstract method in non-abstract class 'A'");
-        assertProblem("module m;\nabstract class A {}\nA();", "Abstract class 'A' can not be instantiated");
-        assertProblem("module m;\nfunction f(a, b) {}\nf(1, 2, 3);", "Too many arguments");
-        assertProblem("module m;\nfunction f(a, b) {}\nf(1);", "Missing argument for parameter 'b'");
-        assertProblem("module m;\nfunction f(a) {}\nf(c = 1);", "Unknown parameter 'c'");
-        assertProblem("module m;\nprint(\"a\\qb\");", "Invalid escape sequence");
-        assertProblem("module m;\nclass A { public: overridden function f() {} }", "has no super class");
+        assertProblem("break;", "'break' outside of a loop");
+        assertProblem("return 1;", "'return' outside of a function");
+        assertProblem("const c = 1;\nc = 2;", "Can not assign a value to constant 'c'");
+        assertProblem("var a = 1;\nvar a = 2;", "'a' is already defined in this scope");
+        assertProblem("class A { public: abstract function f; }", "Abstract method in non-abstract class 'A'");
+        assertProblem("abstract class A {}\nA();", "Abstract class 'A' can not be instantiated");
+        assertProblem("function f(a, b) {}\nf(1, 2, 3);", "Too many arguments");
+        assertProblem("function f(a, b) {}\nf(1);", "Missing argument for parameter 'b'");
+        assertProblem("function f(a) {}\nf(c = 1);", "Unknown parameter 'c'");
+        assertProblem("print(\"a\\qb\");", "Invalid escape sequence");
+        assertProblem("class A { public: overridden function f() {} }", "has no super class");
     }
 
     public void testUnusedVariable() {
-        assertProblem("module m;\nfunction f() { var unused = 1; }", "Variable 'unused' is never used");
+        assertProblem("function f() { var unused = 1; }", "Variable 'unused' is never used");
     }
 
-    public void testMissingModuleAndQuickFix() {
+    public void testInvalidFileNameAndQuickFix() {
         myFixture.configureByText("my-script.tscript", "print(1);");
         List<String> problems = myFixture.doHighlighting().stream().map(HighlightInfo::getDescription).filter(d -> d != null).toList();
-        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("Missing module declaration")));
-        myFixture.launchAction(myFixture.findSingleIntention("Add 'module my_script;'"));
-        assertTrue(myFixture.getEditor().getDocument().getText().startsWith("module my_script;"));
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("'my-script' is no module name")));
+        myFixture.launchAction(myFixture.findSingleIntention("Rename File"));
+        assertEquals("my_script.tscript", myFixture.getFile().getName());
+    }
+
+    public void testModuleDeclarationIsAnErrorWithQuickFix() {
+        myFixture.configureByText("main.tscript", "module main;\n\nprint(1);\n");
+        List<String> problems = myFixture.doHighlighting().stream()
+                .filter(info -> info.getSeverity() == com.intellij.lang.annotation.HighlightSeverity.ERROR)
+                .map(HighlightInfo::getDescription).filter(d -> d != null).toList();
+        assertEquals("one error (not also the compiler's): " + problems, 1, problems.size());
+        assertTrue(problems.toString(), problems.get(0).startsWith("Module declarations were removed"));
+        myFixture.launchAction(myFixture.findSingleIntention("Remove the module declaration"));
+        myFixture.checkResult("print(1);\n");
     }
 
     /** Without a declaration the module is named after the file, which is fine for valid file names. */
@@ -174,7 +185,7 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
 
     public void testStaticMethodDeclarationIsNotStyledLikeItsUsages() {
         myFixture.configureByText("statics.tscript", """
-                module statics;
+
                 class A {
                 public:
                     static function make() { return 1; }
@@ -191,7 +202,7 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
 
     public void testNamedArgumentsHaveTheirOwnCyanColor() {
         myFixture.configureByText("named.tscript", """
-                module named;
+
                 function f(x, y = 2) { return x + y; }
                 print(f(1, y = 3));
                 """);
@@ -216,7 +227,7 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
 
     public void testBuiltinFunctionsHaveThePyCharmBuiltinColor() {
         myFixture.configureByText("builtins.tscript", """
-                module builtins;
+
                 print(String(1));
                 """);
         List<HighlightInfo> infos = myFixture.doHighlighting();

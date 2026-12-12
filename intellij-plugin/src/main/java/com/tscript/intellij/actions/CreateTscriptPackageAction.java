@@ -37,8 +37,7 @@ public class CreateTscriptPackageAction extends CreateFileFromTemplateAction imp
     @Override
     protected PsiFile createFileFromTemplate(String name, FileTemplate template, PsiDirectory dir) {
         List<String> packages = segments(name);
-        return TscriptNewModules.create(dir.getProject(), dir, packages, TscriptNewModules.INIT + TscriptNewModules.EXTENSION, template,
-                String.join(".", packages));
+        return TscriptNewModules.create(dir.getProject(), dir, packages, TscriptNewModules.INIT + TscriptNewModules.EXTENSION, template);
     }
 
     @Override

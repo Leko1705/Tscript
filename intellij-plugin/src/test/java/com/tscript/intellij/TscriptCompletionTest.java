@@ -14,13 +14,13 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
     }
 
     public void testLocalsAndBuiltins() {
-        List<String> variants = complete("module m;\nfunction f(param) { var local = 1; <caret> }");
+        List<String> variants = complete("function f(param) { var local = 1; <caret> }");
         assertContainsElements(variants, "param", "local", "f", "print", "String", "var", "if", "return");
     }
 
     public void testMembersOfClass() {
         List<String> variants = complete("""
-                module m;
+
                 class A { public: var field; function method() {} }
                 var a = A();
                 a.<caret>
@@ -30,63 +30,64 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
     }
 
     public void testStringMembers() {
-        List<String> variants = complete("module m;\n\"abc\".<caret>");
+        List<String> variants = complete("\"abc\".<caret>");
         assertContainsElements(variants, "size", "split", "toUpperCase");
     }
 
     public void testClassBodyKeywords() {
-        List<String> variants = complete("module m;\nclass A {\n<caret>\n}");
+        List<String> variants = complete("class A {\n<caret>\n}");
         assertContainsElements(variants, "public", "private", "protected", "function", "constructor", "static");
     }
 
     public void testImportedModules() {
-        myFixture.addFileToProject("utils.tscript", "module utils;\nfunction hello() {}");
-        myFixture.configureByText("test.tscript", "module m;\nimport u<caret>");
+        myFixture.addFileToProject("utils.tscript", "function hello() {}");
+        myFixture.configureByText("test.tscript", "import u<caret>");
         myFixture.completeBasic(); // the only variant is inserted directly
-        myFixture.checkResult("module m;\nimport utils<caret>");
-        myFixture.configureByText("other.tscript", "module other;\nimport utils.<caret>");
+        myFixture.checkResult("import utils<caret>");
+        myFixture.configureByText("other.tscript", "import utils.<caret>");
         myFixture.completeBasic();
         assertContainsElements(myFixture.getLookupElementStrings(), "hello");
     }
 
     private void addPackages() {
-        myFixture.addFileToProject("shapes/__init__.tscript", "module shapes;\nfunction area() {}\nclass Circle {}");
-        myFixture.addFileToProject("shapes/round.tscript", "module shapes.round;\nfunction radius() {}");
-        myFixture.addFileToProject("utils.tscript", "module utils;\nfunction hello() {}");
+        myFixture.addFileToProject("tscript.toml", "[package]\nname = \"demo\"\n");
+        myFixture.addFileToProject("src/shapes/__init__.tscript", "function area() {}\nclass Circle {}");
+        myFixture.addFileToProject("src/shapes/round.tscript", "function radius() {}");
+        myFixture.addFileToProject("src/utils.tscript", "function hello() {}");
     }
 
     public void testFromImportCompletesModulesWhileTyped() {
         addPackages();
-        assertSameElements(complete("module m;\nfrom <caret>"), "m", "shapes", "utils");
-        assertEquals("only modules, no members of shapes", List.of("round"), complete("module m;\nfrom shapes.<caret>"));
-        assertEquals(List.of("round"), complete("module m;\nfrom shapes.<caret> import radius;"));
-        assertSameElements(complete("module m;\nfrom <caret> import area;"), "m", "shapes", "utils");
-        myFixture.configureByText("test.tscript", "module m;\nfrom sha<caret>");
+        assertSameElements(complete("from <caret>"), "test", "shapes", "utils");
+        assertEquals("only modules, no members of shapes", List.of("round"), complete("from shapes.<caret>"));
+        assertEquals(List.of("round"), complete("from shapes.<caret> import radius;"));
+        assertSameElements(complete("from <caret> import area;"), "test", "shapes", "utils");
+        myFixture.configureByText("test.tscript", "from sha<caret>");
         myFixture.completeBasic();
-        myFixture.checkResult("module m;\nfrom shapes<caret>");
+        myFixture.checkResult("from shapes<caret>");
     }
 
     public void testFromImportCompletesTheImportKeyword() {
         addPackages();
-        assertEquals(List.of("import", "use"), complete("module m;\nfrom shapes <caret>"));
+        assertEquals(List.of("import", "use"), complete("from shapes <caret>"));
     }
 
     public void testFromImportCompletesMembersAndModulesOfThePackage() {
         addPackages();
-        List<String> variants = complete("module m;\nfrom shapes import <caret>");
+        List<String> variants = complete("from shapes import <caret>");
         assertSameElements(variants, "area", "Circle", "round");
-        assertSameElements(complete("module m;\nfrom shapes import <caret>\nprint(1);"), "area", "Circle", "round");
-        assertEquals(List.of("radius"), complete("module m;\nfrom shapes.round import <caret>"));
+        assertSameElements(complete("from shapes import <caret>\nprint(1);"), "area", "Circle", "round");
+        assertEquals(List.of("radius"), complete("from shapes.round import <caret>"));
     }
 
     public void testFromUseIsNoImport() {
-        List<String> variants = complete("module m;\nvar obj = 1;\nfrom obj use <caret>");
+        List<String> variants = complete("var obj = 1;\nfrom obj use <caret>");
         assertDoesntContain(variants, "import");
     }
 
     public void testFunctionInsertsParentheses() {
-        myFixture.configureByText("test.tscript", "module m;\nfunction compute(a) {}\ncomp<caret>");
+        myFixture.configureByText("test.tscript", "function compute(a) {}\ncomp<caret>");
         myFixture.completeBasic();
-        myFixture.checkResult("module m;\nfunction compute(a) {}\ncompute(<caret>)");
+        myFixture.checkResult("function compute(a) {}\ncompute(<caret>)");
     }
 }

@@ -152,9 +152,10 @@ public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
         @Override
         public PsiElement handleElementRename(@NotNull String newElementName) throws IncorrectOperationException {
             String old = getValue();
-            String name = newElementName;
-            if (old.contains(".") && !newElementName.contains(".")) {
-                name = old.substring(0, old.lastIndexOf('.') + 1) + newElementName;
+            // a module is renamed with its file
+            String name = com.tscript.intellij.psi.TscriptFile.withoutExtension(newElementName);
+            if (old.contains(".") && !name.contains(".")) {
+                name = old.substring(0, old.lastIndexOf('.') + 1) + name;
             }
             return super.handleElementRename(name);
         }

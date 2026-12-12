@@ -1,4 +1,3 @@
-module collatz;
 function steps(start) {
     var k = start;
     var n = 0;

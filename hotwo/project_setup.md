@@ -103,8 +103,8 @@ of the installed packages in `TSCRIPT_HOME/packages/.installed/<name>/tscript.to
 
 A module is named after its path in a source directory, as in the
 [library roots](library_roots.md): `src/games/tetris.tscript` is `games.tetris`, and a folder with
-an `__init__.tscript` is a package (`src/games/__init__.tscript` is `games`). A `module` line is
-optional; one that names another module is still used, with a warning. The source directory of a
+an `__init__.tscript` is a package (`src/games/__init__.tscript` is `games`). There is no
+`module` declaration (a `module x;` line is a compile error). The source directory of a
 dependency of a path is its `src` (or, for a package folder without `tscript.toml`, the folder
 itself). A file whose path is no module name (e.g. `src/my-folder/x.tscript`) is named after the file.
 

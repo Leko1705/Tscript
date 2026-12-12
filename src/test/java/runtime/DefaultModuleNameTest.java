@@ -52,19 +52,13 @@ public class DefaultModuleNameTest {
     }
 
     @Test
-    public void matchingDeclarationIsAllowed() throws Exception {
-        Assertions.assertEquals("6\nexit code: 0\n", TestProjects.run(Map.of(
-                "main.tscript", "module main;\nimport games.helpers;\nprint(helpers.triple(2));\n",
-                "games/helpers.tscript", "module games.helpers;\nfunction triple(x) { return 3 * x; }\n")));
-    }
-
-    @Test
-    public void mismatchingDeclarationWinsWithAWarning() throws Exception {
+    public void moduleDeclarationIsACompileError() throws Exception {
         String output = TestProjects.run(Map.of(
-                "main.tscript", "import text;\nprint(text.ok());\n",
-                "whatever.tscript", "module text;\nfunction ok() { return \"ok\"; }\n"));
-        Assertions.assertTrue(output.startsWith("warning: the module is declared as 'text' but its location makes it module 'whatever'"), output);
-        Assertions.assertTrue(output.endsWith("ok\nexit code: 0\n"), output);
+                "main.tscript", "import games.helpers;\nprint(helpers.triple(2));\n",
+                "games/helpers.tscript", "module games.helpers;\nfunction triple(x) { return 3 * x; }\n"));
+        Assertions.assertTrue(output.startsWith("compile error: module declarations were removed: a module is named after its path"), output);
+        Assertions.assertTrue(output.contains("helpers.tscript (line: 1)"), output);
+        Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
     }
 
     @Test

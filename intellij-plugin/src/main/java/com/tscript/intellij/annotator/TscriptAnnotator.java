@@ -51,8 +51,12 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
 
-        if (element instanceof TscriptModuleDeclaration module) {
-            for (PsiElement segment : module.getNameSegments()) highlight(holder, segment, TscriptColors.MODULE);
+        if (element instanceof TscriptModuleDeclaration) {
+            holder.newAnnotation(HighlightSeverity.ERROR, "Module declarations were removed: a module is named after its path in the "
+                            + "source directory (src/games/tetris.tscript is the module games.tetris)")
+                    .range(element)
+                    .withFix(new com.tscript.intellij.inspections.RemoveModuleDeclarationFix())
+                    .create();
             return;
         }
         if (element instanceof TscriptNamedElementImpl named) {
@@ -65,7 +69,7 @@ public class TscriptAnnotator implements Annotator {
             if (!DumbService.isDumb(element.getProject())) {
                 PsiReference ref = segment.getReference();
                 PsiElement target = ref == null ? null : ref.resolve();
-                highlight(holder, segment, target instanceof TscriptModuleDeclaration ? TscriptColors.MODULE : colorOf(target, false));
+                highlight(holder, segment, colorOf(target, false));
             }
             return;
         }
@@ -142,7 +146,7 @@ public class TscriptAnnotator implements Annotator {
             return builtin ? TscriptColors.BUILTIN_TYPE : TscriptColors.CLASS_NAME;
         }
         if (target instanceof TscriptNamespaceDeclaration) return TscriptColors.NAMESPACE;
-        if (target instanceof TscriptModuleDeclaration || target instanceof TscriptFile) return TscriptColors.MODULE;
+        if (target instanceof TscriptFile) return TscriptColors.MODULE;
         if (target instanceof TscriptEnumConstant) return TscriptColors.ENUM_CONSTANT;
         if (target instanceof TscriptParameter) return TscriptColors.PARAMETER;
         if (target instanceof TscriptVariable variable) {

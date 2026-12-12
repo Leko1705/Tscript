@@ -291,16 +291,12 @@ a.x = 4; # ERROR at runtime
 Tscript now supports the `import` keyword, allowing the usage of other files.<p>
 utils.tscript
 ```javascript
-module utils;
-
 function hello(name="") {
     print("hello " + name);
 }
 ```
 main.tscript
 ```javascript
-module main;
-
 import utils;
 import utils.hello; # This is also possible!
 
@@ -319,10 +315,9 @@ It's important to note that an import of a module, which is
 not imported yet, triggers the main function of that imported module
 for initialization, similar to Python.
 
-In order to start a script or load a module properly it is required that each
-tscript file begins with `module <module-name> ;`.
-This module name can differ from the file name. Modules are always
-imported and run by their module name.<p>
+A module is named after its file (in a project: after its path in the source directory,
+see [Modules are named after their path](#modules-are-named-after-their-path)).
+Modules are always imported and run by their module name.<p>
 
 Imports are resolved dynamically at runtime.
 
@@ -378,7 +373,7 @@ See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and
 
 ### Modules are named after their path
 
-A file does not need a `module <name>;` line any more. In a project, a module is named after its
+There is no `module <name>;` declaration (any more). In a project, a module is named after its
 path in the source directory (`src` of the `tscript.toml`), the same as in the
 [library roots](hotwo/library_roots.md):
 
@@ -394,13 +389,10 @@ A folder is a package; its own module is the file `__init__.tscript`. A file out
 (or whose path is no module name: letters, digits and `_`, not starting with a digit, no keyword)
 is named after the file: `main.tscript` is the module `main`.
 
-A `module` line is optional. If a file has one that names another module than its location,
-the declared name is still used, with a warning (this will be an error in a later version;
-in a library root it is one already):
-```
-warning: the module is declared as 'tetris' but its location makes it module 'games.tetris'; declare it as 'module games.tetris;' or remove the declaration (this will be an error in a later version)
-in /home/ada/project/src/games/tetris.tscript
-```
+Module declarations were removed: a file that still starts with `module <name>;` does not compile
+(`module declarations were removed: a module is named after its path in the source directory
+(src/games/tetris.tscript is the module games.tetris); remove this line`). The IntelliJ plugin
+offers a quick fix that removes the line. `module` stays a reserved word.
 
 
 ### Standalone Programs

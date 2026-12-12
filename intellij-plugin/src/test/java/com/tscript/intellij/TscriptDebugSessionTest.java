@@ -58,7 +58,7 @@ public class TscriptDebugSessionTest extends BasePlatformTestCase {
         Path dir = Files.createTempDirectory("tscript-debug-session");
         Files.createDirectories(dir.resolve("src"));
         Files.writeString(dir.resolve("src/test.tscript"), """
-                module test;
+
 
                 import std.Thread;
 

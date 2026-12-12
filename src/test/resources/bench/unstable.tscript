@@ -1,4 +1,3 @@
-module unstable;
 function f(n) {
     var x = 0;
     var y = 1;

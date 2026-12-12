@@ -1,5 +1,3 @@
-module loops;
-
 var s = 0;
 for var i in 0:5000 do {
     s = s + i * 2;

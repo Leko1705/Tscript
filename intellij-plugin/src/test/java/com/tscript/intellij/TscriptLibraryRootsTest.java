@@ -110,7 +110,7 @@ public class TscriptLibraryRootsTest extends BasePlatformTestCase {
         assertFalse(TscriptLibraryRoots.providesStd());
         assertTrue(TscriptTdkLibraryProvider.usesBundledTdk(getProject()));
 
-        write(home, TscriptTdk.STD_FILE, "module std;\n");
+        write(home, TscriptTdk.STD_FILE, "");
         assertTrue(TscriptLibraryRoots.providesStd());
         assertFalse(TscriptTdkLibraryProvider.usesBundledTdk(getProject()));
         assertTrue(TscriptTdk.hasOwnTdk(java.nio.file.Path.of("tscript.toml"), "[run]\nmain = \"main\"\n"));

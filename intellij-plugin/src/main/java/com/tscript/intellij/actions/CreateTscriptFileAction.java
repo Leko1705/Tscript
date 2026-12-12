@@ -30,9 +30,8 @@ public class CreateTscriptFileAction extends CreateFileFromTemplateAction implem
     }
 
     /**
-     * A project file is always named tscript.toml, whatever name was entered. A Tscript file starts with a module
-     * declaration that fits its location: in a source directory its path in it ({@code src/games/tetris.tscript} is
-     * {@code module games.tetris;}), else its file name. A name like {@code games/tetris} creates the folders too.
+     * A project file is always named tscript.toml, whatever name was entered. A name like {@code games/tetris} creates
+     * the folders too (in a source directory, that file is the module {@code games.tetris}).
      */
     @Override
     protected PsiFile createFileFromTemplate(String name, FileTemplate template, PsiDirectory dir) {
@@ -42,8 +41,7 @@ public class CreateTscriptFileAction extends CreateFileFromTemplateAction implem
         if (parts.isEmpty()) return null;
         String fileName = parts.remove(parts.size() - 1);
         if (fileName.endsWith(TscriptNewModules.EXTENSION)) fileName = fileName.substring(0, fileName.length() - TscriptNewModules.EXTENSION.length());
-        return TscriptNewModules.create(dir.getProject(), dir, parts, fileName + TscriptNewModules.EXTENSION, template,
-                TscriptNewModules.fileModuleName(fileName));
+        return TscriptNewModules.create(dir.getProject(), dir, parts, fileName + TscriptNewModules.EXTENSION, template);
     }
 
     @Override

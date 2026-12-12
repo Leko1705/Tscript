@@ -61,7 +61,7 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
 
     public void testBlockCommentsAreRenderedAsMarkdown() {
         PsiFile file = myFixture.configureByText("doc.tscript", """
-                module doc;
+
 
                 #*
                  * Adds **two** numbers.
@@ -122,7 +122,7 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
                 getProject(), TscriptTdkLibraryProvider.LIBRARY_NAME, List.of(), List.of(tdk), TscriptTdkLibraryProvider.LIBRARY_NAME));
         IndexingTestUtil.waitUntilIndexesAreReady(getProject());
 
-        myFixture.configureByText("main.tscript", "module main;\nimport std.Thr<caret>ead;\n");
+        myFixture.configureByText("main.tscript", "import std.Thr<caret>ead;\n");
         PsiElement resolved = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
         assertNotNull(resolved);
         assertEquals(tdk, resolved.getContainingFile().getVirtualFile().getParent());
@@ -156,7 +156,7 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
         assertEquals("Hello, Tscript!", run(dir));
 
         Files.writeString(dir.resolve(TscriptProjectTemplate.MAIN_FILE), """
-                module main;
+
                 import std.Thread;
                 var t = Thread(function() { print("from a thread"); });
                 t.start();

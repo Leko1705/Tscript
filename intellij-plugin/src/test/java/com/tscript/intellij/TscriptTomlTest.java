@@ -255,9 +255,9 @@ public class TscriptTomlTest extends BasePlatformTestCase {
 
     public void testRenameModuleUpdatesMain() {
         myFixture.addFileToProject("tscript.toml", "[package]\nname = \"main\"\n\n[run]\nmain = \"main\"\njit = true\n");
-        myFixture.configureByText("main.tscript", "module ma<caret>in;\nprint(1);");
-        myFixture.renameElementAtCaret("app");
-        myFixture.checkResult("module app;\nprint(1);");
+        myFixture.configureByText("main.tscript", "print(1);");
+        myFixture.renameElement(myFixture.getFile(), "app.tscript");
+        myFixture.checkResult("print(1);");
         assertEquals("only main of [run], not the package name",
                 "[package]\nname = \"main\"\n\n[run]\nmain = \"app\"\njit = true\n",
                 getPsiManager().findFile(myFixture.findFileInTempDir("tscript.toml")).getText());
@@ -265,14 +265,15 @@ public class TscriptTomlTest extends BasePlatformTestCase {
 
     public void testRenameModuleInAPackageKeepsThePackage() {
         myFixture.addFileToProject("tscript.toml", "[run]\nmain = 'games.tetris'\n");
-        myFixture.configureByText("tetris.tscript", "module games.tet<caret>ris;\nprint(1);");
-        myFixture.renameElementAtCaret("snake");
-        myFixture.checkResult("module games.snake;\nprint(1);");
+        myFixture.addFileToProject("src/games/tetris.tscript", "print(1);");
+        myFixture.configureFromTempProjectFile("src/games/tetris.tscript");
+        myFixture.renameElement(myFixture.getFile(), "snake.tscript");
+        myFixture.checkResult("print(1);");
         assertEquals("[run]\nmain = 'games.snake'\n", getPsiManager().findFile(myFixture.findFileInTempDir("tscript.toml")).getText());
     }
 
     public void testMainResolvesToTheModule() {
-        myFixture.addFileToProject("src/game.tscript", "module game;\nprint(1);");
+        myFixture.addFileToProject("src/game.tscript", "print(1);");
         myFixture.configureByText("tscript.toml", "[run]\nmain = \"ga<caret>me\"\n");
         PsiElement resolved = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
         assertNotNull(resolved);

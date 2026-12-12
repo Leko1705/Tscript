@@ -74,7 +74,9 @@ public class TscriptImportReference extends PsiReferenceBase<TscriptImportSegmen
 
     @Override
     public PsiElement handleElementRename(@NotNull String newElementName) throws IncorrectOperationException {
-        String name = newElementName.contains(".") ? newElementName.substring(newElementName.lastIndexOf('.') + 1) : newElementName;
+        // a module is renamed with its file: games/snake.tscript
+        String name = com.tscript.intellij.psi.TscriptFile.withoutExtension(newElementName);
+        name = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : name;
         return myElement.setName(name);
     }
 }

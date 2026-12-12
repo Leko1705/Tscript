@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 public class TscriptDebuggerTest extends BasePlatformTestCase {
 
     private static final String PROGRAM = """
-            module main;
+
             # adds the numbers
             function sum(values) {
                 var total = 0;

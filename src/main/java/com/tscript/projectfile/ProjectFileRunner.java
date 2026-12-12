@@ -58,12 +58,6 @@ public class ProjectFileRunner {
                         String location = TscriptLibraries.moduleNameOf(Path.of(sourcePath), path);
                         File outFile = compile(compiler, inspector, projectFile, file, location, checkstyle);
                         String module = readModuleName(outFile);
-                        if (location != null && module != null && !module.equals(location)) {
-                            System.err.println("warning: the module is declared as '" + module + "' but its location makes it module '"
-                                    + location + "'; declare it as 'module " + location + ";' or remove the declaration"
-                                    + " (this will be an error in a later version)");
-                            System.err.println("in " + file.getAbsolutePath());
-                        }
                         if (!libraries.isEmpty()) {
                             if (module != null) provided.add(module);
                             SourceScanner.SourceInfo info = SourceScanner.scan(path);
@@ -112,8 +106,8 @@ public class ProjectFileRunner {
 
     /**
      * Compiles a source file of the project.
-     * @param location the module name its path gives it, or null: a file without {@code module}
-     *                 declaration is named so (else after the file)
+     * @param location the module name its path gives it, or null if its path names no module:
+     *                 then it is named after the file
      */
     private static File compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file, String location,
                                 boolean checkstyle) throws IOException {
@@ -171,7 +165,7 @@ public class ProjectFileRunner {
                 File outFile = output.resolve(name + ".tscriptc").toFile();
                 outFile.getParentFile().mkdirs();
                 try (InputStream in = new FileInputStream(source); OutputStream out = new FileOutputStream(outFile)) {
-                    compiler.run(in, out, new String[]{"--source", source.getAbsolutePath(), "--library-module", name});
+                    compiler.run(in, out, new String[]{"--source", source.getAbsolutePath(), "--module-name", name});
                     SourceScanner.SourceInfo info = SourceScanner.scan(module.source());
                     imports.addAll(info.imports());
                     addIncludedPackages(projectFile, libraries, name, info.includedFiles());

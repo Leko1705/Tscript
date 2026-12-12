@@ -195,9 +195,6 @@ public final class TscriptResolveUtil {
     public static boolean processMembers(@Nullable PsiElement container, @NotNull TscriptScopeProcessor processor,
                                          @NotNull Set<PsiElement> visited, boolean inherited) {
         if (container == null || !visited.add(container)) return true;
-        if (container instanceof TscriptModuleDeclaration module) {
-            container = module.getContainingFile();
-        }
         if (container instanceof TscriptFile file) {
             return processFile(file, processor, false);
         }
@@ -268,8 +265,7 @@ public final class TscriptResolveUtil {
         if (type == TscriptElementTypes.LAMBDA_EXPR) return builtinType(expression, "Function");
         if (expression instanceof TscriptReferenceExpression ref) {
             PsiElement target = ref.resolveDeep();
-            if (target instanceof TscriptTypeDeclaration || target instanceof TscriptModuleDeclaration
-                    || target instanceof TscriptFile) {
+            if (target instanceof TscriptTypeDeclaration || target instanceof TscriptFile) {
                 return target;
             }
             if (target instanceof TscriptVariable variable && !variable.isLoopVariable() && !variable.isCatchVariable()

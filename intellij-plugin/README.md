@@ -21,8 +21,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - *File | New | Tscript File* for source files and project files
 
 **Navigation and refactoring**
-- Go to declaration across files (imports are resolved through the `module` declarations, or the file
-  name of files without one), including
+- Go to declaration across files (imports are resolved by module name: the path of the file in `src`,
+  or its file name), including
   inherited members, `super.` and `this.` members, and the builtin functions and types
 - `super` in `: super(...)` leads to the constructor of the direct super class; the keyword
   `constructor` of a constructor definition leads to its invocations: the instantiations `C(...)` of
@@ -39,8 +39,10 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - Additional checks: `break`/`continue`/`return` outside of loops/functions, assignments to
   constants, duplicate declarations, abstract methods in non-abstract classes, instantiation of
   abstract classes, wrong argument counts, invalid escape sequences, `overridden` without super method
-- Inspections: unresolved references, unknown members, unused local variables, missing `module`
-  declaration in files whose name is no module name (with a quick fix)
+- Inspections: unresolved references, unknown members, unused local variables, file names that are
+  no module name (with a quick fix that renames the file)
+- A leftover `module x;` line is an error (module declarations were removed), with a quick fix that
+  removes it
 - Quick fixes for unused variables: *Safe delete variable* (optionally keeping the initializer when
   it has side effects, e.g. a call), and *Remove unused loop variable*
   (`for var i in 0:10 do` → `for 0:10 do`)
@@ -48,7 +50,7 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 **Project files and running**
 - *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `tscript.toml`
   (named after the project directory),
-  `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
+  `src/main.tscript` (module `main`), `out` (excluded), a `.gitignore` and a run configuration
 - The Tscript Development Kit (the `std` module and its natives, from `tdk/`) is bundled
   with the plugin. Projects whose project file has no tdk of its own (no dependency of a path or
   `package` line with a `std.tscript`) get it under *External Libraries*, and the run configuration
@@ -64,13 +66,11 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   is the package `games`. Elsewhere (and if the path is no module name) a file is named after the
   file (`main.tscript` is `main`); the name must be a valid module name (letters, digits and `_`).
   Changing `src` in `tscript.toml` renames the modules
-- *File | New | Tscript File* starts the file with the `module` declaration that its place gives it,
+- *File | New | Tscript File* creates a module (`games/tetris` creates the folders too),
   *File | New | Tscript Package* creates a package folder with its own module `__init__.tscript`
-  (`games.levels` creates `games/levels/__init__.tscript` with `module games.levels;`). Package
+  (`games.levels` creates `games/levels/__init__.tscript`, the module `games.levels`). Package
   folders (with an `__init__.tscript`) have the package icon in the project view and the completion;
   modules have the Tscript icon
-- An inspection warns when a `module` declaration does not match the location of its file (e.g.
-  after the file was moved), with quick fixes that change or remove the declaration
 - Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the
   `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
   names, attributes like `stack=`, builtins like `Function<print>` (colors under
@@ -85,8 +85,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   and their versions (`regex = "<caret>"`, `{ version = "..." }`, `[dependencies.regex]`): the
   installed one and `*`
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
-  with the plugin. Run icons appear next to `module` declarations, on the first line of a
-  file without one that a project file runs, next to `main` of `[run]` and `run` lines; right
+  with the plugin. Run icons appear on the first line of code of a
+  module that a project file runs, next to `main` of `[run]` and `run` lines; right
   click a project file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
 

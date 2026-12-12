@@ -81,7 +81,7 @@ public class TscriptIdeToolsTest extends BasePlatformTestCase {
     public void testExportRunnableJarOfTscriptToml() throws Exception {
         Path workspace = Files.createTempDirectory("tscript-export-toml");
         Path lib = Files.createDirectories(workspace.resolve("mylib/src"));
-        Files.writeString(lib.resolve("mylib.tscript"), "module mylib;\nfunction twice(x) { return 2 * x; }\n");
+        Files.writeString(lib.resolve("mylib.tscript"), "function twice(x) { return 2 * x; }\n");
         Files.writeString(workspace.resolve("mylib/tscript.toml"), "[package]\nname = \"mylib\"\n[run]\nmain = \"demo\"\n");
         Path app = Files.createDirectories(workspace.resolve("app/code"));
         Files.writeString(app.resolve("main.tscript"), "import std.Thread;\nimport mylib;\nprint(mylib.twice(21));\n");

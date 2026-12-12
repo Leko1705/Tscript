@@ -39,7 +39,7 @@ public class TscriptCompletionContributor extends CompletionContributor {
     private static final List<String> MEMBER_KEYWORDS = List.of(
             "public", "private", "protected", "static", "overridden", "var", "const", "function", "constructor",
             "class", "enum", "namespace", "native", "abstract", "operator");
-    private static final List<String> FILE_START_KEYWORDS = List.of("module", "import", "from", "include");
+    private static final List<String> FILE_START_KEYWORDS = List.of("import", "from", "include");
 
     private static final TokenSet EXPRESSION_END = TokenSet.create(
             TscriptTokenTypes.IDENTIFIER, TscriptTokenTypes.INTEGER, TscriptTokenTypes.FLOAT, TscriptTokenTypes.STRING,

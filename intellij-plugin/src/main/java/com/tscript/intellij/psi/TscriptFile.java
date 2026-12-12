@@ -23,6 +23,7 @@ public class TscriptFile extends PsiFileBase {
         return TscriptFileType.INSTANCE;
     }
 
+    /** An old {@code module} declaration (removed from the language: it is an error), or null. */
     public @Nullable TscriptModuleDeclaration getModuleDeclaration() {
         for (PsiElement child = getFirstChild(); child != null; child = child.getNextSibling()) {
             if (child instanceof TscriptModuleDeclaration module) return module;
@@ -31,30 +32,26 @@ public class TscriptFile extends PsiFileBase {
     }
 
     /**
-     * The name of the module: declared with {@code module <name>;}, or else named after the file
-     * ({@code main.tscript} is module {@code main}, like the compiler does). Null if the file has
-     * no declaration and its name is no valid module name.
+     * The name of the module: its path in the source directory or library root ({@code src/games/tetris.tscript} is
+     * {@code games.tetris}, {@code src/games/__init__.tscript} is {@code games}), else the file name ({@code main.tscript}
+     * is {@code main}), like the runtime names it. Null if neither is a valid module name.
      */
     public @Nullable String getModuleName() {
-        TscriptModuleDeclaration module = getModuleDeclaration();
-        if (module != null) return module.getName();
-        // named after its path in the source directory or library root, else after the file
         String location = com.tscript.intellij.project.TscriptModuleLocations.moduleNameOf(getOriginalFile().getVirtualFile());
         return location != null ? location : defaultModuleName(getName());
     }
 
-    /** Whether the module name comes from the file name (there is no {@code module} declaration). */
-    public boolean hasImplicitModuleName() {
-        return getModuleDeclaration() == null && getModuleName() != null;
+    /** A file name without the extension {@code .tscript} (other names unchanged). */
+    public static @NotNull String withoutExtension(@NotNull String name) {
+        return name.endsWith(".tscript") ? name.substring(0, name.length() - ".tscript".length()) : name;
     }
 
-    /** The element that stands for the module: its declaration, or the file if the name is implicit. */
-    public @NotNull PsiElement getModuleElement() {
-        TscriptModuleDeclaration module = getModuleDeclaration();
-        return module != null ? module : this;
+    /** Whether the file is a module (its location or file name is a module name). */
+    public boolean isModule() {
+        return getModuleName() != null;
     }
 
-    /** The module name of a file without a {@code module} declaration, see {@link com.tscript.compiler.tools.TscriptCompiler#defaultModuleName}. */
+    /** The module name of a file that is in no source directory, see {@link com.tscript.compiler.tools.TscriptCompiler#defaultModuleName}. */
     public static @Nullable String defaultModuleName(@NotNull String fileName) {
         return com.tscript.compiler.tools.TscriptCompiler.defaultModuleName(fileName);
     }

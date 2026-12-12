@@ -66,7 +66,7 @@ public class tscriptc implements Callable<Integer> {
             return compileDirectory(file, outputDirectory, tool, args);
         }
         else {
-            return compileFile(file, outputDirectory, tool, args);
+            return compileFile(file, file.getName(), outputDirectory, tool, args);
         }
     }
 
@@ -113,15 +113,24 @@ public class tscriptc implements Callable<Integer> {
         }
         int exitCode = 0;
         for (Path path : files) {
-            if (compileFile(path.toFile(), out, tool, args) != 0)
+            // a module is named after its path in the directory (games/tetris.tscript is games.tetris)
+            String name = com.tscript.library.TscriptLibraries.moduleNameOf(dir.toPath(), path);
+            String[] fileArgs = args == null ? new String[0] : args;
+            if (name != null) {
+                fileArgs = java.util.Arrays.copyOf(fileArgs, fileArgs.length + 2);
+                fileArgs[fileArgs.length - 2] = "--module-name";
+                fileArgs[fileArgs.length - 1] = name;
+            }
+            if (compileFile(path.toFile(), name != null ? name + ".tscript" : path.toFile().getName(), out, tool, fileArgs) != 0)
                 exitCode = 1;
         }
         return exitCode;
     }
 
-    private int compileFile(File file, File out, ToolRunner tool, String[] args) {
+    /** @param outName the name of the output file, without the extension of the tool (packages have several __init__.tscript) */
+    private int compileFile(File file, String outName, File out, ToolRunner tool, String[] args) {
         try {
-            String outPath = out.getAbsolutePath() + File.separator + file.getName() + tool.getOutputExtension();
+            String outPath = out.getAbsolutePath() + File.separator + outName + tool.getOutputExtension();
             // the source file is stored in the module as debug info
             String[] toolArgs = args == null ? new String[0] : args;
             toolArgs = java.util.Arrays.copyOf(toolArgs, toolArgs.length + 2);

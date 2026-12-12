@@ -35,7 +35,7 @@ class Main {
         try (InputStream in = new FileInputStream(SCRIPT_PATH);
              OutputStream out = new FileOutputStream(BYTECODE_PATH)) {
             Compiler compiler = ToolFactory.createDefaultTscriptCompiler();
-            compiler.run(in, out, null);
+            compiler.run(in, out, new String[]{"--module-name", "code"});
         }
         catch (CompileException e) {
             // compilation error occurred
@@ -44,7 +44,7 @@ class Main {
         }
 
         TscriptVM vm = VMFactory.newRunnableTscriptVM(new File(ROOT_PATH), System.out, System.err);
-        int exitCode = vm.execute("moduleName"); // the name given by `module moduleName;` in code.tscript
+        int exitCode = vm.execute("code"); // the module name given with --module-name
         System.exit(exitCode);
     }
 
@@ -55,9 +55,10 @@ class Main {
 
 - `Compiler.run(...)` does not return an exit code. Compilation errors are
   thrown as a `com.tscript.compiler.source.utils.CompileException`.
-- The VM looks modules up by their **module name**, not by the file name: the name declared with
-  `module <name>;`, else the one given with `--module-name <name>` (a project's runner passes the
-  path in the source directory, e.g. `games.tetris`), else the file name (with `--source`).
+- The VM looks modules up by their **module name**, not by the file name: the one given with
+  `--module-name <name>` (a project's runner passes the path in the source directory, e.g.
+  `games.tetris`), else the file name (with `--source`). There is no `module <name>;` declaration:
+  such a line is a compile error.
 - Besides the compiler, `ToolFactory.loadTool(SupportedTools.TSCRIPT_BC_INSPECTOR)`
   provides a tool that writes the bytecode in a human-readable format, which
   can be useful for debugging.

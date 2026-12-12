@@ -2,22 +2,16 @@ package com.tscript.intellij;
 
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementPresentation;
-import com.intellij.codeInspection.InspectionManager;
-import com.intellij.codeInspection.ProblemDescriptor;
-import com.intellij.codeInspection.QuickFix;
 import com.intellij.ide.fileTemplates.FileTemplate;
 import com.intellij.ide.fileTemplates.FileTemplateManager;
 import com.intellij.openapi.command.WriteCommandAction;
-import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiDirectory;
-import com.intellij.psi.PsiDocumentManager;
 import com.intellij.psi.PsiFile;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.tscript.intellij.actions.CreateTscriptFileAction;
 import com.tscript.intellij.actions.TscriptNewModules;
-import com.tscript.intellij.inspections.TscriptModuleLocationInspection;
 import com.tscript.intellij.lang.TscriptIcons;
 import com.tscript.intellij.lang.TscriptPackageIconProvider;
 import com.tscript.library.TscriptLibraries;
@@ -27,7 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
-/** New files and packages, their module names after the location, the location inspection and the icons. */
+/** New files and packages, module names after the location, and the icons. */
 public class TscriptNewModulesTest extends BasePlatformTestCase {
 
     private Path project;
@@ -75,11 +69,6 @@ public class TscriptNewModulesTest extends BasePlatformTestCase {
         return FileTemplateManager.getInstance(getProject()).getInternalTemplate(CreateTscriptFileAction.FILE_TEMPLATE);
     }
 
-    private ProblemDescriptor[] inspect(PsiFile file) {
-        ProblemDescriptor[] problems = new TscriptModuleLocationInspection().checkFile(file, InspectionManager.getInstance(getProject()), false);
-        return problems == null ? new ProblemDescriptor[0] : problems;
-    }
-
     public void testPackagesOfTheLocation() {
         assertEquals(List.of(), TscriptNewModules.packagesOf(file("src")));
         assertEquals(List.of("games"), TscriptNewModules.packagesOf(file("src/games")));
@@ -103,8 +92,6 @@ public class TscriptNewModulesTest extends BasePlatformTestCase {
         assertEquals("games.tetris", ((com.tscript.intellij.psi.TscriptFile) write("src/games/tetris.tscript", "print(1);\n")).getModuleName());
         assertEquals("games", ((com.tscript.intellij.psi.TscriptFile) write("src/games/__init__.tscript", "print(1);\n")).getModuleName());
         assertEquals("main", ((com.tscript.intellij.psi.TscriptFile) write("src/main.tscript", "print(1);\n")).getModuleName());
-        assertEquals("a declaration wins (with a warning)", "other",
-                ((com.tscript.intellij.psi.TscriptFile) write("src/games/snake.tscript", "module other;\n")).getModuleName());
         assertEquals("outside of the sources: the file name", "tool",
                 ((com.tscript.intellij.psi.TscriptFile) write("tool.tscript", "print(1);\n")).getModuleName());
         assertEquals("a path that names no module: the file name", "helper",
@@ -126,113 +113,76 @@ public class TscriptNewModulesTest extends BasePlatformTestCase {
         assertEquals("games.tetris", ((com.tscript.intellij.psi.TscriptFile) file).getModuleName());
     }
 
-    public void testModuleNames() {
-        assertEquals("games.tetris", TscriptNewModules.moduleName(directory("src/games"), "tetris.tscript", "x"));
-        assertEquals("games", TscriptNewModules.moduleName(directory("src/games"), "__init__", "x"));
-        assertEquals("main", TscriptNewModules.moduleName(directory("src"), "main", "x"));
-        assertEquals("fallback outside of src", "x", TscriptNewModules.moduleName(directory(""), "tool", "x"));
-        assertEquals("src/__init__ names no module", "x", TscriptNewModules.moduleName(directory("src"), "__init__", "x"));
-        assertEquals("invalid file name", "x", TscriptNewModules.moduleName(directory("src/games"), "my file", "x"));
-        assertEquals("my_file", TscriptNewModules.fileModuleName("my file"));
-    }
-
     public void testCreateFileInSubfolders() {
-        PsiFile created = TscriptNewModules.create(getProject(), directory("src"), List.of("games", "levels"), "first.tscript", template(), "first");
+        PsiFile created = TscriptNewModules.create(getProject(), directory("src"), List.of("games", "levels"), "first.tscript", template());
         assertNotNull(created);
         assertEquals(project.resolve("src/games/levels/first.tscript"), created.getVirtualFile().toNioPath());
-        assertTrue(created.getText(), created.getText().startsWith("module games.levels.first;"));
+        assertEquals("no module declaration", "", created.getText().trim());
+        assertEquals("games.levels.first", ((com.tscript.intellij.psi.TscriptFile) created).getModuleName());
     }
 
     public void testCreatePackage() {
-        PsiFile created = TscriptNewModules.create(getProject(), directory("src"), List.of("shapes", "round"), "__init__.tscript", template(), "shapes.round");
+        PsiFile created = TscriptNewModules.create(getProject(), directory("src"), List.of("shapes", "round"), "__init__.tscript", template());
         assertNotNull(created);
         assertEquals(project.resolve("src/shapes/round/__init__.tscript"), created.getVirtualFile().toNioPath());
-        assertTrue(created.getText(), created.getText().startsWith("module shapes.round;"));
+        assertEquals("shapes.round", ((com.tscript.intellij.psi.TscriptFile) created).getModuleName());
     }
 
-    public void testCreateOutsideOfSrcUsesTheFallback() {
-        PsiFile created = TscriptNewModules.create(getProject(), directory(""), List.of(), "tool.tscript", template(), "tool");
+    public void testCreateOutsideOfSrcIsNamedAfterTheFile() {
+        PsiFile created = TscriptNewModules.create(getProject(), directory(""), List.of(), "tool.tscript", template());
         assertNotNull(created);
-        assertTrue(created.getText(), created.getText().startsWith("module tool;"));
-    }
-
-    public void testMatchingDeclarationsHaveNoProblem() throws Exception {
-        assertEmpty(inspect(write("src/games/tetris.tscript", "module games.tetris;\nprint(1);\n")));
-        assertEmpty(inspect(write("src/games/__init__.tscript", "module games;\nprint(1);\n")));
-        assertEmpty(inspect(write("src/main.tscript", "print(1);\n")));
-        assertEquals("outside of src", 0, inspect(write("tool.tscript", "module whatever;\nprint(1);\n")).length);
-    }
-
-    public void testMismatchingDeclarationIsFixed() throws Exception {
-        PsiFile file = write("src/games/tetris.tscript", "module tetris;\nprint(1);\n");
-        ProblemDescriptor[] problems = inspect(file);
-        assertEquals(1, problems.length);
-        assertTrue(problems[0].getDescriptionTemplate(), problems[0].getDescriptionTemplate().contains("'games.tetris'"));
-        applyFix(problems[0]);
-        assertEquals("module games.tetris;\nprint(1);\n", file.getText());
-        assertEmpty(inspect(file));
-    }
-
-    public void testFilesWithoutDeclarationHaveNoProblem() throws Exception {
-        assertEmpty(inspect(write("src/games/__init__.tscript", "print(1);\n")));
-        assertEmpty(inspect(write("src/games/tetris.tscript", "print(1);\n")));
-    }
-
-    public void testMismatchingDeclarationIsRemoved() throws Exception {
-        PsiFile file = write("src/games/tetris.tscript", "module tetris;\nprint(1);\n");
-        ProblemDescriptor[] problems = inspect(file);
-        assertEquals(1, problems.length);
-        assertEquals(2, problems[0].getFixes().length);
-        applyFix(problems[0], 1);
-        assertEquals("print(1);\n", file.getText());
-        assertEmpty(inspect(file));
-    }
-
-    private void applyFix(ProblemDescriptor problem) {
-        applyFix(problem, 0);
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void applyFix(ProblemDescriptor problem, int index) {
-        QuickFix fix = problem.getFixes()[index];
-        WriteCommandAction.runWriteCommandAction(getProject(), () -> fix.applyFix(getProject(), problem));
-        PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
-        FileDocumentManager.getInstance().saveAllDocuments();
+        assertEquals("tool", ((com.tscript.intellij.psi.TscriptFile) created).getModuleName());
     }
 
     public void testPackageFolderIcon() throws Exception {
-        write("src/games/__init__.tscript", "module games;\n");
+        write("src/games/__init__.tscript", "");
         Files.createDirectories(project.resolve("src/plain"));
         TscriptPackageIconProvider provider = new TscriptPackageIconProvider();
         assertSame(TscriptIcons.PACKAGE, provider.getIcon(directory("src/games"), 0));
         assertNull(provider.getIcon(directory("src/plain"), 0));
     }
 
+    /** A project in the light test project: tscript.toml and its src. */
+    private void addSources() {
+        myFixture.addFileToProject("tscript.toml", "[package]\nname = \"app\"\n");
+        myFixture.addFileToProject("src/utils.tscript", "function hello() {}");
+        myFixture.addFileToProject("src/games/tetris.tscript", "function play() {}");
+        myFixture.addFileToProject("src/shapes/__init__.tscript", "function area() {}");
+        myFixture.addFileToProject("src/shapes/round.tscript", "function radius() {}");
+    }
+
+    public void testModulesAreNamedAfterTheirPathInTheLightProject() {
+        addSources();
+        PsiFile round = myFixture.addFileToProject("src/shapes/round2.tscript", "");
+        assertEquals("shapes.round2", ((com.tscript.intellij.psi.TscriptFile) round).getModuleName());
+        assertNotNull(com.tscript.intellij.index.TscriptModuleIndex.findModule(getProject(), "games.tetris"));
+        assertNotNull(com.tscript.intellij.index.TscriptModuleIndex.findModule(getProject(), "shapes"));
+        assertNull(com.tscript.intellij.index.TscriptModuleIndex.findModule(getProject(), "tetris"));
+    }
+
     public void testModuleAndPackageIconsInImportCompletion() {
-        myFixture.addFileToProject("utils.tscript", "module utils;\nfunction hello() {}");
-        myFixture.addFileToProject("tetris.tscript", "module games.tetris;\nfunction play() {}");
-        myFixture.configureByText("test.tscript", "module m;\nimport <caret>");
+        addSources();
+        myFixture.configureByText("test.tscript", "import <caret>");
         LookupElement[] elements = myFixture.completeBasic();
         assertNotNull(elements);
         assertSame(TscriptIcons.MODULE, icon(elements, "utils"));
         assertSame(TscriptIcons.FILE, TscriptIcons.MODULE);
-        assertSame(TscriptIcons.PACKAGE, icon(elements, "games"));
+        assertSame("a folder that only holds modules", TscriptIcons.PACKAGE, icon(elements, "games"));
     }
 
     public void testPackagesHaveThePackageIconInCompletion() {
-        myFixture.addFileToProject("shapes/__init__.tscript", "module shapes;\nfunction area() {}");
-        myFixture.addFileToProject("shapes/round.tscript", "module shapes.round;\nfunction radius() {}");
-        myFixture.configureByText("test.tscript", "module m;\nimport <caret>");
+        addSources();
+        myFixture.configureByText("test.tscript", "import <caret>");
         LookupElement[] elements = myFixture.completeBasic();
         assertNotNull(elements);
         assertSame("a package (with an __init__.tscript)", TscriptIcons.PACKAGE, icon(elements, "shapes"));
 
-        myFixture.configureByText("other.tscript", "module other;\nimport shapes.<caret>");
+        myFixture.configureByText("other.tscript", "import shapes.<caret>");
         elements = myFixture.completeBasic();
         assertNotNull(elements);
         assertSame("a module in a package", TscriptIcons.MODULE, icon(elements, "round"));
 
-        myFixture.configureByText("use.tscript", "module use;\nimport shapes;\nvar shapesCount = 1;\nshape<caret>");
+        myFixture.configureByText("use.tscript", "import shapes;\nvar shapesCount = 1;\nshape<caret>");
         elements = myFixture.completeBasic();
         assertNotNull(elements);
         assertSame("an imported package", TscriptIcons.PACKAGE, icon(elements, "shapes"));

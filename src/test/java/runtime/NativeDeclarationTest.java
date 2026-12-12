@@ -63,7 +63,7 @@ public class NativeDeclarationTest {
     }
 
     private static final String PROGRAM = """
-            module main;
+
 
             native function greet(name = "world", punctuation = "!");
 
