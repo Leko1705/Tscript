@@ -30,7 +30,7 @@ public final class TscriptIcons {
     public static final Icon CONSTRUCTOR = AllIcons.Nodes.ClassInitializer;
 
     /** The file of a package's own module. */
-    private static final String PACKAGE_MODULE_FILE = "__init__.tscript";
+    private static final String PACKAGE_MODULE_FILE = com.tscript.intellij.psi.TscriptFile.INIT_FILE_NAME;
 
     /** The icon of the module of a file: the package icon for a package's {@code __init__.tscript}, else the Tscript icon. */
     public static Icon moduleIcon(@org.jetbrains.annotations.Nullable com.intellij.psi.PsiFile file) {

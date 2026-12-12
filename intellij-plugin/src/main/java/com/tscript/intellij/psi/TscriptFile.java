@@ -23,6 +23,19 @@ public class TscriptFile extends PsiFileBase {
         return TscriptFileType.INSTANCE;
     }
 
+    /** The file of a package: {@code shapes/__init__.tscript} is the module {@code shapes}. */
+    public static final String INIT_FILE_NAME = "__init__.tscript";
+
+    /**
+     * The documentation of the module: a block comment ({@code #* ... *#}) at the very top of the
+     * file, unless it documents the declaration directly below it.
+     */
+    public @Nullable TscriptDocComment getModuleDocComment() {
+        PsiElement first = getFirstChild();
+        while (first instanceof com.intellij.psi.PsiWhiteSpace) first = first.getNextSibling();
+        return first instanceof TscriptDocComment comment && comment.getOwner() == null ? comment : null;
+    }
+
     /** An old {@code module} declaration (removed from the language: it is an error), or null. */
     public @Nullable TscriptModuleDeclaration getModuleDeclaration() {
         for (PsiElement child = getFirstChild(); child != null; child = child.getNextSibling()) {
