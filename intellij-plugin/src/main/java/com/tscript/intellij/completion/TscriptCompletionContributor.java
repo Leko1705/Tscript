@@ -93,7 +93,8 @@ public class TscriptCompletionContributor extends CompletionContributor {
             return;
         }
         if (parent instanceof TscriptSuperExpression sup) {
-            if (!dumb) addDeclarations(TscriptResolveUtil.collectVariants(sup), result);
+            // super.x: the public and protected members of the super class
+            if (!dumb) addDeclarations(accessible(TscriptResolveUtil.collectVariants(sup), TscriptVisibility.PROTECTED), result);
             return;
         }
         // declarations, e.g. a class body or the beginning of a file
@@ -239,9 +240,34 @@ public class TscriptCompletionContributor extends CompletionContributor {
         return PrioritizedLookupElement.withPriority(builder, priority);
     }
 
+    /**
+     * The members that can be used after the qualifier, as at runtime: all after {@code this.},
+     * only public ones after any other expression ({@code x.}, {@code Type.}).
+     */
+    private static TscriptVisibility minimumVisibility(TscriptReferenceExpression ref) {
+        PsiElement qualifier = ref.getQualifier();
+        if (qualifier != null && qualifier.getNode().getElementType() == TscriptElementTypes.THIS_EXPR) return TscriptVisibility.PRIVATE;
+        return TscriptVisibility.PUBLIC;
+    }
+
+    /** The variants without the members that are less visible than {@code minimum}. */
+    private static Map<String, PsiElement> accessible(Map<String, PsiElement> variants, TscriptVisibility minimum) {
+        Map<String, PsiElement> result = new LinkedHashMap<>();
+        for (Map.Entry<String, PsiElement> entry : variants.entrySet()) {
+            if (isAccessible(entry.getValue(), minimum)) result.put(entry.getKey(), entry.getValue());
+        }
+        return result;
+    }
+
+    private static boolean isAccessible(PsiElement member, TscriptVisibility minimum) {
+        TscriptVisibility visibility = TscriptMember.getVisibility(member);
+        return visibility == null || visibility.ordinal() <= minimum.ordinal();
+    }
+
     private static void completeMembers(TscriptReferenceExpression ref, CompletionResultSet result, boolean dumb) {
         if (dumb) return;
-        Map<String, PsiElement> variants = TscriptResolveUtil.collectVariants(ref);
+        TscriptVisibility minimum = minimumVisibility(ref);
+        Map<String, PsiElement> variants = accessible(TscriptResolveUtil.collectVariants(ref), minimum);
         if (!variants.isEmpty()) {
             addDeclarations(variants, result);
             return;
@@ -256,7 +282,9 @@ public class TscriptCompletionContributor extends CompletionContributor {
             for (TscriptNamedElement declaration : file.getDeclarations()) {
                 if (declaration instanceof TscriptClassDeclaration cls) {
                     for (TscriptNamedElement member : cls.getMembers()) {
-                        if (member.getName() != null && !TscriptMember.isStatic(member)) guesses.putIfAbsent(member.getName(), member);
+                        if (member.getName() != null && !TscriptMember.isStatic(member) && isAccessible(member, minimum)) {
+                            guesses.putIfAbsent(member.getName(), member);
+                        }
                     }
                 }
             }

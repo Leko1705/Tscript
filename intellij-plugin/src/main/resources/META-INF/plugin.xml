@@ -17,7 +17,7 @@
       <li>Highlighting for the readable bytecode (<code>.tscripti</code>)</li>
       <li>Support for project files (<code>tscript.toml</code>) and a run configuration with a bundled Tscript runtime</li>
       <li>New Tscript files and packages (a folder with an <code>__init__.tscript</code>) can be created; modules are named after their path in <code>src</code>, like the runtime does; package folders get the package icon</li>
-      <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
+      <li>A New Project wizard; the Tscript Development Kit (the standard modules <code>threading</code>, <code>time</code>, <code>net</code>, ...) is bundled and shown under External Libraries</li>
       <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
       <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
       <li>Canvas and turtle graphics of running programs in the <i>Tscript Graphics</i> tool window, with mouse and keyboard events</li>
@@ -52,6 +52,7 @@
         <lang.braceMatcher language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptBraceMatcher"/>
         <lang.quoteHandler language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptQuoteHandler"/>
         <lang.commenter language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptCommenter"/>
+        <enterHandlerDelegate implementation="com.tscript.intellij.editor.TscriptDocCommentEnterHandler"/>
         <lang.foldingBuilder language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFoldingBuilder"/>
         <lang.findUsagesProvider language="Tscript" implementationClass="com.tscript.intellij.editor.TscriptFindUsagesProvider"/>
         <gotoDeclarationHandler implementation="com.tscript.intellij.navigation.TscriptConstructorUsagesHandler"/>

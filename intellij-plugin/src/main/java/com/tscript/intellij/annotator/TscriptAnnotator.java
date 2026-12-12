@@ -69,7 +69,7 @@ public class TscriptAnnotator implements Annotator {
             if (!DumbService.isDumb(element.getProject())) {
                 PsiReference ref = segment.getReference();
                 PsiElement target = ref == null ? null : ref.resolve();
-                highlight(holder, segment, colorOf(target, false));
+                highlight(holder, segment, usageColorOf(target, false));
             }
             return;
         }
@@ -129,6 +129,16 @@ public class TscriptAnnotator implements Annotator {
         return colorOf(declaration, false);
     }
 
+    /**
+     * The color of a usage of a declaration (a reference or an import). Usages of standalone
+     * functions are plain like calls, also where they are not called ({@code from m import f;},
+     * {@code var g = f;}), as in Python: only their declaration has the declaration color.
+     */
+    public static @Nullable TextAttributesKey usageColorOf(@Nullable PsiElement target, boolean called) {
+        boolean standalone = target instanceof TscriptFunctionDeclaration function && !function.isMethod();
+        return colorOf(target, called || standalone);
+    }
+
     public static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {
         if (target == null) return null;
         boolean builtin = TscriptBuiltins.isBuiltinsFile(target.getContainingFile());
@@ -174,7 +184,7 @@ public class TscriptAnnotator implements Annotator {
         PsiElement nameElement = element instanceof TscriptReferenceExpression r ? r.getReferenceNameElement()
                 : ((TscriptSuperExpression) element).getReferenceNameElement();
         boolean called = element.getParent() instanceof TscriptCallExpression call && call.getCallee() == element;
-        TextAttributesKey color = colorOf(target, called);
+        TextAttributesKey color = usageColorOf(target, called);
         // operator functions are colored also where they can not be resolved (x.__str__() with an unknown x)
         if (target == null && nameElement != null && isOperatorFunctionName(nameElement.getText())) color = TscriptColors.OPERATOR_FUNCTION;
         if (target == null && nameElement != null && TscriptTypeHint.ANY.equals(nameElement.getText()) && TscriptTypeHint.isInTypeHint(element))

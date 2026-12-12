@@ -40,13 +40,16 @@ public final class TscriptLibraryRoots {
         return libraries;
     }
 
-    /** Whether a library root (normally {@code $TSCRIPT_HOME/lib}) has the module {@code std}: it replaces the bundled tdk. */
-    public static boolean providesStd() {
+    /**
+     * Whether a library root (normally {@code $TSCRIPT_HOME/lib}) has a tdk (the module
+     * {@code threading}): it replaces the bundled tdk.
+     */
+    public static boolean providesTdk() {
         try {
-            return libraries().findModule(TscriptTdk.STD_MODULE) != null;
+            return libraries().findModule(TscriptTdk.MARKER_MODULE) != null;
         }
         catch (LibraryException e) {
-            return true; // a std (twice): not the bundled one
+            return true; // a tdk (twice): not the bundled one
         }
     }
 

@@ -137,7 +137,7 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
             result.put(available.name(), new Candidate(available.name(), available.version(), location));
         }
         // the bundled tdk, unless the library roots replace it
-        if (!TscriptLibraryRoots.providesStd()) {
+        if (!TscriptLibraryRoots.providesTdk()) {
             try (Stream<Path> files = Files.list(TscriptTdk.getDirectory())) {
                 files.map(file -> file.getFileName().toString())
                         .filter(name -> name.endsWith(TscriptLibraries.EXTENSION))

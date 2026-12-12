@@ -365,7 +365,7 @@ public class TscriptParser implements PsiParser {
             return true;
         }
 
-        /** Parses an optional type hint ': Integer | std.Thread | null'. */
+        /** Parses an optional type hint ': Integer | threading.Thread | null'. */
         private void parseOptionalTypeHint() {
             if (!at(COLON)) return;
             PsiBuilder.Marker hint = b.mark();
