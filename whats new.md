@@ -35,7 +35,8 @@ main = "tetris"
 ```
 `[package]` and `[dependencies]` are also read from dependencies; `[run]` and `[build]` only from
 the project that is run. `tscript run` runs the project of the working directory (or of a directory above it) and
-`tscript run <dir>` the one of another directory. See [project setup](hotwo/project_setup.md).
+`tscript run <dir>` the one of another directory. `tscript init` asks for a name and creates a new project
+(`tscript.toml`, `src/main.tscript` and a `.gitignore`), like the project wizard of the IntelliJ plugin. See [project setup](hotwo/project_setup.md).
 
 ### Dictionaries
 Dictionaries now allow other key types than `String`, for example:

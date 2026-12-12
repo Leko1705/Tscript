@@ -109,6 +109,58 @@ public class CLITest {
         Assertions.assertTrue(output.contains("sum: 10"), output);
     }
 
+    @Test
+    void testTscriptInitCreatesARunnableProject() throws IOException {
+        Path workspace = Files.createDirectories(dir.resolve("workspace"));
+        String output = inDirectory(workspace, () -> runTscriptRunner("my-game\n", "init"));
+        Assertions.assertTrue(output.contains("project name:"), "init asks for the name: " + output);
+        Path project = workspace.resolve("my-game");
+        Assertions.assertTrue(Files.isRegularFile(project.resolve("tscript.toml")), output);
+        Assertions.assertTrue(Files.isRegularFile(project.resolve("src/main.tscript")), output);
+        Assertions.assertEquals("out/\n", Files.readString(project.resolve(".gitignore")));
+        Assertions.assertTrue(Files.readString(project.resolve("tscript.toml")).contains("name = \"my_game\""));
+        Assertions.assertFalse(Files.exists(project.resolve(".git")), "init does not create a git repository");
+
+        output = runTscriptRunner("", "run", project.toString());
+        Assertions.assertTrue(output.contains("Hello, Tscript!"), output);
+    }
+
+    @Test
+    void testTscriptInitAsksAgainForAnInvalidName() {
+        Path workspace = dir.resolve("workspace");
+        String output = inDirectory(workspace, () -> runTscriptRunner("\n../x\n--\ngame\n", "init"));
+        Assertions.assertTrue(output.contains("must not be empty"), output);
+        Assertions.assertTrue(output.contains("must not contain"), output);
+        Assertions.assertTrue(output.contains("needs a letter"), output);
+        Assertions.assertTrue(Files.isRegularFile(workspace.resolve("game/tscript.toml")), output);
+    }
+
+    @Test
+    void testTscriptInitKeepsAnExistingDirectory() throws IOException {
+        Path existing = Files.createDirectories(dir.resolve("workspace/game"));
+        Files.writeString(existing.resolve("notes.txt"), "mine");
+        String output = inDirectory(dir.resolve("workspace"), () -> runTscriptRunnerFailing("game\n", "init"));
+        Assertions.assertTrue(output.contains("already exists"), output);
+        Assertions.assertFalse(Files.exists(existing.resolve("tscript.toml")), "nothing is written into it");
+    }
+
+    @Test
+    void testTscriptInitWithoutInput() {
+        String output = inDirectory(dir, () -> runTscriptRunnerFailing("", "init"));
+        Assertions.assertTrue(output.contains("no project name"), output);
+    }
+
+    private static String inDirectory(Path directory, java.util.function.Supplier<String> action) {
+        String oldDir = System.getProperty("user.dir");
+        try {
+            System.setProperty("user.dir", directory.toString());
+            return action.get();
+        }
+        finally {
+            System.setProperty("user.dir", oldDir);
+        }
+    }
+
 
     private void runTscriptc(String... args) {
         Assertions.assertEquals(0, new picocli.CommandLine(new tscriptc()).execute(args));
@@ -116,6 +168,15 @@ public class CLITest {
 
     /** Runs tscript with the given standard input and returns what it printed. */
     private String runTscriptRunner(String input, String... args) {
+        return runTscriptRunner(true, input, args);
+    }
+
+    /** Runs tscript, which is to fail, with the given standard input and returns what it printed. */
+    private String runTscriptRunnerFailing(String input, String... args) {
+        return runTscriptRunner(false, input, args);
+    }
+
+    private String runTscriptRunner(boolean succeeds, String input, String... args) {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         PrintStream stream = new PrintStream(buffer, true, StandardCharsets.UTF_8);
         InputStream oldIn = System.in;
@@ -125,7 +186,8 @@ public class CLITest {
             System.setOut(stream);
             System.setErr(stream);
             int exitCode = new picocli.CommandLine(new tscript()).execute(args);
-            Assertions.assertEquals(0, exitCode, buffer.toString(StandardCharsets.UTF_8));
+            if (succeeds) Assertions.assertEquals(0, exitCode, buffer.toString(StandardCharsets.UTF_8));
+            else Assertions.assertNotEquals(0, exitCode, buffer.toString(StandardCharsets.UTF_8));
         }
         finally {
             System.setIn(oldIn);

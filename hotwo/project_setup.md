@@ -3,6 +3,22 @@
 In this section is shown how you can set up a new tscript project.
 An example project can be found in `exampleProject`.
 
+### Creating a Project
+
+```shell
+tscript init
+```
+asks for the name of the project and creates a directory of that name in the working directory,
+with the same files as the project wizard of the IntelliJ plugin:
+```
+my-game/
+  tscript.toml        the project file, with the package name my_game
+  src/main.tscript    the main module
+  .gitignore          leaves the compiled modules in out/ out of git
+```
+It does not create a git repository: run `git init` in the project for one. An existing
+directory that is not empty is left alone.
+
 
 ### The project structure
 
@@ -122,6 +138,7 @@ The command line runtime (`com.tscript.cli.tscript`) has these commands and opti
 
 | Command / option         | Description                                                                                           |
 |--------------------------|-------------------------------------------------------------------------------------------------------|
+| `init`                   | creates a new project: asks for its name, see [creating a project](#creating-a-project)               |
 | `run [project]`          | runs the project: its directory or its `tscript.toml` (default: found from the working directory upward) |
 | `run -m`, `--module`     | runs an already compiled module instead of a project (no native functions)                            |
 | `run -r`, `--root`       | the root directory used with `-m` (default: the working directory)                                    |
