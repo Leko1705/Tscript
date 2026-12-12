@@ -374,22 +374,30 @@ public class BaseInterpreter implements Interpreter {
         thread.push(type);
     }
 
+    /**
+     * Removes the given number of elements from the op-stack: operands like arguments and the
+     * items of literals are pushed from left to right, so the last one is on top.
+     *
+     * @return the removed elements in the order they were pushed
+     */
+    protected List<TObject> popInOrder(int count) {
+        TObject[] elements = new TObject[count];
+        for (int i = count - 1; i >= 0; i--) elements[i] = thread.pop();
+        return new ArrayList<>(Arrays.asList(elements));
+    }
+
     @Override
     public void makeArray(int size) {
-        List<TObject> content = new ArrayList<>();
-        for (; size > 0; size--) {
-            content.add(thread.pop());
-        }
-        thread.push(new TArray(content));
+        thread.push(new TArray(popInOrder(size)));
     }
 
     @Override
     public void makeDict(int size) {
+        // key and value of each entry, the last entry on top
+        List<TObject> keysAndValues = popInOrder(2 * size);
         Map<TObject, TObject> content = new LinkedHashMap<>();
-        for (; size > 0; size--) {
-            TObject value = thread.pop();
-            TObject key = thread.pop();
-            content.put(key, value);
+        for (int i = 0; i < keysAndValues.size(); i += 2) {
+            content.put(keysAndValues.get(i), keysAndValues.get(i + 1));
         }
         thread.push(new TDictionary(content));
     }
@@ -475,8 +483,7 @@ public class BaseInterpreter implements Interpreter {
         Callable called = checkCall(thread.pop());
         if (called == null) return;
 
-        List<TObject> args = new ArrayList<>(argCount);
-        for (int i = 0; i < argCount; i++) args.add(thread.pop());
+        List<TObject> args = popInOrder(argCount);
         TObject res = called.call(thread, args);
         if (res != null && thread.frameStack.size() > thread.frameStackExitThreshold)
             thread.push(res);
@@ -490,8 +497,8 @@ public class BaseInterpreter implements Interpreter {
         List<String> names = new ArrayList<>(argCount);
         List<TObject> values = new ArrayList<>(argCount);
 
-        for (int i = 0; i < argCount; i++) {
-            Argument arg = (Argument) thread.pop();
+        for (TObject argument : popInOrder(argCount)) {
+            Argument arg = (Argument) argument;
             names.add(arg.getValue().getFirst());
             values.add(arg.getValue().getSecond());
         }
@@ -553,8 +560,7 @@ public class BaseInterpreter implements Interpreter {
 
         if (frameOwner instanceof NativeClassType.Pending pending) {
             // the constructor of a native class calls the native constructor: it creates the instance
-            List<TObject> args = new ArrayList<>();
-            for (int i = 0; i < argCount; i++) args.add(thread.pop());
+            List<TObject> args = popInOrder(argCount);
             NativeObject object = pending.type().construct(thread, args);
             if (object == null) return;
             ((VirtualFrame) thread.getFrame()).replaceOwner(object);
@@ -572,8 +578,7 @@ public class BaseInterpreter implements Interpreter {
         else
             constructor.setOwner(owner.getSuper());
 
-        List<TObject> args = new ArrayList<>();
-        for (int i = 0; i < argCount; i++) args.add(thread.pop());
+        List<TObject> args = popInOrder(argCount);
 
         TObject superObject = call(constructor, args);
         if (superObject != null) {

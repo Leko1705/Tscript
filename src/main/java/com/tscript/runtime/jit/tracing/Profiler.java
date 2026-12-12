@@ -29,7 +29,8 @@ public class Profiler extends InterpreterDecorator {
 
             TObject[] args = new TObject[argCount];
             for (int i = 0; i < argCount; i++) {
-                args[i] = frame.stack[frame.sp - 2 - i];
+                // the arguments are below the function, the last one right below it
+                args[i] = frame.stack[frame.sp - 1 - argCount + i];
             }
 
             ImageCache.Entry entry = ImageRunner.cache(thread).get(function.getMetadata(), args);

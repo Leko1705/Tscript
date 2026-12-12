@@ -437,6 +437,8 @@ Apart from the extensions above, programs behave as in the
 - values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
 - `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
+- operands are evaluated from left to right: the arguments of a call, the items of Array and
+  Dictionary literals (each key before its value) and both sides of an operator
 - the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
   `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
   `Dictionary.merge`; `save`/`load` store values in `storage.json` of `TSCRIPT_HOME` (`~/.tscript`)

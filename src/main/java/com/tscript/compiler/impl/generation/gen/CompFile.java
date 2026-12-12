@@ -65,7 +65,9 @@ public class CompFile implements CompiledFile {
         // major version 3: modules contain a native table, LOAD_NATIVE indexes into it
         // major version 4: debug info (local variable tables, source file)
         // major version 5: EXTEND has a flags operand, native classes
-        return new Version(0, 7);
+        // major version 8: arguments and the items of Array and Dictionary literals are pushed
+        // from left to right (the last one on top)
+        return new Version(0, 8);
     }
 
     @Override

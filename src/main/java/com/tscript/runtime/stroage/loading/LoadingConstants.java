@@ -6,9 +6,10 @@ public interface LoadingConstants {
 
     /**
      * The oldest supported major bytecode version. Version 3 added the native table
-     * (natives declare their parameters in Tscript; LOAD_NATIVE indexes the table).
+     * (natives declare their parameters in Tscript; LOAD_NATIVE indexes the table). Version 8
+     * pushes arguments and the items of Array and Dictionary literals from left to right.
      */
-    int MIN_MAJOR_VERSION = 7;
+    int MIN_MAJOR_VERSION = 8;
 
     int
             POOL_TYPE_INT = 0,
