@@ -1,4 +1,4 @@
-# captured values of lambdas are members of the lambda (LOAD_INTERNAL / STORE_INTERNAL)
+# captured values of lambdas are local variables of each call (copied once with LOAD_INTERNAL)
 var step = 7;
 var sum = function[step, total = 0](n) {
     for var i in 0:n do total += i % step;

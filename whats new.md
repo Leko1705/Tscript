@@ -377,19 +377,6 @@ print(-8 >>> 1);  # prints: 2147483644 (fills with zeros)
 All of them also exist as assignments: `x <<= 1;`, `x >>= 1;`, `x >>>= 1;`.
 
 
-### Lambdas keep their captured values
-The values a lambda captures (`function[c]() {...}`) belong to the lambda: assigning to them is
-allowed, and the assigned value is kept for the next call. The captured variable outside does not
-change. In the reference implementation every call starts again with the captured value.
-```javascript
-var c = 0;
-var count = function[c]() { c += 1; return c; };
-print(count());  # prints: 1
-print(count());  # prints: 2 (1 in the reference implementation)
-print(c);        # prints: 0
-```
-
-
 ### Qualified Function Names
 
 A function is printed and shown in stack traces with the namespaces, classes and functions it is
@@ -471,6 +458,8 @@ Apart from the extensions above, programs behave as in the
   compile errors; in a block, such a use is the variable outside of the block); functions, classes
   and namespaces can be used above their declaration, and a function called before a variable
   is declared sees `null`
+- the values a lambda captures (`function[c]() {...}`) are local variables of each call: they can
+  be assigned, but every call starts again with the captured value
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and

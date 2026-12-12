@@ -7,9 +7,9 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * The captured values of a lambda ({@code function[c]() {...}}) are members of the lambda: they
- * can be assigned, the assigned values persist between calls, and the captured variable outside
- * is not changed.
+ * The captured values of a lambda ({@code function[c]() {...}}) are local variables of each call, as
+ * in the reference implementation: they can be assigned, every call starts again with the captured
+ * value, and the captured variable outside is not changed.
  */
 public class ClosureTest {
 
@@ -18,14 +18,14 @@ public class ClosureTest {
     }
 
     @Test
-    public void capturedValuesCanBeAssignedAndPersist() throws IOException {
+    public void capturedValuesCanBeAssignedButEveryCallStartsAgain() throws IOException {
         assertPrints("""
                 1
-                2
+                1
                 0
                 10
-                20
-                3
+                10
+                1
                 """, """
                 var c = 0;
                 var inc = function[c]() { c += 1; return c; };
@@ -36,13 +36,13 @@ public class ClosureTest {
     }
 
     @Test
-    public void everyLambdaHasItsOwnCapturedValues() throws IOException {
+    public void everyCallHasItsOwnCapturedValues() throws IOException {
         assertPrints("""
-                [[0,1],[0,2],[2,21]]
-                [2,3,2]
+                [[0,1],[0,1],[2,21]]
+                [2,2,2]
                 [14,9]
-                [23,9]
-                2
+                [14,9]
+                1
                 """, """
                 var fs = [];
                 for var i in 0:3 do fs.push(function[i, j = i * 10]() { j += 1; return [i, j]; });
@@ -76,7 +76,7 @@ public class ClosureTest {
                 for var i in 0:100000 do last = counter();
                 print(last);
                 """;
-        String expected = "99999\n100008\n100000\n";
+        String expected = "99999\n9\n1\n";
         assertPrints(expected, program);
         assertPrints(expected, program, "jit = true");
     }

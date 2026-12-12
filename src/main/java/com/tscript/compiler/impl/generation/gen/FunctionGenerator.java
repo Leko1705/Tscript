@@ -117,6 +117,20 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         stackGrows(params.size());
         stackShrinks(params.size());
         scan(params, null);
+        if (handled instanceof LambdaFunction lambda) {
+            // as in the reference implementation, a captured value is a local variable of each
+            // call: it is copied from the lambda (its own owner) once, assignments are not kept
+            for (TCClosureTree closure : lambda.closures) {
+                int addr = closure.sym.address;
+                func.getInstructions().add(new LoadInternal(addr));
+                func.getInstructions().add(new StoreLocal(asLocalAddress(addr)));
+                declareLocal(closure.name, addr);
+            }
+            if (!lambda.closures.isEmpty()) {
+                stackGrows();
+                stackShrinks();
+            }
+        }
         return this;
     }
 
@@ -847,8 +861,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         }
 
         if (node.sym.kind == Symbol.Kind.CLOSURE){
-            // the captured values are the members of the lambda, which is its own owner (this)
-            func.getInstructions().add(new LoadInternal(addr));
+            // copied into the local variable of the same address when the lambda is called
+            func.getInstructions().add(new LoadLocal(addr));
             return null;
         }
 
