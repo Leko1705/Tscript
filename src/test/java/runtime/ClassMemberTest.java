@@ -47,4 +47,56 @@ public class ClassMemberTest {
                 print(t);
                 """, "jit = true");
     }
+
+    @Test
+    public void nestedClassesBelongToTheirClass() throws IOException {
+        assertPrints("""
+                5
+                4
+                19
+                <Type A.B>
+                1
+                2
+                """, """
+                class A { public: class B { public: var v = 3; constructor(x) { v = x; }
+                        static function st() { return s + C().w; } }
+                    class C { public: var w = 10; } static var s = 9;
+                    function mk() { return B(4); } }
+                print(A.B(5).v); print(A().mk().v); print(A.B.st()); print(A.B);
+                namespace N { class K { public: class L { public: var w = 1; } } }
+                print(N.K.L().w); print(A().B(2).v);
+                """);
+    }
+
+    @Test
+    public void nestedClassesUseTheStaticMembersOfTheEnclosingClasses() throws IOException {
+        assertPrints("""
+                [P!,A2,100]
+                A23
+                P!
+                1
+                6
+                6
+                """, """
+                class P { public: static var s = "P"; }
+                class A { private: static var s = 1; static function h() { return 100; }
+                  public: static var t = "A";
+                  class B : P { public: function f() { s = s + "!"; t = t + 2; return [s, t, h()]; }
+                               static function g() { t = t + 3; return t; } }
+                  class D : A { public: function q() { return s; } } }
+                print(A.B().f()); print(A.B.g()); print(P.s); print(A.D().q());
+                namespace N { class K { public: static var z = 5;
+                    class L { public: function f() { z += 1; return z; } } } }
+                print(N.K.L().f()); print(N.K.z);
+                """);
+    }
+
+    @Test
+    public void nestedClassesCanNotUseInstanceMembersOfTheEnclosingClass() throws IOException {
+        String out = TestProjects.run(Map.of("main.tscript", """
+                class A { public: var x = 1; class B { public: function f() { return x; } } }
+                print(A.B().f());
+                """));
+        Assertions.assertTrue(out.contains("can not access 'x'"), out);
+    }
 }

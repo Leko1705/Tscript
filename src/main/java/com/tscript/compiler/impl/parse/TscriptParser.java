@@ -268,12 +268,12 @@ public class TscriptParser implements Parser {
                     else defTree = parseFunctionDef(visibility);
                 }
                 else if (token.hasTag(CLASS)){
-                    if (isStatic) defTree = parseClass(visibility, Modifier.STATIC);
-                    else defTree = parseClass(visibility);
+                    // as in the reference implementation, a nested class belongs to the class
+                    // (A.B), not to its instances
+                    defTree = parseClass(visibility, Modifier.STATIC);
                 }
                 else if (token.hasTag(ENUM)){
-                    if (isStatic) defTree = parseEnum(visibility, Modifier.STATIC);
-                    else defTree = parseEnum(visibility);
+                    defTree = parseEnum(visibility, Modifier.STATIC);
                 }
                 else if (token.hasTag(NAMESPACE)){
                     defTree = parseNamespace(visibility, Modifier.STATIC);

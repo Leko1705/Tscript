@@ -90,6 +90,8 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
         clazz.constructor = new CompiledClass.Constructor(Visibility.PUBLIC, -1);
         clazz.staticIndex = -1;
         clazz.superIndex = -1;
+        if (handled.sym.owner instanceof Scope.ClassScope enclosing && !enclosing.sym.isNamespace)
+            clazz.enclosingIndex = enclosing.sym.classIndex;
 
         if (handled.superName != null
                 && !handled.superName.isEmpty() && handled.sym.superClass != null

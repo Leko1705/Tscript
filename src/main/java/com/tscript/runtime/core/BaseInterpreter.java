@@ -255,11 +255,16 @@ public class BaseInterpreter implements Interpreter {
         String name = getUtf8Constant(b1, b2);
         TObject owner = thread.getFrame().getOwner();
 
-        Type type = owner.getType();
-        while (type != null) {
-            Member member = type.loadMember(name);
-            if (member != null) return member;
-            type = type.getSuperType();
+        // the class of the code, its superclasses, then the classes it is nested in
+        Type cls = owner instanceof Type t ? t : owner.getType();
+        while (cls != null) {
+            Type type = cls;
+            while (type != null) {
+                Member member = type.loadMember(name);
+                if (member != null) return member;
+                type = type.getSuperType();
+            }
+            cls = cls instanceof VirtualType v ? v.getEnclosingType() : null;
         }
 
         thread.reportRuntimeError(InternalRuntimeErrorMessages.canNotFindStaticMember(name));

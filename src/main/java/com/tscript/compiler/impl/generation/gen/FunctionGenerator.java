@@ -875,6 +875,11 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             }
 
             Scope.ClassScope clsScope = (Scope.ClassScope) node.sym.owner;
+            if (node.inEnclosingClass) {
+                // found by the runtime in the enclosing classes of the current class
+                func.getInstructions().add(new LoadStatic(PoolPutter.putUtf8(context, node.name)));
+                return null;
+            }
             if (!clsScope.sym.isNamespace) {
                 if (node.sym.isStatic()) {
                     if(handled.modifiers.flags.contains(Modifier.STATIC)){

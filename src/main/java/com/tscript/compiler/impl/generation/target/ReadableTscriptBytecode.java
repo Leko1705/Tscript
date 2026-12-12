@@ -95,6 +95,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
 
         if (compiledClass.isAbstract())
             sb.append("(abstract) ");
+        if (compiledClass.getEnclosingIndex() != -1)
+            sb.append("(in ").append(compiledClass.getEnclosingIndex()).append(") ");
 
         sb.append("{\n\tconstructor:").append("[ref:")
                 .append(compiledClass.getConstructor().index())

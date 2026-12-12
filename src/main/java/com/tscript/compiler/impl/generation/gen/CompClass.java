@@ -11,6 +11,7 @@ public class CompClass implements CompiledClass {
     private final int index;
     private final boolean isAbstract;
     public int superIndex;
+    public int enclosingIndex = -1;
 
     public Constructor constructor;
     public int staticIndex;
@@ -44,6 +45,11 @@ public class CompClass implements CompiledClass {
     @Override
     public int getSuperIndex() {
         return superIndex;
+    }
+
+    @Override
+    public int getEnclosingIndex() {
+        return enclosingIndex;
     }
 
     @Override

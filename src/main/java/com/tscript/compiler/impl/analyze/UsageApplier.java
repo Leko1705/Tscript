@@ -201,8 +201,15 @@ public class UsageApplier {
                     Symbol.ClassSymbol superSym = (Symbol.ClassSymbol) scope.owner.sym.superClass;
                     sym = superSym.subScope.accept(new SuperSymbolResolver(node.getName()));
                     if (sym != null){
-                        if (sym.modifiers.contains(Modifier.PRIVATE))
-                            throw Errors.memberIsNotVisible(node.location, Modifier.PRIVATE, node.name);
+                        if (sym.modifiers.contains(Modifier.PRIVATE)) {
+                            // a class nested in its superclass sees the private static members
+                            Symbol outer = findInEnclosingClasses(scope.owner, node.name);
+                            if (outer == null || !outer.isStatic())
+                                throw Errors.memberIsNotVisible(node.location, Modifier.PRIVATE, node.name);
+                            node.sym = outer;
+                            node.inEnclosingClass = true;
+                            return null;
+                        }
                         if (inSuperConstructorParams)
                             throw Errors.canNotUseBeforeConstructorCalled(node.location, node.name);
                         sym = sym.clone();
@@ -210,6 +217,18 @@ public class UsageApplier {
                     }
                 }
 
+            }
+
+            if (sym == null || sym.owner == null || sym.owner.kind == Scope.Kind.GLOBAL) {
+                // the static members of the enclosing classes of a nested class
+                Symbol outer = findInEnclosingClasses(scope.owner, node.name);
+                if (outer != null) {
+                    if (!outer.isStatic())
+                        throw Errors.canNotAccessInstanceMemberOfEnclosingClass(node.name, node.location);
+                    node.sym = outer;
+                    node.inEnclosingClass = true;
+                    return null;
+                }
             }
 
             if (sym == null && hasSuperClass && superClassIsImported) {
@@ -283,6 +302,21 @@ public class UsageApplier {
                 throw Errors.noSuchMemberFound(node.location, currClass.sym.superClass.name, node.name);
             }
 
+            return null;
+        }
+
+        /**
+         * Searches the classes (not namespaces) a nested class is declared in, from the inside out.
+         */
+        private static Symbol findInEnclosingClasses(Scope.ClassScope cls, String name) {
+            while (cls != null && cls.enclosing != null && cls.enclosing.kind == Scope.Kind.CLASS) {
+                Scope.ClassScope enclosing = (Scope.ClassScope) cls.enclosing;
+                if (!enclosing.sym.isNamespace) {
+                    Symbol sym = enclosing.symbols.get(name);
+                    if (sym != null) return sym;
+                }
+                cls = enclosing;
+            }
             return null;
         }
 

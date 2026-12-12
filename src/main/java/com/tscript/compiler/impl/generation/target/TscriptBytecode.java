@@ -593,7 +593,10 @@ public class TscriptBytecode
             write(Conversion.to2Bytes(compiledClass.getSuperIndex()));
         }
 
-        write((compiledClass.isAbstract() ? 1 : 0) | (compiledClass.isNative() ? 2 : 0));
+        boolean nested = compiledClass.getEnclosingIndex() != -1;
+        write((compiledClass.isAbstract() ? 1 : 0) | (compiledClass.isNative() ? 2 : 0) | (nested ? 4 : 0));
+        if (nested)
+            write(Conversion.to2Bytes(compiledClass.getEnclosingIndex()));
 
         CompiledClass.Constructor constructor = compiledClass.getConstructor();
         if (constructor == null || constructor.index() == -1) {

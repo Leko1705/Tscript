@@ -14,6 +14,7 @@ public class VirtualType implements Type {
     private final String name;
     protected Type superType;
     private boolean superTypeInitialized = false;
+    private Type enclosingType;
     protected boolean isAbstract;
     private final Function constructor;
     private final Visibility constructorVisibility;
@@ -154,6 +155,15 @@ public class VirtualType implements Type {
         for (int i = 0; i < instanceMembers.length; i++)
             members[i] = Member.copy(instanceMembers[i]);
         return members;
+    }
+
+    /** @return the class this class is declared in, or null */
+    public Type getEnclosingType() {
+        return enclosingType;
+    }
+
+    public void setEnclosingType(Type enclosingType) {
+        this.enclosingType = enclosingType;
     }
 
     @Override

@@ -44,7 +44,11 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
 
         if (node.sym.owner.kind == Scope.Kind.CLASS){
 
-            if (node.sym.isStatic()){
+            if (node.inEnclosingClass) {
+                // found by the runtime in the enclosing classes of the current class
+                func.getInstructions().add(new StoreStatic(PoolPutter.putUtf8(context, node.name)));
+            }
+            else if (node.sym.isStatic()){
                 if (user.handled.modifiers.flags.contains(Modifier.STATIC)){
                     func.getInstructions().add(new StoreInternal(node.sym.address));
                 }
