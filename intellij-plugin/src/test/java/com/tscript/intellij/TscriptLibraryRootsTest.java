@@ -1,5 +1,6 @@
 package com.tscript.intellij;
 
+import com.intellij.execution.filters.Filter;
 import com.intellij.openapi.application.WriteAction;
 import com.intellij.openapi.roots.AdditionalLibraryRootsListener;
 import com.intellij.openapi.roots.SyntheticLibrary;
@@ -10,6 +11,7 @@ import com.intellij.psi.PsiReference;
 import com.intellij.testFramework.IndexingTestUtil;
 import com.intellij.testFramework.fixtures.BasePlatformTestCase;
 import com.tscript.intellij.psi.TscriptFile;
+import com.tscript.intellij.run.TscriptConsoleFilter;
 import com.tscript.intellij.tdk.TscriptLibraryRoots;
 import com.tscript.intellij.tdk.TscriptTdk;
 import com.tscript.intellij.tdk.TscriptTdkLibraryProvider;
@@ -114,5 +116,33 @@ public class TscriptLibraryRootsTest extends BasePlatformTestCase {
         assertTrue(TscriptLibraryRoots.providesTdk());
         assertFalse(TscriptTdkLibraryProvider.usesBundledTdk(getProject()));
         assertTrue(TscriptTdk.hasOwnTdk(java.nio.file.Path.of("tscript.toml"), "[run]\nmain = \"main\"\n"));
+    }
+
+    /** Frames of modules outside the project (here: of TSCRIPT_PATH) are grayed links, those of the project are not. */
+    public void testConsoleLinksToLibraryModulesAreGrayed() throws Exception {
+        write(path, "regex/__init__.tscript", "function name() {}\n");
+        indexRoots();
+        myFixture.addFileToProject("utils.tscript", "function helper() {}\n");
+        IndexingTestUtil.waitUntilIndexesAreReady(getProject());
+
+        TscriptConsoleFilter filter = new TscriptConsoleFilter(getProject());
+        String projectFrame = "    in helper (line: 1; module: utils)\n";
+        String libraryFrame = "    in name (line: 1; module: regex)\n";
+
+        Filter.Result project = filter.applyFilter(projectFrame, projectFrame.length());
+        assertNotNull(project);
+        assertEquals(1, project.getResultItems().size());
+        assertFalse(isGrayed(project.getResultItems().get(0)));
+
+        Filter.Result library = filter.applyFilter(libraryFrame, libraryFrame.length());
+        assertNotNull(library);
+        assertEquals(1, library.getResultItems().size());
+        Filter.ResultItem item = library.getResultItems().get(0);
+        assertNotNull(item.getHyperlinkInfo());
+        assertTrue(isGrayed(item));
+    }
+
+    private static boolean isGrayed(Filter.ResultItem item) {
+        return item.getHighlightAttributes() != null;
     }
 }

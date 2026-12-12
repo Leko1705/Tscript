@@ -5,6 +5,7 @@ import com.intellij.execution.filters.OpenFileHyperlinkInfo;
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.roots.ProjectFileIndex;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.tscript.intellij.index.TscriptModuleIndex;
@@ -20,7 +21,9 @@ import java.util.regex.Pattern;
 /**
  * Links stack trace lines of the Tscript runtime to the source:
  * {@code in foo (line: 3; module: utils)} and {@code near line 3 in module: utils}, with
- * {@code file: <path>} for code of an included file.
+ * {@code file: <path>} for code of an included file. Like the library frames of Java stack traces,
+ * the links to files outside the project's content (e.g. modules of the tdk or of {@code TSCRIPT_PATH})
+ * are grayed.
  */
 public class TscriptConsoleFilter implements Filter {
 
@@ -62,8 +65,7 @@ public class TscriptConsoleFilter implements Filter {
             String module = matcher.group(2);
             VirtualFile file = findModuleFile(module);
             if (file == null) continue;
-            items.add(new ResultItem(lineStart + matcher.start(), lineStart + matcher.end(),
-                    new OpenFileHyperlinkInfo(project, file, Math.max(0, lineNumber - 1))));
+            items.add(link(lineStart + matcher.start(), lineStart + matcher.end(), file, lineNumber));
         }
     }
 
@@ -79,8 +81,7 @@ public class TscriptConsoleFilter implements Filter {
             }
             VirtualFile file = LocalFileSystem.getInstance().findFileByPath(matcher.group(2));
             if (file == null) continue;
-            items.add(new ResultItem(lineStart + matcher.start(), lineStart + matcher.end(),
-                    new OpenFileHyperlinkInfo(project, file, Math.max(0, lineNumber - 1))));
+            items.add(link(lineStart + matcher.start(), lineStart + matcher.end(), file, lineNumber));
         }
     }
 
@@ -95,9 +96,20 @@ public class TscriptConsoleFilter implements Filter {
             }
             VirtualFile file = LocalFileSystem.getInstance().findFileByPath(matcher.group(1));
             if (file == null) continue;
-            items.add(new ResultItem(lineStart + matcher.start(1), lineStart + matcher.end(),
-                    new OpenFileHyperlinkInfo(project, file, Math.max(0, lineNumber - 1))));
+            items.add(link(lineStart + matcher.start(1), lineStart + matcher.end(), file, lineNumber));
         }
+    }
+
+    /** A link to a line of a file, grayed if the file is not part of the project. */
+    private ResultItem link(int start, int end, VirtualFile file, int lineNumber) {
+        return new ResultItem(start, end, new OpenFileHyperlinkInfo(project, file, Math.max(0, lineNumber - 1)),
+                !isInProject(file));
+    }
+
+    /** Whether a file is in the content of the project (not e.g. in a library root). */
+    private boolean isInProject(VirtualFile file) {
+        if (project.isDisposed()) return false;
+        return ReadAction.compute(() -> ProjectFileIndex.getInstance(project).isInContent(file));
     }
 
     private @Nullable VirtualFile findModuleFile(String module) {
