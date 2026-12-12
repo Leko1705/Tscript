@@ -437,6 +437,7 @@ Apart from the extensions above, programs behave as in the
 - values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
 - `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
+- an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and
   Dictionary literals (each key before its value), both sides of an operator, and the
   container before the key (and the assigned value) in `a[k]` and `a[k] = v`
