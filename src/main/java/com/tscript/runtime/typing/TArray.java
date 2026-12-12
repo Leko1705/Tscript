@@ -5,6 +5,7 @@ import com.tscript.runtime.jit.JITSensitive;
 import com.tscript.runtime.tni.Environment;
 import com.tscript.runtime.tni.NativeFunction;
 import com.tscript.runtime.tni.Prelude;
+import com.tscript.runtime.tni.TNIUtils;
 import com.tscript.runtime.utils.Tuple;
 
 import java.util.*;
@@ -312,25 +313,11 @@ public class TArray extends PrimitiveObject<List<TObject>>
             if (arguments.get(0) == Null.INSTANCE){
                 try {
                     getValue().sort((o1, o2) -> {
-
-                        if (o1 instanceof TInteger i1){
-                            if (o2 instanceof TInteger i2){
-                                return Integer.compare(i1.getValue(), i2.getValue());
-                            }
-                            if (o2 instanceof TReal i2){
-                                return Double.compare(i1.getValue().doubleValue(), i2.getValue());
-                            }
-                        }
-                        else if (o1 instanceof TReal i1){
-                            if (o2 instanceof TInteger i2){
-                                return Double.compare(i1.getValue(), i2.getValue().doubleValue());
-                            }
-                            if (o2 instanceof TReal i2){
-                                return Double.compare(i1.getValue(), i2.getValue());
-                            }
-                        }
-
-                        env.reportRuntimeError("order-related sorting requires numeric contents only");
+                        // the order of the operator < (numbers, strings and arrays)
+                        Integer order = TNIUtils.order(o1, o2);
+                        if (order != null) return order;
+                        env.reportRuntimeError("can not compare " + o1.getType().getName()
+                                + " with " + o2.getType().getName() + " while sorting");
                         throw new Stop();
                     });
                 }
@@ -350,11 +337,12 @@ public class TArray extends PrimitiveObject<List<TObject>>
                 getValue().sort((o1, o2) -> {
                     TObject result = env.call(comparator, List.of(o1, o2));
                     if (result == null) throw new Stop();
-                    if (result.getType() != TInteger.TYPE){
-                        env.reportRuntimeError("comparator must return an Integer");
-                        throw new Stop();
-                    }
-                    return ((TInteger)result).getValue();
+                    // as in the reference implementation, any number (its sign is the order)
+                    if (result instanceof TInteger i) return Integer.signum(i.getValue());
+                    if (result instanceof TReal r && !Double.isNaN(r.getValue()))
+                        return (int) Math.signum(r.getValue());
+                    env.reportRuntimeError("comparator must return a number");
+                    throw new Stop();
                 });
             }
             catch (Stop e) {

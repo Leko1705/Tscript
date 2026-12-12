@@ -219,4 +219,11 @@ public class ReferenceCompatibilityTest {
                 print(Face(3).c);
                 """, "3\n4\n3");
     }
+
+    @Test
+    public void sortingUsesTheOrderOfTheLessOperator() throws IOException {
+        assertOutput("var s = [\"b\", \"a\", \"C\"]; s.sort(); print(s);", "[C,a,b]");
+        assertOutput("var n = [[2,1],[1,5],[1,2]]; n.sort(); print(n);", "[[1,2],[1,5],[2,1]]");
+        assertOutput("var r = [3, 1.5, 2]; r.sort(function(a, b) { return (a - b) * 0.5; }); print(r);", "[1.5,2,3]");
+    }
 }
