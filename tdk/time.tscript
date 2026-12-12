@@ -1,0 +1,59 @@
+
+
+class Date {
+
+    private:
+    var now;
+
+    public: constructor(_time=null, local=false) {
+        if _time == null then {
+            if local then {
+                now = localtime();
+            }
+            else {
+                now = time();
+            }
+        }
+        else {
+            if _time typeof Real then {
+                now = _time;
+            }
+            else {
+                throw "_time must be Real or null";
+            }
+        }
+    }
+
+    public: function millisecond(){
+        return math.floor(now / 10) % 100;
+    }
+
+    public: function second() {
+        return math.floor(now / 1000) % 60;
+    }
+
+    public: function minute() {
+        return ((now / 1000) // 60) % 60;
+    }
+
+    public: function hour() {
+        return ((now / 1000) // 3600) % 25;
+    }
+
+    public: function days() {
+
+    }
+
+    public: function month() {
+
+    }
+
+    public: function years() {
+
+    }
+
+}
+
+function now(local=false, cet=false) {
+    return Date(local = local or cet);
+}
