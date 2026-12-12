@@ -261,7 +261,12 @@ public class SymbolResolver {
             Symbol sym = scope.symbols.get(name);
             if (sym != null)
                 return sym;
-            return scope.enclosing.accept(this);
+            // a block can shadow the variables of enclosing blocks and of the global scope,
+            // but not the parameters of its function
+            Scope.Kind enclosing = scope.enclosing.kind;
+            if (enclosing == Scope.Kind.FUNCTION || enclosing == Scope.Kind.LAMBDA)
+                return scope.enclosing.accept(this);
+            return null;
         }
 
         @Override

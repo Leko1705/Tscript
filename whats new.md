@@ -461,6 +461,9 @@ Apart from the extensions above, programs behave as in the
 - static members can be used through an instance (`a.s`, `a.sf()`, `a.s = 5`)
 - a class declared in a class belongs to the class, not to its instances: `A.B()` creates an
   instance of the nested class `B`, which uses the static members of `A` (also private ones)
+- a namespace can be declared more than once in the same scope; its members are merged
+- a block can declare a variable with the name of a variable outside of it (`var a = 1; { var a = 2; }`),
+  but not with the name of a parameter of its function
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and

@@ -128,6 +128,7 @@ public class TscriptCompiler implements Compiler {
     }
 
     private static void check(TCTree tree){
+        NamespaceMerger.merge(tree);
         PostSyntaxChecker.check(tree);
         ScopeChecker.check(tree);
         TypeChecker.check(tree);
