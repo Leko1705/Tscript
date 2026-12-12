@@ -329,8 +329,8 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void swap() {
-        interpreter.swap();
+    public void rot(byte depth) {
+        interpreter.rot(depth);
     }
 
     @Override

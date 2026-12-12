@@ -649,14 +649,9 @@ public class Tracer extends InterpreterDecorator {
     }
 
     @Override
-    public void swap() {
-        rec(() -> {
-            IRValue top = popValue();
-            IRValue below = popValue();
-            push(top);
-            push(below);
-        });
-        super.swap();
+    public void rot(byte depth) {
+        rec(() -> push(stack.remove(stack.size() - 1 - depth)));
+        super.rot(depth);
     }
 
     @Override

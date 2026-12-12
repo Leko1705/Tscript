@@ -906,24 +906,27 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitAssign(TCAssignTree node, Void unused) {
-        // the parts of the target are evaluated once, from left to right and before the value
+        // as in the reference implementation, the value is evaluated before the parts of the
+        // target (the container and the key, or the object of a member), which are evaluated once
+        scan(node.right, null);
+
         if (node.left instanceof TCContainerAccessTree access) {
-            // container[key] = value
             scan(access.container, null);
             scan(access.key, null);
+            newLine(access);
             if (node.operation != null) {
-                // container[key] op= value: [container, key] -> [container, key, container[key] op value]
-                newLine(access);
+                // [value, container, key] -> [container, key, container[key] op value]
                 func.getInstructions().add(new Dup2());
                 stackGrows(2);
                 func.getInstructions().add(new ContainerRead());
                 stackShrinks();
-                scan(node.right, null);
+                func.getInstructions().add(new Rot(3));
                 newLine(node);
                 operate(node.operation);
             }
             else {
-                scan(node.right, null);
+                // [value, container, key] -> [container, key, value]
+                func.getInstructions().add(new Rot(2));
             }
             newLine(access);
             func.getInstructions().add(new ContainerWrite());
@@ -933,17 +936,17 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
         if (node.operation != null && node.left instanceof TCMemberAccessTree access
                 && !(access.expression instanceof ThisTree && access.sym != null)) {
-            // object.member op= value: [object] -> [object.member op value, object]
+            // [value, object] -> [object.member op value, object]
             int name = PoolPutter.putUtf8(context, access.getMemberName());
             scan(access.expression, null);
             func.getInstructions().add(new Dup());
             stackGrows();
             newLine(access);
             func.getInstructions().add(new LoadExternal(name));
-            scan(node.right, null);
+            func.getInstructions().add(new Rot(2));
             newLine(node);
             operate(node.operation);
-            func.getInstructions().add(new Swap());
+            func.getInstructions().add(new Rot(1));
             newLine(access);
             func.getInstructions().add(new StoreExternal(name));
             stackShrinks(2);
@@ -952,13 +955,11 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
         if (node.operation != null) {
             // variables, members of this and super: loading them has no side effects
+            // [value] -> [target op value]
             scan(node.left, null);
-            scan(node.right, null);
+            func.getInstructions().add(new Rot(1));
             newLine(node);
             operate(node.operation);
-        }
-        else {
-            scan(node.right, null);
         }
         node.left.accept(new AssignGenerator(this, context, func), null);
         return null;

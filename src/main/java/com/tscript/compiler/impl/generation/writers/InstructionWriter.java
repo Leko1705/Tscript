@@ -26,7 +26,7 @@ public interface InstructionWriter {
 
     void writeDup2(Dup2 inst);
 
-    void writeSwap(Swap inst);
+    void writeRot(Rot inst);
 
     void writeEnterTry(EnterTry inst);
 

@@ -323,8 +323,8 @@ public class TscriptBytecode
     }
 
     @Override
-    public void writeSwap(Swap inst) {
-        write(Opcode.SWAP);
+    public void writeRot(Rot inst) {
+        write(Opcode.ROT, (byte) inst.depth);
     }
 
     @Override

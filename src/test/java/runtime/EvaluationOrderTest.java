@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.Map;
 
-/** Operands are evaluated from left to right, like in JavaScript (and so the web version). */
+/**
+ * Operands are evaluated from left to right, as in the reference implementation (the web version);
+ * an assignment evaluates its value before its target.
+ */
 public class EvaluationOrderTest {
 
     private static void assertPrints(String expected, String program, String... toml) throws IOException {
@@ -55,23 +58,24 @@ public class EvaluationOrderTest {
     }
 
     @Test
-    public void theContainerIsEvaluatedBeforeTheKeyAndTheValue() throws IOException {
+    public void theValueIsEvaluatedBeforeTheContainerAndTheKey() throws IOException {
+        // reading: the container before the key; assigning: the value first (as in the reference)
         assertPrints("""
                 a
                 1
                 20
+                7
                 a
                 0
-                7
                 [7,20]
+                9
                 m
                 1
                 0
-                9
                 [[1,2],[9,4]]
+                1
                 5
                 0
-                1
                 Integer is not writeable
                 """, """
 
@@ -118,25 +122,25 @@ public class EvaluationOrderTest {
     @Test
     public void theTargetOfACompoundAssignmentIsEvaluatedOnce() throws IOException {
         assertPrints("""
-                1
                 5
-                [10,25]
-                obj
                 1
+                [10,25]
+                1
+                obj
                 2
                 obj
                 0
                 [11,25]
                 obj
                 2
+                3
                 m
                 1
                 0
-                3
                 [[1,2],[6,4]]
+                b
                 obj
                 k
-                b
                 {k:ab}
                 5
                 0

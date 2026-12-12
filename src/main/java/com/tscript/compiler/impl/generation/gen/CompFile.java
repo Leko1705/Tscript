@@ -69,7 +69,8 @@ public class CompFile implements CompiledFile {
         // from left to right (the last one on top)
         // major version 9: CONTAINER_READ and CONTAINER_WRITE take the container below the key
         // major version 10: DUP2 and SWAP, compound assignments evaluate their target once
-        return new Version(0, 10);
+        // major version 11: ROT replaces SWAP, assignments evaluate the value before the target
+        return new Version(0, 11);
     }
 
     @Override

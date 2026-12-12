@@ -328,7 +328,7 @@ public class TThread extends Thread implements Environment, NativeObject {
             case LOAD_NAME -> interpreter.loadName(instruction[1], instruction[2]);
             case DUP -> interpreter.dup();
             case DUP2 -> interpreter.dup2();
-            case SWAP -> interpreter.swap();
+            case ROT -> interpreter.rot(instruction[1]);
             case PUSH_OBJECT -> interpreter.pushObject();
             case EXTEND -> interpreter.extend(instruction[1], instruction[2], instruction[3]);
             default -> throw new ExecutionException("unsupported opcode: " + opcode);

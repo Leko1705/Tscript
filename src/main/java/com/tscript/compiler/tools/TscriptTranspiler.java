@@ -351,34 +351,38 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     /**
      * The web version has neither {@code >>>} nor {@code >>>=}, and the replacing function needs
-     * the old value of the target. So the parts of the target are stored in temporaries first, which
-     * evaluates them once (as here): {@code a[f()] >>>= n} becomes
-     * <pre>{ var t1 = a; var t2 = f(); t1[t2] = tscript_unsignedShiftRight(t1[t2], n); }</pre>
+     * the old value of the target. So the value and the parts of the target are stored in
+     * temporaries first, which evaluates them once and in the order of an assignment:
+     * {@code a[f()] >>>= n} becomes
+     * <pre>{ var t1 = n; var t2 = a; var t3 = f(); t2[t3] = tscript_unsignedShiftRight(t2[t3], t1); }</pre>
      * An assignment is always a whole statement, so a block can take its place.
      */
     private void writeWebUnsignedShiftAssign(AssignTree assign, StringBuilder stringBuilder) {
         ExpressionTree target = assign.getLeftOperand();
+        if (!(target instanceof ContainerAccessTree)
+                && !(target instanceof MemberAccessTree member && !(member.getExpression() instanceof ThisTree))) {
+            // variables and members of this and super: reading them has no side effects
+            scan(assign, stringBuilder);
+            stringBuilder.append(";");
+            return;
+        }
+        // the value is evaluated first, as in every assignment
         StringBuilder declarations = new StringBuilder();
+        String value = temporary(assign.getRightOperand(), declarations);
         String newTarget;
         if (target instanceof ContainerAccessTree access) {
             String container = temporary(access.getContainer(), declarations);
             String key = temporary(access.getKey(), declarations);
             newTarget = container + "[" + key + "]";
         }
-        else if (target instanceof MemberAccessTree access && !(access.getExpression() instanceof ThisTree)) {
-            newTarget = temporary(access.getExpression(), declarations) + "." + access.getMemberName();
-        }
         else {
-            // variables and members of this and super: reading them has no side effects
-            scan(assign, stringBuilder);
-            stringBuilder.append(";");
-            return;
+            MemberAccessTree access = (MemberAccessTree) target;
+            newTarget = temporary(access.getExpression(), declarations) + "." + access.getMemberName();
         }
         usesUnsignedShift = true;
         stringBuilder.append("{").append(declarations)
-                .append(newTarget).append(" = ").append(WEB_UNSIGNED_SHIFT).append("(").append(newTarget).append(", ");
-        scan(assign.getRightOperand(), stringBuilder);
-        stringBuilder.append(");}");
+                .append(newTarget).append(" = ").append(WEB_UNSIGNED_SHIFT).append("(")
+                .append(newTarget).append(", ").append(value).append(");}");
     }
 
     /** The prefix of the temporaries of the web version (like {@link #WEB_UNSIGNED_SHIFT}). */

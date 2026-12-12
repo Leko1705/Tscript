@@ -213,8 +213,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     }
 
     @Override
-    public void writeSwap(Swap inst) {
-        writeInst("SWAP");
+    public void writeRot(Rot inst) {
+        writeInst("ROT " + inst.depth);
     }
 
     @Override

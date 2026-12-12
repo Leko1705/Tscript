@@ -779,11 +779,13 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void swap() {
-        TObject top = thread.pop();
-        TObject below = thread.pop();
-        thread.push(top);
-        thread.push(below);
+    public void rot(byte depth) {
+        VirtualFrame frame = thread.topVirtualFrame();
+        TObject[] stack = frame.stack;
+        int top = frame.sp - 1;
+        TObject moved = stack[top - depth];
+        System.arraycopy(stack, top - depth + 1, stack, top - depth, depth);
+        stack[top] = moved;
     }
 
     @Override

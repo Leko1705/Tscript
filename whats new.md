@@ -440,8 +440,10 @@ Apart from the extensions above, programs behave as in the
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and
   Dictionary literals (each key before its value), both sides of an operator, and the
-  container before the key (and the assigned value) in `a[k]` and `a[k] = v`; the target of a
-  compound assignment is evaluated once (`a[f()] += 1` calls `f` once)
+  container before the key in `a[k]`
+- an assignment evaluates the value first, then the parts of the target: `a[f()] = g()` and
+  `f().x = g()` call `g` before `f`; the target of a compound assignment is evaluated once
+  (`a[f()] += 1` calls `f` once)
 - the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
   `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
   `Dictionary.merge`; `save`/`load` store values in `storage.json` of `TSCRIPT_HOME` (`~/.tscript`)
