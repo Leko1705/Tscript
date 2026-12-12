@@ -181,6 +181,25 @@ public class TscriptNewModulesTest extends BasePlatformTestCase {
         assertSame(TscriptIcons.PACKAGE, icon(elements, "games"));
     }
 
+    public void testPackagesHaveThePackageIconInCompletion() {
+        myFixture.addFileToProject("shapes/__init__.tscript", "module shapes;\nfunction area() {}");
+        myFixture.addFileToProject("shapes/round.tscript", "module shapes.round;\nfunction radius() {}");
+        myFixture.configureByText("test.tscript", "module m;\nimport <caret>");
+        LookupElement[] elements = myFixture.completeBasic();
+        assertNotNull(elements);
+        assertSame("a package (with an __init__.tscript)", TscriptIcons.PACKAGE, icon(elements, "shapes"));
+
+        myFixture.configureByText("other.tscript", "module other;\nimport shapes.<caret>");
+        elements = myFixture.completeBasic();
+        assertNotNull(elements);
+        assertSame("a module in a package", TscriptIcons.MODULE, icon(elements, "round"));
+
+        myFixture.configureByText("use.tscript", "module use;\nimport shapes;\nvar shapesCount = 1;\nshape<caret>");
+        elements = myFixture.completeBasic();
+        assertNotNull(elements);
+        assertSame("an imported package", TscriptIcons.PACKAGE, icon(elements, "shapes"));
+    }
+
     private static Icon icon(LookupElement[] elements, String name) {
         for (LookupElement element : elements) {
             if (!element.getLookupString().equals(name)) continue;

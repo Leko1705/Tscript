@@ -140,7 +140,11 @@ public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
         @Override
         public Object @NotNull [] getVariants() {
             return TscriptModuleIndex.getAllModuleNames(myElement.getProject()).stream()
-                    .map(name -> LookupElementBuilder.create(name).withIcon(TscriptIcons.MODULE))
+                    .map(name -> {
+                        PsiElement module = TscriptModuleIndex.findModule(myElement.getProject(), name);
+                        return LookupElementBuilder.create(name)
+                                .withIcon(TscriptIcons.moduleIcon(module == null ? null : module.getContainingFile()));
+                    })
                     .toArray();
         }
 

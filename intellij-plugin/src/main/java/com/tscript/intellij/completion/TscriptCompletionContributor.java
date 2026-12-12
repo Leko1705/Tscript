@@ -199,7 +199,7 @@ public class TscriptCompletionContributor extends CompletionContributor {
         double priority = builtin ? 0 : 1;
 
         if (target instanceof TscriptNamedElementImpl named) builder = builder.withIcon(named.getElementIcon());
-        else if (target instanceof TscriptModuleDeclaration || target instanceof TscriptFile) builder = builder.withIcon(TscriptIcons.MODULE);
+        else if (target instanceof TscriptFile file) builder = builder.withIcon(TscriptIcons.moduleIcon(file));
 
         if (target instanceof TscriptFunctionDeclaration function) {
             if (function.getParameterList() != null) {
@@ -278,7 +278,8 @@ public class TscriptCompletionContributor extends CompletionContributor {
         StringBuilder prefix = new StringBuilder();
         for (int i = 0; i < index; i++) prefix.append(path.get(i).getName()).append('.');
 
-        // the next segments: modules (the Tscript icon), or folders that only hold modules (the package icon)
+        // the next segments: modules (the Tscript icon), packages (their own module is an __init__.tscript) and
+        // folders that only hold modules (both with the package icon)
         Map<String, Boolean> nextSegments = new LinkedHashMap<>();
         for (String module : TscriptModuleIndex.getAllModuleNames(segment.getProject())) {
             if (!module.startsWith(prefix.toString())) continue;
@@ -288,10 +289,10 @@ public class TscriptCompletionContributor extends CompletionContributor {
             if (!next.isEmpty()) nextSegments.merge(next, dot < 0, Boolean::logicalOr);
         }
         for (Map.Entry<String, Boolean> next : nextSegments.entrySet()) {
-            boolean isModule = next.getValue();
+            boolean isPackage = !next.getValue() || isPackageModule(segment.getProject(), prefix + next.getKey());
             result.addElement(LookupElementBuilder.create(next.getKey())
-                    .withIcon(isModule ? TscriptIcons.MODULE : TscriptIcons.PACKAGE)
-                    .withTypeText(isModule ? "module" : "package", true));
+                    .withIcon(isPackage ? TscriptIcons.PACKAGE : TscriptIcons.MODULE)
+                    .withTypeText(isPackage ? "package" : "module", true));
         }
         Set<String> added = new HashSet<>(nextSegments.keySet());
         if (index > 0) {
@@ -312,6 +313,14 @@ public class TscriptCompletionContributor extends CompletionContributor {
                 }
             }
         }
+    }
+
+    /** Whether the module of the name is a package: its file is an {@code __init__.tscript}. */
+    private static boolean isPackageModule(com.intellij.openapi.project.Project project, String name) {
+        for (PsiElement module : TscriptModuleIndex.findModules(project, name)) {
+            if (TscriptIcons.moduleIcon(module.getContainingFile()) == TscriptIcons.PACKAGE) return true;
+        }
+        return false;
     }
 
     private static final class KeywordInsertHandler implements com.intellij.codeInsight.completion.InsertHandler<LookupElement> {

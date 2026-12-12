@@ -74,6 +74,6 @@ public class TscriptModuleDeclaration extends TscriptNamedElementImpl {
 
     @Override
     public Icon getElementIcon() {
-        return TscriptIcons.MODULE;
+        return TscriptIcons.moduleIcon(getContainingFile());
     }
 }
