@@ -13,7 +13,10 @@ public class JavaAPIStateManager implements TerminationListener {
     private static final Map<TscriptVM, JavaAPIStateManager> pool = new HashMap<>();
 
     public static JavaAPIStateManager getInstance(TscriptVM vm) {
-        return pool.computeIfAbsent(vm, k -> new JavaAPIStateManager(vm));
+        // threads of a program (e.g. a net.Server in the background) use it concurrently
+        synchronized (pool) {
+            return pool.computeIfAbsent(vm, k -> new JavaAPIStateManager(vm));
+        }
     }
 
 
@@ -27,10 +30,12 @@ public class JavaAPIStateManager implements TerminationListener {
 
     @Override
     public void onTermination(TscriptVM vm) {
-        vm.removeTerminationListener(pool.remove(vm));
+        synchronized (pool) {
+            vm.removeTerminationListener(pool.remove(vm));
+        }
     }
 
-    JavaType getType(Class<?> clazz) {
+    synchronized JavaType getType(Class<?> clazz) {
         if (types.containsKey(clazz)) {
             return types.get(clazz);
         }
@@ -40,7 +45,7 @@ public class JavaAPIStateManager implements TerminationListener {
         return type;
     }
 
-    public void drop(Class<?> clazz) {
+    public synchronized void drop(Class<?> clazz) {
         types.remove(clazz);
     }
 }

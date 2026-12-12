@@ -20,7 +20,7 @@ public class TThread extends Thread implements Environment, NativeObject {
 
     /**
      * The type of threads that are not (yet) instances of the native class {@code Thread} of
-     * the tdk (std.tscript): the main thread before {@code Thread.currentThread()} was called.
+     * the tdk (threading.tscript): the main thread before {@code Thread.currentThread()} was called.
      */
     public static final Type TYPE = Type.newBuilder("Thread")
             .setAbstract(true)
@@ -44,7 +44,7 @@ public class TThread extends Thread implements Environment, NativeObject {
     protected int frameStackExitThreshold = 0;
 
     /**
-     * A thread is an instance of the native class {@code Thread} of the tdk (std.tscript),
+     * A thread is an instance of the native class {@code Thread} of the tdk (threading.tscript),
      * see {@link com.tscript.runtime.tni.natfuncs.std.threading.ThreadClass}.
      */
     private final Members members = new Members();
@@ -60,6 +60,8 @@ public class TThread extends Thread implements Environment, NativeObject {
         members.defineMethod(new IdMethod());
         members.defineMethod(new StartMethod());
         members.defineMethod(new StopMethod());
+        members.defineMethod(new JoinMethod());
+        members.defineMethod(new IsAliveMethod());
     }
 
     @Override
@@ -519,6 +521,62 @@ public class TThread extends Thread implements Environment, NativeObject {
         public TObject evaluate(Environment env, List<TObject> arguments) {
             TThread.this.running = false;
             return Null.INSTANCE;
+        }
+    }
+
+    /** {@code join(timeout = null)}: waits until the thread ended (at most timeout ms); whether it ended. */
+    private class JoinMethod extends NativeFunction {
+
+        JoinMethod() {
+        }
+
+        @Override
+        public String getName() {
+            return "join";
+        }
+
+        @Override
+        public TObject evaluate(Environment env, List<TObject> arguments) {
+            if (env.getCurrentThread() == TThread.this) {
+                env.reportRuntimeError("a thread can not join itself");
+                return null;
+            }
+            long timeout = 0;
+            if (!arguments.isEmpty()) {
+                TObject arg = arguments.get(0);
+                if (arg instanceof TInteger i) timeout = i.getValue();
+                else if (arg instanceof TReal r) timeout = r.getValue().longValue();
+                else if (arg != Null.INSTANCE) {
+                    env.reportRuntimeError("Integer or Real expected for timeout; got " + arg.getType().getDisplayName());
+                    return null;
+                }
+                if (timeout <= 0 && arg != Null.INSTANCE) return TBoolean.of(!TThread.this.isAlive());
+            }
+            try {
+                if (timeout > 0) TThread.this.join(timeout);
+                else TThread.this.join();
+            }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return TBoolean.of(!TThread.this.isAlive());
+        }
+    }
+
+    /** {@code isAlive()}: whether the thread was started and has not ended yet. */
+    private class IsAliveMethod extends NativeFunction {
+
+        IsAliveMethod() {
+        }
+
+        @Override
+        public String getName() {
+            return "isAlive";
+        }
+
+        @Override
+        public TObject evaluate(Environment env, List<TObject> arguments) {
+            return TBoolean.of(TThread.this.isAlive());
         }
     }
 }

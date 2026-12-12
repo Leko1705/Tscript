@@ -22,27 +22,52 @@ class JavaInvocationTree {
             node.put(itr, invokable);
         }
 
-        public Invokable getMethod(Iterator<TObject> itr) {
-            if (!itr.hasNext()) return invokable;
-            TObject next = itr.next();
-            Class<?> clazz = APIUtils.getClassOf(next);
-            Node child = children.get(clazz);
-            if (child == null) {
-                for (Class<?> candidate : children.keySet()) {
-                    if (candidate.isAssignableFrom(clazz)) {
-                        child = children.get(candidate);
-                        break;
-                    }
+        public Invokable getMethod(List<TObject> args, int index) {
+            if (index == args.size()) return invokable;
+            Class<?> clazz = APIUtils.getClassOf(args.get(index));
+            if (clazz == null) return null;
+            if (clazz == Void.class) {
+                // null is an argument for every parameter of a reference type
+                for (Map.Entry<Class<?>, Node> entry : children.entrySet()) {
+                    if (isBoxedPrimitive(entry.getKey())) continue;
+                    Invokable found = entry.getValue().getMethod(args, index + 1);
+                    if (found != null) return found;
                 }
-                if (child == null)
-                    return null;
+                return null;
             }
-            return child.getMethod(itr);
+            Node child = children.get(clazz);
+            if (child != null) {
+                Invokable found = child.getMethod(args, index + 1);
+                if (found != null) return found;
+            }
+            for (Map.Entry<Class<?>, Node> entry : children.entrySet()) {
+                if (entry.getKey() != clazz && entry.getKey().isAssignableFrom(clazz)) {
+                    Invokable found = entry.getValue().getMethod(args, index + 1);
+                    if (found != null) return found;
+                }
+            }
+            // an Integer is also an argument for long, short and byte parameters, a Real for float ones
+            for (Class<?> converted : CONVERSIONS.getOrDefault(clazz, List.of())) {
+                Node node = children.get(converted);
+                if (node == null) continue;
+                Invokable found = node.getMethod(args, index + 1);
+                if (found != null) return found;
+            }
+            return null;
         }
 
 
     }
 
+
+    private static final Map<Class<?>, List<Class<?>>> CONVERSIONS = Map.of(
+            Integer.class, List.of(Long.class, Short.class, Byte.class),
+            Double.class, List.of(Float.class));
+
+    private static boolean isBoxedPrimitive(Class<?> c) {
+        return c == Integer.class || c == Long.class || c == Float.class || c == Double.class || c == Boolean.class
+                || c == Character.class || c == Byte.class || c == Short.class;
+    }
 
     private final Node root = new Node();
 
@@ -53,7 +78,9 @@ class JavaInvocationTree {
     }
 
     Invokable getMethod(Iterator<TObject> params) {
-        return root.getMethod(params);
+        List<TObject> args = new ArrayList<>();
+        params.forEachRemaining(args::add);
+        return root.getMethod(args, 0);
     }
 
 

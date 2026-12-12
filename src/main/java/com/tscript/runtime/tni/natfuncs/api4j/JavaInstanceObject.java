@@ -26,25 +26,26 @@ class JavaInstanceObject implements TObject {
     }
 
     private void init(Class<?> clazz, TscriptVM vm, Map<String, JavaMethod> methods) {
-
-        for (Field field : clazz.getDeclaredFields()) {
-            if (!Modifier.isStatic(field.getModifiers())) {
-                content.add(new JavaField(field, instance, vm));
+        // the public fields of the class and its super classes
+        for (Class<?> c = clazz; c != null; c = c.getSuperclass()) {
+            for (Field field : c.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers()) && Modifier.isPublic(field.getModifiers()) && APIUtils.usable(field)) {
+                    content.add(new JavaField(field, instance, vm));
+                }
             }
         }
 
-
-        for (Method method : clazz.getDeclaredMethods()) {
-            if (!Modifier.isStatic(method.getModifiers()) && Modifier.isPublic(method.getModifiers())) {
-                JavaMethod javaMethod = methods.computeIfAbsent(method.getName(), name -> new JavaMethod(name, this));
-                javaMethod.extend(method);
-            }
+        // the public methods, also those of interfaces (default methods); each is called
+        // through an accessible class or interface that declares it
+        Set<String> signatures = new HashSet<>();
+        for (Method method : clazz.getMethods()) {
+            if (Modifier.isStatic(method.getModifiers()) || method.isBridge()) continue;
+            if (!signatures.add(method.getName() + java.util.Arrays.toString(method.getParameterTypes()))) continue;
+            Method callable = APIUtils.accessible(method);
+            if (callable == null) continue;
+            JavaMethod javaMethod = methods.computeIfAbsent(method.getName(), name -> new JavaMethod(name, this));
+            javaMethod.extend(callable);
         }
-
-        if (clazz.getSuperclass() != null) {
-            init(clazz.getSuperclass(), vm, methods);
-        }
-
     }
 
     @Override

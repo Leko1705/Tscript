@@ -27,7 +27,7 @@ class JavaType implements Type {
 
     protected void init(){
         for (java.lang.reflect.Constructor<?> constructor : clazz.getDeclaredConstructors()) {
-            constructorTree.add(new ConstructorInvocation(constructor));
+            if (APIUtils.usable(constructor)) constructorTree.add(new ConstructorInvocation(constructor));
         }
         Map<String, JavaMethod> methods = new HashMap<>();
         init(clazz, methods);
@@ -37,15 +37,17 @@ class JavaType implements Type {
     private void init(Class<?> clazz, Map<String, JavaMethod> methods){
 
         for (Field field : clazz.getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers())) {
+            if (Modifier.isStatic(field.getModifiers()) && Modifier.isPublic(field.getModifiers()) && APIUtils.usable(field)) {
                 content.add(new JavaField(field, this, vm));
             }
         }
 
         for (Method method : clazz.getDeclaredMethods()) {
-            if (Modifier.isStatic(method.getModifiers()) && Modifier.isPublic(method.getModifiers())) {
+            if (Modifier.isStatic(method.getModifiers()) && Modifier.isPublic(method.getModifiers()) && !method.isSynthetic()) {
+                Method callable = APIUtils.accessible(method);
+                if (callable == null) continue;
                 JavaMethod javaMethod = methods.computeIfAbsent(method.getName(), name -> new JavaMethod(name, new JavaInstanceObject(this, clazz, vm)));
-                javaMethod.extend(method);
+                javaMethod.extend(callable);
             }
         }
 
