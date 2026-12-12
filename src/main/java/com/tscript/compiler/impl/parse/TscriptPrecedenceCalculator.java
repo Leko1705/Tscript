@@ -87,12 +87,6 @@ public final class TscriptPrecedenceCalculator {
 
     public static TCTree.TCExpressionTree apply(TreeMaker factory, Token<TscriptTokenType> op, TCTree.TCExpressionTree lhs, TCTree.TCExpressionTree rhs) {
         TscriptTokenType tag = op.getTag();
-        if (tag == TscriptTokenType.SHIFT_LR || tag == TscriptTokenType.SHIFT_LR_ASSIGN) {
-            // lexed, but there is no unsigned shift in the language (yet)
-            throw new com.tscript.compiler.source.utils.CompileException("the operator '" + tag.name
-                    + "' is not supported: use '>>' and a bit mask, e.g. (x >> n) and 0x7FFFFFFF for n = 1",
-                    op.getLocation(), com.tscript.compiler.impl.utils.Phase.PARSING);
-        }
         return switch (tag) {
 
             case EQ_ASSIGN -> factory.AssignTree(op.getLocation(), lhs, rhs);

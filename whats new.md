@@ -325,6 +325,10 @@ from utils import hello;
 
 hello("there");
 ```
+Several names of a module are imported with a comma separated list:
+```javascript
+from utils import hello, goodbye;
+```
 
 It's important to note that an import of a module, which is
 not imported yet, triggers the main function of that imported module
@@ -364,9 +368,12 @@ var hex = 0xF; # equal to 15
 
 With the new Integer representation also come the new shift operators:
 ```javascript
-print(1 << 1);   # prints: 2
-print(4 >> 1);   # prints: 2
+print(1 << 1);    # prints: 2
+print(4 >> 1);    # prints: 2
+print(-8 >> 1);   # prints: -4 (keeps the sign)
+print(-8 >>> 1);  # prints: 2147483644 (fills with zeros)
 ```
+All of them also exist as assignments: `x <<= 1;`, `x >>= 1;`, `x >>>= 1;`.
 
 
 ### JIT Compiler

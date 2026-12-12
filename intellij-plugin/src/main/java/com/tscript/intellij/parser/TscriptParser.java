@@ -234,6 +234,11 @@ public class TscriptParser implements PsiParser {
             parseImportPath();
             if (expect(IMPORT, "'import'")) {
                 parseImportPath();
+                // from a import b, c.d;
+                while (at(COMMA)) {
+                    b.advanceLexer();
+                    parseImportPath();
+                }
             }
             expectSemi();
             m.done(FROM_IMPORT_STMT);

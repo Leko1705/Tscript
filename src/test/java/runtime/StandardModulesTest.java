@@ -263,12 +263,62 @@ public class StandardModulesTest {
     }
 
     @Test
-    public void theUnsignedShiftOperatorIsAnError() throws IOException {
+    public void unsignedShift() throws IOException {
+        assertPrints("2147483644\n-4\n4\n15\n2147483647\n1\n", """
+
+                print(-8 >>> 1);
+                print(-8 >> 1);
+                print(16 >>> 2);
+                var x = -1;
+                x >>>= 28;
+                print(x);
+                const C = -1 >>> 1;
+                print(C);
+                print(1 >>> 0 + 1 * 0);
+                """);
+    }
+
+    @Test
+    public void unsignedShiftInCompiledLoops() throws IOException {
+        String program = """
+
+                var h = 0;
+                for var i in 0:200000 do h = (h xor i) * 31 + ((h xor -i) >>> 3);
+                print(h);
+                """;
+        String interpreted = TestProjects.run(Map.of("main.tscript", program));
+        Assertions.assertEquals(interpreted, TestProjects.run(Map.of("main.tscript", program), "jit = true"));
+        Assertions.assertTrue(interpreted.endsWith("exit code: 0\n"), interpreted);
+    }
+
+    @Test
+    public void fromImportOfSeveralNames() throws IOException {
+        String output = TestProjects.run(Map.of(
+                "main.tscript", """
+
+                        from lib import twice, inner.half,
+                            square;
+                        from collections import Stack, Queue;
+                        print(twice(21));
+                        print(half(8));
+                        print(square(3));
+                        print(Stack([1]).pop() + Queue([2]).pop());
+                        """,
+                "lib.tscript", """
+
+                        function twice(x) { return 2 * x; }
+                        function square(x) { return x * x; }
+                        namespace inner { function half(x) { return x // 2; } }
+                        """));
+        Assertions.assertEquals("42\n4\n9\n3\nexit code: 0\n", output);
+    }
+
+    @Test
+    public void fromImportWithoutAName() throws IOException {
         String output = TestProjects.run(Map.of("main.tscript", """
 
-                print(8 >>> 1);
+                from collections import Stack, ;
                 """));
-        Assertions.assertTrue(output.contains("'>>>' is not supported"), output);
-        Assertions.assertFalse(output.contains("AssertionError"), output);
+        Assertions.assertTrue(output.startsWith("compile error: identifier expected"), output);
     }
 }

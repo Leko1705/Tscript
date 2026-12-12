@@ -130,10 +130,10 @@ print(sqrt(16) + sq(2) + s(3));</pre>
 
 <section id="Modules, imports and include">
 <h2>Modules, imports and include</h2>
-<pre>import utils;                      # the module of utils.tscript (src/games/tetris.tscript is games.tetris)
-import games.tetris;                      # utils.hello()
+<pre>import utils;                      # the module of utils.tscript: utils.hello()
+import games.tetris;               # src/games/tetris.tscript: tetris.run()
 import utils.hello;                # hello()
-from utils import hello;
+from utils import hello, greet;    # hello() and greet()
 include "lib/helpers.tscript";     # inserts the declarations of another file</pre>
 <p>Imports are resolved when the program runs; imported modules run their main code once.
 Included files are relative to the including file and become part of it.</p>

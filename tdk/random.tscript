@@ -43,9 +43,9 @@ class Random {
     function next() {
         if state == null then return math.random();
         state = state xor (state << 13);
-        state = state xor ((state >> 17) and 0x7FFF);    # an unsigned shift by 17
+        state = state xor (state >>> 17);
         state = state xor (state << 5);
-        return ((state >> 1) and 0x7FFFFFFF) / 2147483648.0;
+        return (state >>> 1) / 2147483648.0;
     }
 
     #* A random Integer from `min` to `max`, both inclusive. *#

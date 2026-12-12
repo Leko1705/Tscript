@@ -36,8 +36,8 @@ the modules.
 
 A few notes that hold for all modules:
 
-- A module is imported as a whole (`import json;`) or one name at a time
-  (`from json import parse;`, one `from` import per name).
+- A module is imported as a whole (`import json;`) or by the names it is used with
+  (`from json import parse, stringify;`).
 - Functions that work on values return new values and leave their arguments unchanged,
   except where the name says otherwise (`arrays.swap`, `random.shuffle`, the `push`/`pop`
   methods of the collections).
@@ -92,14 +92,13 @@ Methods: `getValue`, `getUnsigned`, `equals`, `clear`, `shiftLeft`, `shiftRight`
 `NOT`, `AND`, `OR`, `XOR`, `lsb`, `lsbFlip`, `getBit`, `setBit`, `setBits`, `removeBit`,
 `flipBit`, `bitSet`, `lastBitIndex`; static `allSet` and `parseInt`.
 
-The language itself has the bitwise operators `and`, `or`, `xor`, `not`, `<<` and `>>` on
-Integers. There is no `>>>`: use `(x >> n) and mask`.
+The language itself has the bitwise operators `and`, `or`, `xor`, `not`, `<<`, `>>` (keeps the
+sign) and `>>>` (fills with zeros) on Integers: `-8 >> 1` is `-4`, `-8 >>> 1` is `2147483644`.
 
 ## collections
 
 ```
-from collections import Counter;
-from collections import Queue;
+from collections import Counter, Queue;
 
 var words = Counter();
 for var w in "a b a c a b".split(" ") do words.add(w);
@@ -324,8 +323,7 @@ and returns the number of failed tests.
 ## threading
 
 ```
-from threading import Thread;
-from threading import Lock;
+from threading import Thread, Lock;
 
 var lock = Lock();
 var count = 0;

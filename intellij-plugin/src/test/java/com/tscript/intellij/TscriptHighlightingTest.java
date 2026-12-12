@@ -46,6 +46,13 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
     }
 
     /** No false positives: the sources of the repository are valid Tscript. */
+    public void testFromImportOfSeveralNamesAndUnsignedShift() {
+        myFixture.addFileToProject("helpers.tscript", "function triple(x) { return 3 * x; }\nfunction twice(x) { return 2 * x; }");
+        assertEmpty(problems("from helpers import triple, twice;\nvar x = triple(twice(-8)) >>> 1;\nx >>>= 2;\nprint(x);", HighlightSeverity.WARNING));
+        assertProblem("from helpers import triple, nothing;", "nothing");
+        assertProblem("from helpers import triple, ;", "Identifier expected");
+    }
+
     public void testRepositorySourcesHaveNoErrors() throws IOException {
         // the modules of the tdk import each other: they are checked as modules of the project
         Path tdk = TscriptTestUtil.repositoryRoot().toPath().resolve("tdk");

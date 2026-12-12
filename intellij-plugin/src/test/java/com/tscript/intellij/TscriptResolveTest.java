@@ -135,4 +135,17 @@ public class TscriptResolveTest extends BasePlatformTestCase {
         assertInstanceOf(module, com.tscript.intellij.psi.TscriptFile.class);
         assertEquals("helpers.tscript", ((com.tscript.intellij.psi.TscriptFile) module).getName());
     }
+
+    /** {@code from m import a, b.c;} imports every name of the list. */
+    public void testFromImportOfSeveralNames() {
+        myFixture.addFileToProject("src/helpers.tscript", "function triple(x) { return 3 * x; }\nfunction twice(x) { return 2 * x; }\nnamespace inner { function half(x) { return x / 2; } }");
+        String imports = "from helpers import triple, twice, inner.half;\n";
+        assertResolvesTo(imports + "tri<caret>ple(2);", TscriptFunctionDeclaration.class, "triple");
+        assertResolvesTo(imports + "twi<caret>ce(2);", TscriptFunctionDeclaration.class, "twice");
+        assertResolvesTo(imports + "ha<caret>lf(2);", TscriptFunctionDeclaration.class, "half");
+        assertResolvesTo("from helpers import triple, tw<caret>ice;", TscriptFunctionDeclaration.class, "twice");
+        assertResolvesTo("from helpers import triple, inner.ha<caret>lf;", TscriptFunctionDeclaration.class, "half");
+        PsiElement module = resolveAtCaret("from help<caret>ers import triple, twice;");
+        assertInstanceOf(module, com.tscript.intellij.psi.TscriptFile.class);
+    }
 }

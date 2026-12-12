@@ -162,8 +162,9 @@ public final class TscriptResolveUtil {
         }
         if (includeImports) {
             for (TscriptImportStatement statement : file.getImports()) {
-                TscriptImportSegment segment = statement.getImportedSegment();
-                if (segment != null && !processor.process(segment.getName(), segment)) return false;
+                for (TscriptImportSegment segment : statement.getImportedSegments()) {
+                    if (!processor.process(segment.getName(), segment)) return false;
+                }
             }
             // a use directive on the top level applies to the whole file
             for (PsiElement child = file.getFirstChild(); child != null; child = child.getNextSibling()) {

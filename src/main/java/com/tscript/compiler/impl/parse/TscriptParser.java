@@ -97,7 +97,7 @@ public class TscriptParser implements Parser {
             if (token.hasTag(IMPORT))
                 imports.add(parseImport());
             else
-                imports.add(parseFromImport());
+                imports.addAll(parseFromImport());
 
             token = lexer.peek();
         }
@@ -1155,15 +1155,25 @@ public class TscriptParser implements Parser {
         return F.ImportTree(location, accessChain);
     }
 
-    private TCFromImportTree parseFromImport(){
+    /**
+     * Parses {@code from a.b import c, d.e;}: one from-import tree per imported name.
+     */
+    private List<TCFromImportTree> parseFromImport(){
         Location location = lexer.consume().getLocation();
         List<String> fromAccessChain = parseAccessChain();
         Token<TscriptTokenType> token = lexer.consume();
         if (!token.hasTag(IMPORT))
             error("missing keyword 'import'", token);
-        List<String> importAccessChain = parseAccessChain();
+        List<TCFromImportTree> imports = new ArrayList<>();
+        while (true) {
+            Location nameLocation = lexer.peek().getLocation();
+            List<String> importAccessChain = parseAccessChain();
+            imports.add(F.FromImportTree(imports.isEmpty() ? location : nameLocation, fromAccessChain, importAccessChain));
+            if (!lexer.peek().hasTag(COMMA)) break;
+            lexer.consume();
+        }
         parseEOS();
-        return F.FromImportTree(location, fromAccessChain, importAccessChain);
+        return imports;
     }
 
     private List<String> parseAccessChain(){

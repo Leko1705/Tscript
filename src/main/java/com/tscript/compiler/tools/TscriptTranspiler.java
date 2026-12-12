@@ -92,7 +92,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         stringBuilder.append("(");
 
         switch (node.getOperationType()){
-            case SHIFT_AL -> {
+            case SHIFT_AR -> {
                 if (webVersion) {
                     scan(node.getLeftOperand(), stringBuilder);
                     stringBuilder.append(" // (2^");
@@ -105,7 +105,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
                     scan(node.getRightOperand(), stringBuilder);
                 }
             }
-            case SHIFT_AR -> {
+            case SHIFT_AL -> {
                 if (webVersion) {
                     scan(node.getLeftOperand(), stringBuilder);
                     stringBuilder.append(" * (2^");

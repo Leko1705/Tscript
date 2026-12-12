@@ -67,6 +67,12 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
         myFixture.checkResult("from shapes<caret>");
     }
 
+    public void testFromImportCompletesEveryNameOfTheList() {
+        addPackages();
+        assertSameElements(complete("from shapes import area, <caret>"), "area", "Circle", "round");
+        assertEquals(List.of("radius"), complete("from shapes import area, round.<caret>"));
+    }
+
     public void testFromImportCompletesTheImportKeyword() {
         addPackages();
         assertEquals(List.of("import", "use"), complete("from shapes <caret>"));
