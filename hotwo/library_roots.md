@@ -50,7 +50,8 @@ $TSCRIPT_HOME/packages/       (the same in lib/ and in the directories of TSCRIP
 - A folder without `__init__.tscript` only groups files: `import regex.re.bar;` works, but
   `import regex.re;` does not.
 - A file may declare its module (`module regex.foo;`), but the declaration must agree with its
-  location. A file without a declaration is named after its location.
+  location. A file without a declaration is named after its location. The source directories of
+  a project follow the same rule (there, a declaration that disagrees is only a warning for now).
 - As always, `import a.b;` binds the name `b`: `import regex.foo;` is used as `foo.name()`.
   `import a.b.c;` imports the longest prefix that is a module and loads the rest as members, so
   `import std.Thread;` still imports the member `Thread` of the module `std`.

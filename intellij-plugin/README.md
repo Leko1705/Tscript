@@ -59,17 +59,18 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   (`regex/__init__.tscript` is module `regex`), includes are found in them, runs use them, and
   *Export as Runnable JAR* copies the packages a program uses into the JAR. A `std` in
   `$TSCRIPT_HOME/lib` replaces the bundled tdk. See [library roots](../hotwo/library_roots.md)
-- *File | New | Tscript File* starts the file with a `module` declaration that fits its place: in
-  `src` of the project file (or a library root, or a folder named `src`) the module is named after
-  its path (`src/games/tetris.tscript` is `module games.tetris;`), elsewhere after the file.
+- Modules are named like the runtime names them: after their path in `src` of the project file
+  (or in a library root): `src/games/tetris.tscript` is `games.tetris`, `src/games/__init__.tscript`
+  is the package `games`. Elsewhere (and if the path is no module name) a file is named after the
+  file (`main.tscript` is `main`); the name must be a valid module name (letters, digits and `_`).
+  Changing `src` in `tscript.toml` renames the modules
+- *File | New | Tscript File* starts the file with the `module` declaration that its place gives it,
   *File | New | Tscript Package* creates a package folder with its own module `__init__.tscript`
   (`games.levels` creates `games/levels/__init__.tscript` with `module games.levels;`). Package
-  folders (with an `__init__.tscript`) have the package icon in the project view; modules have the
-  Tscript icon in the completion, folders that only group modules the package icon
-- An inspection warns when the module of a file in a source directory does not match its path (e.g.
-  after the file was moved), with a quick fix that changes the declaration (or adds one)
-- A file without `module` declaration is the module named after the file (`main.tscript` is module
-  `main`), the same as for the compiler. The name must be a valid module name (letters, digits and `_`)
+  folders (with an `__init__.tscript`) have the package icon in the project view and the completion;
+  modules have the Tscript icon
+- An inspection warns when a `module` declaration does not match the location of its file (e.g.
+  after the file was moved), with quick fixes that change or remove the declaration
 - Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the
   `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
   names, attributes like `stack=`, builtins like `Function<print>` (colors under

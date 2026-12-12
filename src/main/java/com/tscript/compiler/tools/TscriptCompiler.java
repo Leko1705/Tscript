@@ -36,6 +36,7 @@ public class TscriptCompiler implements Compiler {
 
             CompiledFile lower = Generator.generate(tree);
             String declaredModule = lower.getModuleName();
+            applyModuleName(lower, declaredModule, args);
             applySourceFile(lower, args);
             applyLibraryModule(lower, declaredModule, args);
             Target target = new TscriptBytecode(out);
@@ -82,6 +83,28 @@ public class TscriptCompiler implements Compiler {
             String name = defaultModuleName(source);
             if (name != null) file.setModuleName(name);
         }
+    }
+
+    /**
+     * The name the location of a project's source file gives its module ({@code --module-name <name>}):
+     * its path in the source directory, e.g. {@code src/games/tetris.tscript} is {@code games.tetris}.
+     */
+    static String moduleNameArgument(String[] args) {
+        if (args == null) return null;
+        for (int i = 0; i + 1 < args.length; i++) {
+            if (args[i].equals("--module-name")) return args[i + 1];
+        }
+        return null;
+    }
+
+    /**
+     * Names a module without a {@code module} declaration after its location ({@code --module-name}).
+     * A declaration that names another module is kept: the project runner warns about it.
+     */
+    static void applyModuleName(CompiledFile file, String declared, String[] args) {
+        String name = moduleNameArgument(args);
+        if (name == null || name.isEmpty()) return;
+        if (declared == null || declared.isEmpty()) file.setModuleName(name);
     }
 
     /**

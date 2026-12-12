@@ -18,10 +18,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The module of a file in a source directory ({@code src} of the {@code tscript.toml}, a library root or a folder
- * named {@code src}) should be named after its path in it: {@code src/games/tetris.tscript} is
- * {@code module games.tetris;}, {@code src/games/__init__.tscript} is {@code module games;}. Warns when the declared
- * module (or, without a declaration, the file name) is another one, e.g. after the file was moved.
+ * A file in a source directory ({@code src} of the {@code tscript.toml}, or a library root) is the module its path
+ * names: {@code src/games/tetris.tscript} is {@code games.tetris}, {@code src/games/__init__.tscript} is
+ * {@code games}. Warns when its {@code module} declaration names another module, e.g. after the file was moved: the
+ * runtime warns about that too (and a library root does not compile it).
  */
 public class TscriptModuleLocationInspection extends LocalInspectionTool {
 
@@ -32,29 +32,18 @@ public class TscriptModuleLocationInspection extends LocalInspectionTool {
         String expected = TscriptNewModules.locationModuleName(file.getOriginalFile().getVirtualFile());
         if (expected == null) return null;
 
+        // without a declaration the module is named after its location: only a declaration can name another module
         TscriptModuleDeclaration declaration = tscriptFile.getModuleDeclaration();
-        if (declaration != null) {
-            String declared = declaration.getName();
-            List<PsiElement> segments = declaration.getNameSegments();
-            if (declared == null || segments.isEmpty() || declared.equals(expected)) return null;
-            TextRange range = new TextRange(segments.get(0).getTextRange().getStartOffset(),
-                    segments.get(segments.size() - 1).getTextRange().getEndOffset());
-            return new ProblemDescriptor[]{manager.createProblemDescriptor(file, range,
-                    "Module '" + declared + "' does not match the location of the file, which makes it module '" + expected + "'",
-                    ProblemHighlightType.WARNING, isOnTheFly, new ChangeModuleNameFix(expected))};
-        }
-
-        // without a declaration, the module is named after the file (the missing module inspection warns if it can not be)
-        String implicit = tscriptFile.getModuleName();
-        if (implicit == null || implicit.equals(expected)) return null;
-        PsiElement first = file.getFirstChild();
-        if (first == null) return null;
-        String text = file.getText();
-        int newline = text.indexOf('\n');
-        TextRange range = TextRange.from(0, Math.max(1, Math.min(first.getTextLength(), newline < 0 ? text.length() : newline)));
+        if (declaration == null) return null;
+        String declared = declaration.getName();
+        List<PsiElement> segments = declaration.getNameSegments();
+        if (declared == null || segments.isEmpty() || declared.equals(expected)) return null;
+        TextRange range = new TextRange(segments.get(0).getTextRange().getStartOffset(),
+                segments.get(segments.size() - 1).getTextRange().getEndOffset());
         return new ProblemDescriptor[]{manager.createProblemDescriptor(file, range,
-                "Without a module declaration the file is module '" + implicit + "', but its location makes it module '" + expected + "'",
-                ProblemHighlightType.WARNING, isOnTheFly, new TscriptMissingModuleInspection.AddModuleDeclarationFix(expected))};
+                "Module '" + declared + "' does not match the location of the file, which makes it module '" + expected
+                        + "' (the declaration can also be removed)",
+                ProblemHighlightType.WARNING, isOnTheFly, new ChangeModuleNameFix(expected), new RemoveModuleDeclarationFix())};
     }
 
     /** Replaces the name of the module declaration. */
@@ -87,6 +76,37 @@ public class TscriptModuleLocationInspection extends LocalInspectionTool {
             if (document == null) return;
             document.replaceString(segments.get(0).getTextRange().getStartOffset(),
                     segments.get(segments.size() - 1).getTextRange().getEndOffset(), moduleName);
+            PsiDocumentManager.getInstance(project).commitDocument(document);
+        }
+    }
+
+    /** Removes the module declaration: the file is named after its location. */
+    public static final class RemoveModuleDeclarationFix implements LocalQuickFix {
+
+        @Override
+        public @NotNull String getName() {
+            return "Remove the module declaration";
+        }
+
+        @Override
+        public @NotNull String getFamilyName() {
+            return getName();
+        }
+
+        @Override
+        public void applyFix(@NotNull Project project, @NotNull ProblemDescriptor descriptor) {
+            PsiFile file = descriptor.getPsiElement().getContainingFile();
+            if (!(file instanceof TscriptFile tscriptFile)) return;
+            TscriptModuleDeclaration declaration = tscriptFile.getModuleDeclaration();
+            if (declaration == null) return;
+            Document document = PsiDocumentManager.getInstance(project).getDocument(file);
+            if (document == null) return;
+            int start = declaration.getTextRange().getStartOffset();
+            int end = declaration.getTextRange().getEndOffset();
+            CharSequence text = document.getCharsSequence();
+            // with the line breaks after it
+            while (end < text.length() && (text.charAt(end) == '\n' || text.charAt(end) == '\r')) end++;
+            document.deleteString(start, end);
             PsiDocumentManager.getInstance(project).commitDocument(document);
         }
     }

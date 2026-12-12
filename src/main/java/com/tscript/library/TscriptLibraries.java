@@ -264,6 +264,21 @@ public final class TscriptLibraries {
         return null;
     }
 
+    /**
+     * The name of the module of a source file in a source root: its path in the root, e.g.
+     * {@code <root>/games/tetris.tscript} is {@code games.tetris} and
+     * {@code <root>/games/__init__.tscript} is {@code games}. This is the rule for library roots
+     * and for the source directories of projects.
+     * @return the name, or null if the file is not in the root or its path names no module
+     *         (a part is no identifier, or it is {@code <root>/__init__.tscript})
+     */
+    public static String moduleNameOf(Path root, Path sourceFile) {
+        Path base = root.toAbsolutePath().normalize();
+        Path file = sourceFile.toAbsolutePath().normalize();
+        if (!file.startsWith(base) || file.equals(base)) return null;
+        return moduleName(base.relativize(file));
+    }
+
     /** The name of the module of a file relative to a root, or null. */
     private static String moduleName(Path relative) {
         String fileName = relative.getFileName().toString();

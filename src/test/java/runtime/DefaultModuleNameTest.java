@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-/** A file without a 'module' declaration is the module named like the file. */
+/**
+ * A file without a 'module' declaration is named after its path in the source directory
+ * ({@code src/games/tetris.tscript} is {@code games.tetris}); a single file after its name.
+ */
 public class DefaultModuleNameTest {
 
     @Test
@@ -33,9 +36,41 @@ public class DefaultModuleNameTest {
     }
 
     @Test
-    public void declaredModuleNameWins() throws Exception {
-        Assertions.assertEquals("ok\nexit code: 0\n", TestProjects.run(Map.of(
+    public void filesInFoldersAreNamedAfterTheirPath() throws Exception {
+        Assertions.assertEquals("6\nround\nexit code: 0\n", TestProjects.run(Map.of(
+                "main.tscript", "import games.helpers;\nimport shapes;\nprint(helpers.triple(2));\nprint(shapes.name());\n",
+                "games/helpers.tscript", "function triple(x) { return 3 * x; }\n",
+                "shapes/__init__.tscript", "function name() { return \"round\"; }\n")));
+    }
+
+    @Test
+    public void packagesWithTheSameFileNamesDoNotCollide() throws Exception {
+        Assertions.assertEquals("a\nb\nexit code: 0\n", TestProjects.run(Map.of(
+                "main.tscript", "import a;\nimport b;\nprint(a.name());\nprint(b.name());\n",
+                "a/__init__.tscript", "function name() { return \"a\"; }\n",
+                "b/__init__.tscript", "function name() { return \"b\"; }\n")));
+    }
+
+    @Test
+    public void matchingDeclarationIsAllowed() throws Exception {
+        Assertions.assertEquals("6\nexit code: 0\n", TestProjects.run(Map.of(
+                "main.tscript", "module main;\nimport games.helpers;\nprint(helpers.triple(2));\n",
+                "games/helpers.tscript", "module games.helpers;\nfunction triple(x) { return 3 * x; }\n")));
+    }
+
+    @Test
+    public void mismatchingDeclarationWinsWithAWarning() throws Exception {
+        String output = TestProjects.run(Map.of(
                 "main.tscript", "import text;\nprint(text.ok());\n",
-                "whatever.tscript", "module text;\nfunction ok() { return \"ok\"; }\n")));
+                "whatever.tscript", "module text;\nfunction ok() { return \"ok\"; }\n"));
+        Assertions.assertTrue(output.startsWith("warning: the module is declared as 'text' but its location makes it module 'whatever'"), output);
+        Assertions.assertTrue(output.endsWith("ok\nexit code: 0\n"), output);
+    }
+
+    @Test
+    public void fileWhosePathNamesNoModuleIsNamedAfterTheFile() throws Exception {
+        Assertions.assertEquals("6\nexit code: 0\n", TestProjects.run(Map.of(
+                "main.tscript", "import helpers;\nprint(helpers.triple(2));\n",
+                "my-folder/helpers.tscript", "function triple(x) { return 3 * x; }\n")));
     }
 }

@@ -55,8 +55,9 @@ class Main {
 
 - `Compiler.run(...)` does not return an exit code. Compilation errors are
   thrown as a `com.tscript.compiler.source.utils.CompileException`.
-- The VM looks modules up by their **module name** (the name declared with
-  `module <name>;`), not by the file name.
+- The VM looks modules up by their **module name**, not by the file name: the name declared with
+  `module <name>;`, else the one given with `--module-name <name>` (a project's runner passes the
+  path in the source directory, e.g. `games.tetris`), else the file name (with `--source`).
 - Besides the compiler, `ToolFactory.loadTool(SupportedTools.TSCRIPT_BC_INSPECTOR)`
   provides a tool that writes the bytecode in a human-readable format, which
   can be useful for debugging.

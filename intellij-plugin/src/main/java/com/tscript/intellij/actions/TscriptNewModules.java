@@ -14,20 +14,18 @@ import com.intellij.psi.PsiFile;
 import com.intellij.util.IncorrectOperationException;
 import com.tscript.intellij.inspections.TscriptMissingModuleInspection;
 import com.tscript.intellij.lexer.TscriptLexer;
-import com.tscript.intellij.project.TscriptProjectFiles;
-import com.tscript.intellij.tdk.TscriptLibraryRoots;
+import com.tscript.intellij.project.TscriptModuleLocations;
 import com.tscript.library.TscriptLibraries;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 
 /**
- * Creates new Tscript files and packages with a module declaration that fits their location: a file in a source
- * directory is named after its path in it, like the modules of a library root ({@code src/games/tetris.tscript} is
+ * Creates new Tscript files and packages with a module declaration that fits their location (see
+ * {@link TscriptModuleLocations}): a file in a source directory is named after its path in it ({@code src/games/tetris.tscript} is
  * {@code module games.tetris;}, {@code src/games/__init__.tscript} is {@code module games;}).
  */
 public final class TscriptNewModules {
@@ -38,48 +36,17 @@ public final class TscriptNewModules {
     public static final String INIT = TscriptLibraries.INIT;
     /** {@code .tscript} */
     public static final String EXTENSION = ".tscript";
-    /** The source folder used when there is neither a project file nor a library root. */
-    private static final String SRC = "src";
 
     private TscriptNewModules() {
     }
 
     /**
      * The packages of a directory, e.g. {@code [games, levels]} for {@code src/games/levels}: its path in the source
-     * directory of the enclosing project ({@code src} of its {@code tscript.toml}), in a library root, or else in the
-     * nearest folder named {@code src}. Empty for the source directory itself; null if the directory is in none of them.
+     * directory of the enclosing project ({@code src} of its {@code tscript.toml}) or in a library root. Empty for the
+     * source directory itself; null if the directory is in none of them.
      */
     public static @Nullable List<String> packagesOf(@NotNull VirtualFile directory) {
-        Path path = nioPath(directory);
-        if (path == null) return null;
-        path = path.toAbsolutePath().normalize();
-
-        // the source directories of the nearest project file
-        for (VirtualFile ancestor = directory; ancestor != null; ancestor = ancestor.getParent()) {
-            VirtualFile toml = ancestor.findChild(TscriptProjectFiles.FILE_NAME);
-            if (toml == null || toml.isDirectory()) continue;
-            Path projectDirectory = nioPath(ancestor);
-            if (projectDirectory == null) break;
-            for (Path src : TscriptProjectFiles.sourceDirectories(projectDirectory)) {
-                List<String> relative = relative(src.toAbsolutePath().normalize(), path);
-                if (relative != null) return relative;
-            }
-            break;
-        }
-
-        // a library root
-        for (Path root : TscriptLibraryRoots.libraries().roots()) {
-            List<String> relative = relative(root.toAbsolutePath().normalize(), path);
-            if (relative != null) return relative;
-        }
-
-        // a folder named src
-        for (VirtualFile ancestor = directory; ancestor != null; ancestor = ancestor.getParent()) {
-            if (!SRC.equals(ancestor.getName())) continue;
-            Path src = nioPath(ancestor);
-            return src == null ? null : relative(src.toAbsolutePath().normalize(), path);
-        }
-        return null;
+        return TscriptModuleLocations.packagesOf(directory);
     }
 
     /**
@@ -107,18 +74,8 @@ public final class TscriptNewModules {
      * or null if the file is in no source directory or its path names no module.
      */
     public static @Nullable String locationModuleName(@Nullable VirtualFile file) {
-        if (file == null || file.isDirectory() || !file.getName().endsWith(EXTENSION)) return null;
-        VirtualFile parent = file.getParent();
-        List<String> packages = parent == null ? null : packagesOf(parent);
-        if (packages == null) return null;
-        String base = FileUtilRt.getNameWithoutExtension(file.getName());
-        List<String> segments = new ArrayList<>(packages);
-        if (!base.equals(INIT)) segments.add(base);
-        if (segments.isEmpty()) return null;
-        for (String segment : segments) {
-            if (!isModuleSegment(segment)) return null;
-        }
-        return String.join(".", segments);
+        if (file == null || !file.getName().endsWith(EXTENSION)) return null;
+        return TscriptModuleLocations.moduleNameOf(file);
     }
 
     /** Whether a name can be one part of a module name. */
@@ -163,26 +120,5 @@ public final class TscriptNewModules {
             FileEditorManager.getInstance(project).openFile(file.getVirtualFile(), true);
         }
         return file;
-    }
-
-    /** The segments of {@code path} below {@code root}, or null if it is not inside (or is) the root. */
-    private static @Nullable List<String> relative(@NotNull Path root, @NotNull Path path) {
-        if (!path.startsWith(root)) return null;
-        List<String> result = new ArrayList<>();
-        for (Path segment : root.relativize(path)) {
-            String name = segment.toString();
-            if (!name.isEmpty()) result.add(name);
-        }
-        return result;
-    }
-
-    private static @Nullable Path nioPath(@NotNull VirtualFile file) {
-        if (!file.isInLocalFileSystem()) return null;
-        try {
-            return file.toNioPath();
-        }
-        catch (UnsupportedOperationException e) {
-            return null;
-        }
     }
 }

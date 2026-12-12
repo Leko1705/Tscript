@@ -376,13 +376,31 @@ jit off
 See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and benchmarks.
 
 
-### Files without module declaration
+### Modules are named after their path
 
-A file does not need a `module <name>;` line any more. Without one, the module is named after
-the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
-(`import main;`) like any other module. This only works for file names that are valid module
-names (letters, digits and `_`, not starting with a digit, no keyword); a declared module name
-always takes precedence.
+A file does not need a `module <name>;` line any more. In a project, a module is named after its
+path in the source directory (`src` of the `tscript.toml`), the same as in the
+[library roots](hotwo/library_roots.md):
+
+```
+src/
+  main.tscript                module main            import main;
+  games/
+    tetris.tscript            module games.tetris    import games.tetris;
+    __init__.tscript          module games           import games;     (the package games)
+```
+
+A folder is a package; its own module is the file `__init__.tscript`. A file outside of a project
+(or whose path is no module name: letters, digits and `_`, not starting with a digit, no keyword)
+is named after the file: `main.tscript` is the module `main`.
+
+A `module` line is optional. If a file has one that names another module than its location,
+the declared name is still used, with a warning (this will be an error in a later version;
+in a library root it is one already):
+```
+warning: the module is declared as 'tetris' but its location makes it module 'games.tetris'; declare it as 'module games.tetris;' or remove the declaration (this will be an error in a later version)
+in /home/ada/project/src/games/tetris.tscript
+```
 
 
 ### Standalone Programs

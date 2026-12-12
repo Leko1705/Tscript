@@ -42,18 +42,29 @@ public class ProjectFileRunner {
             deleteAll(projectFile.getFragmentPath());
             deleteAll(projectFile.getInspectionPath());
 
-            for (String sourcePath : projectFile.getSourcePaths()) {
+            // a file is compiled once, also if source directories are nested
+            Set<Path> compiled = new HashSet<>();
+            for (String sourcePath : new TreeSet<>(projectFile.getSourcePaths())) {
                 List<Path> files;
                 try (var stream = Files.walk(Path.of(sourcePath))) {
                     files = stream.filter(path -> path.toFile().getName().endsWith(".tscript")).sorted().toList();
                 }
                 boolean checkstyle = projectFile.isCheckstyleEnabled() && !projectFile.isPackageSourcePath(sourcePath);
                 for (Path path : files) {
+                    if (!compiled.add(path.toAbsolutePath().normalize())) continue;
                     File file = path.toFile();
                     try {
-                        File outFile = compile(compiler, inspector, projectFile, file, checkstyle);
+                        // the module is named after its path in the source directory
+                        String location = TscriptLibraries.moduleNameOf(Path.of(sourcePath), path);
+                        File outFile = compile(compiler, inspector, projectFile, file, location, checkstyle);
+                        String module = readModuleName(outFile);
+                        if (location != null && module != null && !module.equals(location)) {
+                            System.err.println("warning: the module is declared as '" + module + "' but its location makes it module '"
+                                    + location + "'; declare it as 'module " + location + ";' or remove the declaration"
+                                    + " (this will be an error in a later version)");
+                            System.err.println("in " + file.getAbsolutePath());
+                        }
                         if (!libraries.isEmpty()) {
-                            String module = readModuleName(outFile);
                             if (module != null) provided.add(module);
                             SourceScanner.SourceInfo info = SourceScanner.scan(path);
                             imports.addAll(info.imports());
@@ -99,21 +110,31 @@ public class ProjectFileRunner {
     /** The exit code of a program that could not be compiled. */
     public static final int COMPILE_ERROR_EXIT_CODE = 1;
 
-    private static File compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file, boolean checkstyle) throws IOException {
-        File outFile = new File(projectFile.getFragmentPath() + File.separator + file.getName() + "c");
+    /**
+     * Compiles a source file of the project.
+     * @param location the module name its path gives it, or null: a file without {@code module}
+     *                 declaration is named so (else after the file)
+     */
+    private static File compile(Tool compiler, Tool inspector, ProjectFile projectFile, File file, String location,
+                                boolean checkstyle) throws IOException {
+        // named after the module: packages have several __init__.tscript files
+        String outName = location != null ? location + ".tscript" : file.getName();
+        File outFile = new File(projectFile.getFragmentPath() + File.separator + outName + "c");
         outFile.getParentFile().mkdirs();
-        String[] args = checkstyle
-                ? new String[]{"--source", file.getAbsolutePath(), "--checkstyle"}
-                : new String[]{"--source", file.getAbsolutePath()};
+        List<String> args = new ArrayList<>(List.of("--source", file.getAbsolutePath()));
+        if (location != null) args.addAll(List.of("--module-name", location));
+        if (checkstyle) args.add("--checkstyle");
         try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(outFile)) {
-            compiler.run(in, out, args);
+            compiler.run(in, out, args.toArray(new String[0]));
         }
 
         if (projectFile.getInspectionPath() != null) {
-            File inspectionFile = new File(projectFile.getInspectionPath() + File.separator + file.getName() + "i");
+            File inspectionFile = new File(projectFile.getInspectionPath() + File.separator + outName + "i");
             inspectionFile.getParentFile().mkdirs();
             try (InputStream in = new FileInputStream(file); OutputStream out = new FileOutputStream(inspectionFile)) {
-                inspector.run(in, out, new String[]{"--source", file.getAbsolutePath()});
+                inspector.run(in, out, location != null
+                        ? new String[]{"--source", file.getAbsolutePath(), "--module-name", location}
+                        : new String[]{"--source", file.getAbsolutePath()});
             }
         }
         return outFile;

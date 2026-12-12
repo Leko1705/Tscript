@@ -92,10 +92,38 @@ public class TscriptNewModulesTest extends BasePlatformTestCase {
         assertEquals(List.of("a"), TscriptNewModules.packagesOf(file("source/a")));
     }
 
-    public void testFolderNamedSrcWithoutProjectFile() throws Exception {
+    public void testNoSourceDirectoryWithoutProjectFile() throws Exception {
+        // as for the runtime: without a project file, files are named after the file (a folder named src means nothing)
         Files.delete(project.resolve("tscript.toml"));
         file("").refresh(false, true);
-        assertEquals(List.of("games"), TscriptNewModules.packagesOf(file("src/games")));
+        assertNull(TscriptNewModules.packagesOf(file("src/games")));
+    }
+
+    public void testModulesAreNamedAfterTheirPath() throws Exception {
+        assertEquals("games.tetris", ((com.tscript.intellij.psi.TscriptFile) write("src/games/tetris.tscript", "print(1);\n")).getModuleName());
+        assertEquals("games", ((com.tscript.intellij.psi.TscriptFile) write("src/games/__init__.tscript", "print(1);\n")).getModuleName());
+        assertEquals("main", ((com.tscript.intellij.psi.TscriptFile) write("src/main.tscript", "print(1);\n")).getModuleName());
+        assertEquals("a declaration wins (with a warning)", "other",
+                ((com.tscript.intellij.psi.TscriptFile) write("src/games/snake.tscript", "module other;\n")).getModuleName());
+        assertEquals("outside of the sources: the file name", "tool",
+                ((com.tscript.intellij.psi.TscriptFile) write("tool.tscript", "print(1);\n")).getModuleName());
+        assertEquals("a path that names no module: the file name", "helper",
+                ((com.tscript.intellij.psi.TscriptFile) write("src/my-folder/helper.tscript", "print(1);\n")).getModuleName());
+    }
+
+    public void testSourceDirectoriesFollowTheProjectFile() throws Exception {
+        PsiFile file = write("source/games/tetris.tscript", "print(1);\n");
+        assertEquals("not in src yet", "tetris", ((com.tscript.intellij.psi.TscriptFile) file).getModuleName());
+        VirtualFile toml = file("tscript.toml");
+        WriteCommandAction.runWriteCommandAction(getProject(), () -> {
+            try {
+                toml.setBinaryContent("[package]\nname = \"app\"\nsrc = \"source\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+            catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        assertEquals("games.tetris", ((com.tscript.intellij.psi.TscriptFile) file).getModuleName());
     }
 
     public void testModuleNames() {
@@ -145,18 +173,28 @@ public class TscriptNewModulesTest extends BasePlatformTestCase {
         assertEmpty(inspect(file));
     }
 
-    public void testMissingDeclarationOfAPackageIsAdded() throws Exception {
-        PsiFile file = write("src/games/__init__.tscript", "print(1);\n");
+    public void testFilesWithoutDeclarationHaveNoProblem() throws Exception {
+        assertEmpty(inspect(write("src/games/__init__.tscript", "print(1);\n")));
+        assertEmpty(inspect(write("src/games/tetris.tscript", "print(1);\n")));
+    }
+
+    public void testMismatchingDeclarationIsRemoved() throws Exception {
+        PsiFile file = write("src/games/tetris.tscript", "module tetris;\nprint(1);\n");
         ProblemDescriptor[] problems = inspect(file);
         assertEquals(1, problems.length);
-        applyFix(problems[0]);
-        assertEquals("module games;\n\nprint(1);\n", file.getText());
+        assertEquals(2, problems[0].getFixes().length);
+        applyFix(problems[0], 1);
+        assertEquals("print(1);\n", file.getText());
         assertEmpty(inspect(file));
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private void applyFix(ProblemDescriptor problem) {
-        QuickFix fix = problem.getFixes()[0];
+        applyFix(problem, 0);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void applyFix(ProblemDescriptor problem, int index) {
+        QuickFix fix = problem.getFixes()[index];
         WriteCommandAction.runWriteCommandAction(getProject(), () -> fix.applyFix(getProject(), problem));
         PsiDocumentManager.getInstance(getProject()).commitAllDocuments();
         FileDocumentManager.getInstance().saveAllDocuments();
