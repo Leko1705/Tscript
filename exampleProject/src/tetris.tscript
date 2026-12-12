@@ -556,6 +556,19 @@ class TetrisBot {
             positions.push(optional_switch_rating);
         }
 
+        # no position fits (the stack reaches the top): the tetromino stays where it
+        # appears and the game is lost when the next one collides
+        if positions.size() == 0 then {
+            var spawn = Tetromino(tetromino_);
+            return {
+                "score": 1000000,
+                "rotation": spawn.rotation,
+                "column": spawn.column,
+                "details": null,
+                "switch": false
+            };
+        }
+
         var optimal_position = positions[0];
 
         for var position_idx in 1:positions.size() do {
@@ -672,16 +685,17 @@ class TetrisBot {
     }
 
 
-    # returns the reighest block height
+    # returns the height of the highest block
     function maxTowerHeight(playfield){
         var highest_row_idx = playfield.size()-1;
 
-        for var col_idx in 1:playfield[0].size()-1 do{ # frame wird ignoriert
+        for var col_idx in 1:playfield[0].size()-1 do{ # the frame is ignored
 
-            if playfield[highest_row_idx][col_idx] != 0 then{
-
-                while playfield[highest_row_idx][col_idx] != 0 do
-                    highest_row_idx -= 1;
+            # row 0 is the top frame row: a column that is full up to it is as high as the playfield
+            # ('and' does not short-circuit, so the bound is checked first in its own condition)
+            while highest_row_idx > 0 do {
+                if playfield[highest_row_idx][col_idx] == 0 then break;
+                highest_row_idx -= 1;
             }
 
         }
