@@ -127,6 +127,12 @@ public interface Interpreter extends Environment {
 
     void dup();
 
+    /** Duplicates the top two elements: {@code [a, b] -> [a, b, a, b]} (b on top). */
+    void dup2();
+
+    /** Swaps the top two elements. */
+    void swap();
+
     void extend(byte b1, byte b2, byte flags);
 
     /** Pushes the object 'this' refers to: the complete object, even in the code of a super class. */

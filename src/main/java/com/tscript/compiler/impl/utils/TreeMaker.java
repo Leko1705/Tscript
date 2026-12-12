@@ -33,6 +33,14 @@ public class TreeMaker implements Factory {
     }
 
     @Override
+    public TCAssignTree CompoundAssignTree(Location location,
+                                           TCExpressionTree assigned,
+                                           TCExpressionTree value,
+                                           Operation operation) {
+        return new TCAssignTree(location, assigned, value, java.util.Objects.requireNonNull(operation));
+    }
+
+    @Override
     public TCBinaryOperationTree BinaryOperationTree(Location location,
                                                      TCExpressionTree left,
                                                      TCExpressionTree right,

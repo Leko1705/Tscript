@@ -96,10 +96,8 @@ public final class TscriptPrecedenceCalculator {
                     IDIV_ASSIGN, MOD_ASSIGN,
                     POW_ASSIGN, SHIFT_LR_ASSIGN,
                     SHIFT_AL_ASSIGN, SHIFT_AR_ASSIGN
-                    -> factory.AssignTree(
-                            op.getLocation(),
-                            lhs,
-                            factory.BinaryOperationTree(op.getLocation(), lhs, rhs, Operation.withoutAssign(tag.name)));
+                    // the target is kept once: its parts are evaluated once (a[f()] += 1 calls f once)
+                    -> factory.CompoundAssignTree(op.getLocation(), lhs, rhs, Operation.withoutAssign(tag.name));
 
             case PLUS, MINUS, MUL, DIV,
                     IDIV, MOD, POW, SHIFT_AL,

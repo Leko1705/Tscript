@@ -149,7 +149,12 @@ public class TypeChecker {
 
         @Override
         public Type visitAssign(AssignTree node, Void unused) {
-            return scan(node.getRightOperand(), null);
+            if (!node.isCompound())
+                return scan(node.getRightOperand(), null);
+            // x op= v is checked like x op v
+            Type left = scan(node.getLeftOperand(), null);
+            Type right = scan(node.getRightOperand(), null);
+            return operate(node.getOperationType(), left, right, node);
         }
 
         @Override
@@ -226,21 +231,24 @@ public class TypeChecker {
         public Type visitBinaryOperation(BinaryOperationTree node, Void unused) {
             Type left = scan(node.getLeftOperand(), null);
             Type right = scan(node.getRightOperand(), null);
+            return operate(node.getOperationType(), left, right, node);
+        }
 
-            if (node.getOperationType() == Operation.EQUALS
-                    || node.getOperationType() == Operation.NOT_EQUALS)
+        private Type operate(Operation operation, Type left, Type right, Tree node) {
+            if (operation == Operation.EQUALS
+                    || operation == Operation.NOT_EQUALS)
                 return types.get("Boolean");
 
-            if (isOrdering(node.getOperationType())) {
+            if (isOrdering(operation)) {
                 // numbers, strings, arrays and null can be ordered (as in the reference implementation)
                 if (left == UnknownType.INSTANCE || right == UnknownType.INSTANCE || isOrderable(left, right))
                     return types.get("Boolean");
-                throw Errors.canNotOperate(left.getName(), right.getName(), node.getOperationType(), node.getLocation());
+                throw Errors.canNotOperate(left.getName(), right.getName(), operation, node.getLocation());
             }
 
-            Type result = left.operate(node.getOperationType(), right, types);
+            Type result = left.operate(operation, right, types);
             if (result == null){
-                throw Errors.canNotOperate(left.getName(), right.getName(), node.getOperationType(), node.getLocation());
+                throw Errors.canNotOperate(left.getName(), right.getName(), operation, node.getLocation());
             }
 
             return result;

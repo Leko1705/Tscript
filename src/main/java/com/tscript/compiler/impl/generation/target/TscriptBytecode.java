@@ -318,6 +318,16 @@ public class TscriptBytecode
     }
 
     @Override
+    public void writeDup2(Dup2 inst) {
+        write(Opcode.DUP2);
+    }
+
+    @Override
+    public void writeSwap(Swap inst) {
+        write(Opcode.SWAP);
+    }
+
+    @Override
     public void writeEnterTry(EnterTry inst) {
         write(Opcode.ENTER_TRY, Conversion.to2Bytes(inst.address));
     }

@@ -135,7 +135,23 @@ public class PostSyntaxChecker {
         }
 
         @Override
+        public Void visitExpressionStatement(ExpressionStatementTree node, Void unused) {
+            // an assignment is a statement (as in the reference implementation): it is only
+            // allowed as a whole expression statement, never as a part of another expression
+            if (node.getExpression() instanceof AssignTree assign) {
+                checkAssignTarget(assign);
+                return super.visitAssign(assign, unused);
+            }
+            return super.visitExpressionStatement(node, unused);
+        }
+
+        @Override
         public Void visitAssign(AssignTree node, Void unused) {
+            // reached for assignments within other expressions only, e.g. x = y = 1;
+            throw Errors.assignmentIsNotAnExpression(node.getLocation());
+        }
+
+        private void checkAssignTarget(AssignTree node) {
             if (node.getLeftOperand() instanceof CallTree){
                 throw Errors.canNotAssignToCallResult(node.getLocation());
             }
@@ -144,7 +160,6 @@ public class PostSyntaxChecker {
                     || target instanceof ContainerAccessTree || target instanceof SuperTree)){
                 throw Errors.invalidAssignmentTarget(node.getLocation());
             }
-            return super.visitAssign(node, unused);
         }
     }
 

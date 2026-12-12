@@ -637,6 +637,29 @@ public class Tracer extends InterpreterDecorator {
     }
 
     @Override
+    public void dup2() {
+        rec(() -> {
+            IRValue top = popValue();
+            IRValue below = peek();
+            push(top);
+            push(below);
+            push(top);
+        });
+        super.dup2();
+    }
+
+    @Override
+    public void swap() {
+        rec(() -> {
+            IRValue top = popValue();
+            IRValue below = popValue();
+            push(top);
+            push(below);
+        });
+        super.swap();
+    }
+
+    @Override
     public void newLine(int line) {
         rec(() -> setLine(line));
         super.newLine(line);

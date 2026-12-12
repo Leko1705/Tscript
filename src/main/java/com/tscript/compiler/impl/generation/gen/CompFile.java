@@ -68,7 +68,8 @@ public class CompFile implements CompiledFile {
         // major version 8: arguments and the items of Array and Dictionary literals are pushed
         // from left to right (the last one on top)
         // major version 9: CONTAINER_READ and CONTAINER_WRITE take the container below the key
-        return new Version(0, 9);
+        // major version 10: DUP2 and SWAP, compound assignments evaluate their target once
+        return new Version(0, 10);
     }
 
     @Override

@@ -62,6 +62,10 @@ public class Errors {
         return new CompileException("can not assign to this expression (only to variables, members and items of containers)", location, Phase.CHECKING);
     }
 
+    public static CompileException assignmentIsNotAnExpression(Location location){
+        return new CompileException("an assignment is a statement and can not be used as a value (e.g. in x = y = 1)", location, Phase.CHECKING);
+    }
+
     public static CompileException canNotAssignToBuiltin(String name, Location location){
         return new CompileException("can not assign to the builtin '" + name + "'", location, Phase.CHECKING);
     }

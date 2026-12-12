@@ -268,13 +268,18 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         scan(node.left, null);
         scan(node.right, null);
         newLine(node);
-        switch (node.getOperationType()) {
+        operate(node.getOperationType());
+        return null;
+    }
+
+    /** Combines the top two elements of the stack (left below right) by the operation. */
+    private void operate(Operation operation) {
+        switch (operation) {
             case EQUALS -> func.getInstructions().add(new Equals());
             case NOT_EQUALS -> func.getInstructions().add(new NotEquals());
-            default -> func.getInstructions().add(new BinaryOperation(node.getOperationType()));
+            default -> func.getInstructions().add(new BinaryOperation(operation));
         }
         stackShrinks();
-        return null;
     }
 
 
@@ -901,17 +906,60 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitAssign(TCAssignTree node, Void unused) {
+        // the parts of the target are evaluated once, from left to right and before the value
         if (node.left instanceof TCContainerAccessTree access) {
-            // container[key] = value: evaluated from left to right
+            // container[key] = value
             scan(access.container, null);
             scan(access.key, null);
-            scan(node.right, null);
+            if (node.operation != null) {
+                // container[key] op= value: [container, key] -> [container, key, container[key] op value]
+                newLine(access);
+                func.getInstructions().add(new Dup2());
+                stackGrows(2);
+                func.getInstructions().add(new ContainerRead());
+                stackShrinks();
+                scan(node.right, null);
+                newLine(node);
+                operate(node.operation);
+            }
+            else {
+                scan(node.right, null);
+            }
             newLine(access);
             func.getInstructions().add(new ContainerWrite());
             stackShrinks(3);
             return null;
         }
-        scan(node.right, null);
+
+        if (node.operation != null && node.left instanceof TCMemberAccessTree access
+                && !(access.expression instanceof ThisTree && access.sym != null)) {
+            // object.member op= value: [object] -> [object.member op value, object]
+            int name = PoolPutter.putUtf8(context, access.getMemberName());
+            scan(access.expression, null);
+            func.getInstructions().add(new Dup());
+            stackGrows();
+            newLine(access);
+            func.getInstructions().add(new LoadExternal(name));
+            scan(node.right, null);
+            newLine(node);
+            operate(node.operation);
+            func.getInstructions().add(new Swap());
+            newLine(access);
+            func.getInstructions().add(new StoreExternal(name));
+            stackShrinks(2);
+            return null;
+        }
+
+        if (node.operation != null) {
+            // variables, members of this and super: loading them has no side effects
+            scan(node.left, null);
+            scan(node.right, null);
+            newLine(node);
+            operate(node.operation);
+        }
+        else {
+            scan(node.right, null);
+        }
         node.left.accept(new AssignGenerator(this, context, func), null);
         return null;
     }
