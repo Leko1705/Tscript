@@ -8,15 +8,30 @@ Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.
 folders `lib/` (builtins) and `packages/` (installed packages), and in the optional directories of
 `TSCRIPT_PATH` can be imported and included by every project, Python style:
 ```javascript
-import regex;          # ~/.tscript/packages/regex/__init__.tscript
-import regex.foo;      # ~/.tscript/packages/regex/foo.tscript
-include "colors";      # ~/.tscript/packages/colors.tscript (the extension is optional)
+import geometry;      # ~/.tscript/packages/geometry/__init__.tscript
+import geometry.foo;  # ~/.tscript/packages/geometry/foo.tscript
+include "colors";     # ~/.tscript/packages/colors.tscript (the extension is optional)
 ```
 Packages bring their natives in jars, registered by a `NativeModule` service instead of a
-project file. The builtin modules (`tdk/`, e.g. `std`) are packed into the runtime, so projects
+project file. The builtin modules (`tdk/`, e.g. `threading`, see [the standard modules](docs/standard_modules.md)) are packed into the runtime, so projects
 need no `package` line for them, and the install scripts of a release (`install.sh`, `install.ps1`) install
 Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PATH`. See
 [library roots](hotwo/library_roots.md) and [installing Tscript](hotwo/installing.md).
+
+### Standard modules
+The builtin modules (the tdk) cover the everyday needs of a program, each documented with doc
+strings that the IDE shows:
+`arrays`, `collections` (`Stack`, `Queue`, `Set`, `PriorityQueue`, `Counter`), `strings`, `regex`,
+`json`, `files`, `system`, `net`, `time`, `threading`, `random`, `numbers`, `testing`, `bits`,
+`typing` and the bridge to Java, `java`.
+```javascript
+import json;
+from collections import Counter;
+
+var words = Counter("to be or not to be".split(" "));
+print(json.stringify(words.toDictionary()));   # {"to":2,"be":2,"or":1,"not":1}
+```
+See [the standard modules](docs/standard_modules.md).
 
 ### The project file tscript.toml
 A project is described by a `tscript.toml` (paths relative to it), like Python's
@@ -27,7 +42,7 @@ name = "tetris"
 version = "0.1.0"
 
 [dependencies]
-regex = "1.2"                   # an installed package
+geometry = "1.2"                # an installed package
 mylib = { path = "../mylib" }   # a project in a directory
 
 [run]
@@ -179,9 +194,9 @@ function area(width: Integer | Real, height: Integer | Real = 1): Real {
     return width * height;
 }
 var name: String | Null = null;
-var f = function(x: Integer): std.Thread { ... };
+var f = function(x: Integer): threading.Thread { ... };
 ```
-A hint is a type name, possibly qualified (`std.Thread`), or a union of type
+A hint is a type name, possibly qualified (`threading.Thread`), or a union of type
 names (`Integer | Null`). `Any` allows every type, a union containing `Any`
 is `Any`. The compiler only checks the syntax of hints: they are not part of
 the bytecode and not checked at runtime. IDEs use them for their type

@@ -95,7 +95,7 @@ is only used when the library itself is run.
 
 The sources of a dependency of a path are compiled with the project (without style checks).
 A dependency with a version must be installed: its module or package is looked up in the
-[library roots](library_roots.md); the builtin modules (e.g. `std`) need no entry. The package
+[library roots](library_roots.md); the builtin modules (e.g. `threading`) need no entry. The package
 manager will install them (`tscript install`) and check the versions; it keeps the project files
 of the installed packages in `TSCRIPT_HOME/packages/.installed/<name>/tscript.toml`.
 

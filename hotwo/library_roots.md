@@ -6,7 +6,7 @@ its standard library and `site-packages`, the Tscript home directory has two of 
 
 ```
 $TSCRIPT_HOME/              default: ~/.tscript
-  lib/                      builtin modules, shipped with Tscript (e.g. std.tscript)
+  lib/                      builtin modules, shipped with Tscript (e.g. threading.tscript)
   packages/                 installed packages
   storage.json              the storage of save/load (no library root; -Dtscript.storage=<file> to move it)
 ```
@@ -31,29 +31,29 @@ file `__init__.tscript`:
 
 ```
 $TSCRIPT_HOME/packages/       (the same in lib/ and in the directories of TSCRIPT_PATH)
-  colors.tscript              module colors          import colors;        include "colors";
+  colors.tscript              module colors             import colors;              include "colors";
   colors.jar                  natives of colors (optional)
-  regex/
-    __init__.tscript          module regex           import regex;         include "regex";
-    regex.tscript             module regex.regex     import regex.regex;   include "regex/regex";
-    foo.tscript               module regex.foo       import regex.foo;     include "regex/foo";
+  geometry/
+    __init__.tscript          module geometry           import geometry;            include "geometry";
+    geometry.tscript          module geometry.geometry  import geometry.geometry;   include "geometry/geometry";
+    foo.tscript               module geometry.foo       import geometry.foo;        include "geometry/foo";
     re/
-      __init__.tscript        module regex.re        import regex.re;      include "regex/re";
-      bar.tscript             module regex.re.bar    import regex.re.bar;  include "regex/re/bar";
+      __init__.tscript        module geometry.re        import geometry.re;         include "geometry/re";
+      bar.tscript             module geometry.re.bar    import geometry.re.bar;     include "geometry/re/bar";
     bin/
-      regex.jar               natives of the package regex (any *.jar in the package folder)
+      geometry.jar            natives of the package geometry (any *.jar in the package folder)
 ```
 
 - `x.tscript` is module `x`, `x/__init__.tscript` is module `x` too: a root must not have both
   (that is reported as an error).
-- `__init__` is never part of a name: `import regex.__init__;` does not work.
-- A folder without `__init__.tscript` only groups files: `import regex.re.bar;` works, but
-  `import regex.re;` does not.
+- `__init__` is never part of a name: `import geometry.__init__;` does not work.
+- A folder without `__init__.tscript` only groups files: `import geometry.re.bar;` works, but
+  `import geometry.re;` does not.
 - A file is named after its location; there is no `module` declaration (a `module x;` line is a
   compile error). The source directories of a project follow the same rule.
-- As always, `import a.b;` binds the name `b`: `import regex.foo;` is used as `foo.name()`.
+- As always, `import a.b;` binds the name `b`: `import geometry.foo;` is used as `foo.name()`.
   `import a.b.c;` imports the longest prefix that is a module and loads the rest as members, so
-  `import std.Thread;` still imports the member `Thread` of the module `std`.
+  `import threading.Thread;` still imports the member `Thread` of the module `threading`.
 
 
 ## Search order
@@ -67,8 +67,8 @@ wins:
 4. `$TSCRIPT_HOME/lib` (builtins)
 5. `$TSCRIPT_HOME/packages` (installed)
 6. `TSCRIPT_PATH`, in the order of its entries
-7. the builtin modules packed into the runtime (so `std` works without an installation; the IDE
-   plugin uses its own copy, only if no library root has a `std`)
+7. the builtin modules packed into the runtime (so `import threading;` works without an installation;
+   the IDE plugin uses its own copy, only if no library root has a `threading`)
 
 So a project can replace a module of a library root with its own copy, and an installed package
 can not replace a builtin one by accident.
@@ -91,16 +91,16 @@ the same Java library. A jar registers its natives with a `NativeModule` service
 of the `PyInit_<name>` function of a Python extension module):
 
 ```java
-package org.example.regex;
+package org.example.geometry;
 
 import com.tscript.runtime.tni.NativeModule;
 import com.tscript.runtime.tni.NativeRegistry;
 
-public final class RegexNatives implements NativeModule {
+public final class GeometryNatives implements NativeModule {
 
     @Override
     public String module() {
-        return "regex"; // the package (or one of its modules, e.g. "regex.foo")
+        return "geometry"; // the package (or one of its modules, e.g. "geometry.foo")
     }
 
     @Override
@@ -115,18 +115,18 @@ and lists the class in the file `META-INF/services/com.tscript.runtime.tni.Nativ
 jar:
 
 ```
-org.example.regex.RegexNatives
+org.example.geometry.GeometryNatives
 ```
 
 Compile the jar against the Tscript runtime, but do not put the runtime into it (`compileOnly`
 in Gradle, `provided` in Maven).
 
 The natives of a package belong to the package: a `native function matches(pattern, text);` in
-`regex/foo.tscript` uses the implementation registered for `regex.foo` or `regex`, and two
+`geometry/foo.tscript` uses the implementation registered for `geometry.foo` or `geometry`, and two
 packages may both have a native called `matches`. The natives of library files that a module
 includes are those of their packages.
 
-The natives of `std` are part of the runtime, so the tdk needs no project files for them. The
+The natives of the builtin modules (e.g. `threading` and `java`) are part of the runtime, so the tdk needs no project files for them. The
 natives of a project itself are jars in `natives` of its `tscript.toml`.
 
 
@@ -137,14 +137,17 @@ The builtin modules are the folder [`tdk/`](../tdk) of the repository, laid out 
 
 ```
 tdk/
-  std.tscript                 import std;
-  collections/                a builtin package
-    __init__.tscript          import collections;
-    sorting.tscript           import collections.sorting;
+  threading.tscript           import threading;
+  time.tscript                import time;
+  collections.tscript         import collections;
+  ...
 ```
 
+A builtin can also be a package folder with an `__init__.tscript`, like the packages above. All
+builtin modules are described in [the standard modules](../docs/standard_modules.md).
+
 To add a builtin, put a module or package folder into `tdk/`. Its natives belong into the runtime,
-like those of `std` (`StdNatives`): a `NativeModule` in `src/main/java` and a line in
+like those of `threading` (`ThreadingNatives`): a `NativeModule` in `src/main/java` and a line in
 `src/main/resources/META-INF/services/com.tscript.runtime.tni.NativeModule`. They are part of the
 runtime jar then; a jar in the package folder works as well.
 
@@ -184,7 +187,7 @@ is set.
 The IntelliJ plugin uses the `TSCRIPT_HOME` (default `~/.tscript`) and `TSCRIPT_PATH` of the
 IDE's environment (or `-Dtscript.home=...` and `-Dtscript.path=...` in the IDE's VM options): the
 roots are shown under *External Libraries*, their modules are resolved and completed, and
-programs run with them. If `$TSCRIPT_HOME/lib` has a `std`, it replaces the bundled tdk.
+programs run with them. If `$TSCRIPT_HOME/lib` has a `threading`, it replaces the bundled tdk.
 
 Note that an IDE started from the desktop (instead of a terminal) often does not see variables
 set in shell profiles; with the default home `~/.tscript` no variable is needed, else use the VM
