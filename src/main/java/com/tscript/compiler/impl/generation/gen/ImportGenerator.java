@@ -20,7 +20,7 @@ public class ImportGenerator extends TCTreeScanner<FunctionGenerator, Void> {
         generator.newLine(node);
 
         // the whole chain: the runtime imports the longest prefix that is a module (e.g. the
-        // module regex.foo) and loads the rest as members of it (e.g. std.Thread)
+        // module regex.foo) and loads the rest as members of it (e.g. threading.Thread)
         String name = node.accessChain.get(node.accessChain.size() - 1);
         generator.func.getInstructions().add(new Import(PoolPutter.putUtf8(context, String.join(".", node.accessChain))));
         generator.stackGrows();

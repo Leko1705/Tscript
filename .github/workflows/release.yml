@@ -63,7 +63,7 @@ jobs:
             --archive "build/distributions/tscript-${{ matrix.platform }}.tar.gz"
           "$TSCRIPT_HOME/bin/tscript" --version
           mkdir -p "$RUNNER_TEMP/hello/src" && cd "$RUNNER_TEMP/hello"
-          printf 'import std;\nprint("hello from tscript");\n' > src/main.tscript
+          printf 'import threading;\nprint("hello from tscript");\n' > src/main.tscript
           printf '[run]\nmain = "main"\n' > tscript.toml
           test "$("$TSCRIPT_HOME/bin/tscript" run)" = "hello from tscript"
 
@@ -79,7 +79,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $project = Join-Path $env:RUNNER_TEMP 'hello'
           New-Item -ItemType Directory -Force (Join-Path $project 'src') | Out-Null
-          Set-Content (Join-Path $project 'src\main.tscript') "import std;`nprint(`"hello from tscript`");"
+          Set-Content (Join-Path $project 'src\main.tscript') "import threading;`nprint(`"hello from tscript`");"
           Set-Content (Join-Path $project 'tscript.toml') "[run]`nmain = `"main`""
           Push-Location $project
           $output = & $tscript run

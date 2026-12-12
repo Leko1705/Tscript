@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Finds {@link NativeModule}s: the builtin ones of the runtime (e.g. of {@code std}) and the
+ * Finds {@link NativeModule}s: the builtin ones of the runtime (e.g. of {@code threading}) and the
  * ones in the jars of library packages.
  */
 public final class NativeModules {

@@ -70,15 +70,15 @@ public class LibraryRootsTest {
 
     @Test
     public void packagesAndTheirModules() throws Exception {
-        write(path, "regex/__init__.tscript", "function name() { return \"regex\"; }\n");
-        write(path, "regex/foo.tscript", "function name() { return \"regex.foo\"; }\n");
-        write(path, "regex/re/bar.tscript", "function name() { return \"regex.re.bar\"; }\n");
-        Assertions.assertEquals("regex\nregex.foo\nregex.re.bar\nregex.foo\nexit code: 0\n", run("""
-                import regex;
-                import regex.foo;
-                from regex.re import bar;
-                from regex.foo import name;
-                print(regex.name());
+        write(path, "geometry/__init__.tscript", "function name() { return \"geometry\"; }\n");
+        write(path, "geometry/foo.tscript", "function name() { return \"geometry.foo\"; }\n");
+        write(path, "geometry/re/bar.tscript", "function name() { return \"geometry.re.bar\"; }\n");
+        Assertions.assertEquals("geometry\ngeometry.foo\ngeometry.re.bar\ngeometry.foo\nexit code: 0\n", run("""
+                import geometry;
+                import geometry.foo;
+                from geometry.re import bar;
+                from geometry.foo import name;
+                print(geometry.name());
                 print(foo.name());
                 print(bar.name());
                 print(name());
@@ -87,28 +87,28 @@ public class LibraryRootsTest {
 
     @Test
     public void aModuleNamedLikeItsPackage() throws Exception {
-        // with __init__.tscript as the package's module, regex/regex.tscript is a module of its own
-        write(path, "regex/__init__.tscript", "function name() { return \"regex\"; }\n");
-        write(path, "regex/regex.tscript", "function name() { return \"regex.regex\"; }\n");
-        Assertions.assertEquals("regex.regex\nexit code: 0\n", run("import regex.regex;\nprint(regex.name());\n"));
-        Assertions.assertEquals("regex\nexit code: 0\n", run("import regex;\nprint(regex.name());\n"));
+        // with __init__.tscript as the package's module, geometry/geometry.tscript is a module of its own
+        write(path, "geometry/__init__.tscript", "function name() { return \"geometry\"; }\n");
+        write(path, "geometry/geometry.tscript", "function name() { return \"geometry.geometry\"; }\n");
+        Assertions.assertEquals("geometry.geometry\nexit code: 0\n", run("import geometry.geometry;\nprint(geometry.name());\n"));
+        Assertions.assertEquals("geometry\nexit code: 0\n", run("import geometry;\nprint(geometry.name());\n"));
     }
 
     @Test
     public void initIsNoModuleName() throws Exception {
-        write(path, "regex/__init__.tscript", "function name() { return \"regex\"; }\n");
-        String output = run("import regex.__init__;\n");
-        // regex is imported, but __init__ is no name of a module (nor a member of regex)
+        write(path, "geometry/__init__.tscript", "function name() { return \"geometry\"; }\n");
+        String output = run("import geometry.__init__;\n");
+        // geometry is imported, but __init__ is no name of a module (nor a member of geometry)
         Assertions.assertTrue(output.contains("no member '__init__'"), output);
         Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
     }
 
     @Test
     public void folderWithoutInitIsNoModule() throws Exception {
-        write(path, "regex/re/bar.tscript", "function name() { return \"bar\"; }\n");
-        Assertions.assertEquals("bar\nexit code: 0\n", run("import regex.re.bar;\nprint(bar.name());\n"));
-        String output = run("import regex.re;\n");
-        Assertions.assertTrue(output.contains("can not find module 'regex.re'"), output);
+        write(path, "geometry/re/bar.tscript", "function name() { return \"bar\"; }\n");
+        Assertions.assertEquals("bar\nexit code: 0\n", run("import geometry.re.bar;\nprint(bar.name());\n"));
+        String output = run("import geometry.re;\n");
+        Assertions.assertTrue(output.contains("can not find module 'geometry.re'"), output);
     }
 
     @Test
@@ -184,17 +184,17 @@ public class LibraryRootsTest {
 
     @Test
     public void ambiguousModule() throws Exception {
-        write(path, "regex.tscript", "function a() {}\n");
-        write(path, "regex/__init__.tscript", "function b() {}\n");
-        String output = run("import regex;\n");
-        Assertions.assertTrue(output.contains("'regex' is ambiguous"), output);
+        write(path, "geometry.tscript", "function a() {}\n");
+        write(path, "geometry/__init__.tscript", "function b() {}\n");
+        String output = run("import geometry;\n");
+        Assertions.assertTrue(output.contains("'geometry' is ambiguous"), output);
         Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
     }
 
     @Test
     public void moduleDeclarationIsACompileError() throws Exception {
-        write(path, "regex/foo.tscript", "module regex.foo;\nfunction a() {}\n");
-        String output = run("import regex.foo;\n");
+        write(path, "geometry/foo.tscript", "module geometry.foo;\nfunction a() {}\n");
+        String output = run("import geometry.foo;\n");
         Assertions.assertTrue(output.contains("module declarations were removed") && output.contains("foo.tscript"), output);
         Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
     }
@@ -210,11 +210,11 @@ public class LibraryRootsTest {
     @Test
     public void includeFromTheLibraries() throws Exception {
         write(path, "snippets/colors.tscript", "var red = \"#f00\";\n");
-        write(path, "regex/__init__.tscript", "function matches() { return \"regex\"; }\n");
+        write(path, "geometry/__init__.tscript", "function matches() { return \"geometry\"; }\n");
         write(path, "tools.tscript", "function tool() { return \"tool\"; }\n");
-        Assertions.assertEquals("#f00\nregex\ntool\nexit code: 0\n", run("""
+        Assertions.assertEquals("#f00\ngeometry\ntool\nexit code: 0\n", run("""
                 include "snippets/colors";
-                include "regex";
+                include "geometry";
                 include "tools.tscript";
                 print(red);
                 print(matches());
@@ -283,10 +283,10 @@ public class LibraryRootsTest {
     }
 
     @Test
-    public void stdFromTscriptHomeUsesTheBuiltinNatives() throws Exception {
-        Files.copy(Path.of("tdk/std.tscript"), home.resolve("std.tscript"));
+    public void tdkFromTscriptHomeUsesTheBuiltinNatives() throws Exception {
+        Files.copy(Path.of("tdk/threading.tscript"), home.resolve("threading.tscript"));
         Assertions.assertEquals("in thread\nexit code: 0\n", run("""
-                import std.Thread;
+                import threading.Thread;
                 var t = Thread(function() { print("in thread"); });
                 t.start();
                 """));
@@ -389,14 +389,14 @@ public class LibraryRootsTest {
 
     @Test
     public void theRuntimeBringsItsTdk() throws Exception {
-        Assertions.assertTrue(com.tscript.library.BundledTdk.files().contains("std.tscript"));
+        Assertions.assertTrue(com.tscript.library.BundledTdk.files().contains("threading.tscript"));
         Path extracted = com.tscript.library.BundledTdk.extracted();
         Assertions.assertNotNull(extracted);
         Assertions.assertEquals(extracted, TscriptLibraries.fromEnvironment().roots().get(TscriptLibraries.fromEnvironment().roots().size() - 1),
                 "the bundled tdk is the last root");
-        // std without a package line and without an installation
+        // the tdk without a package line and without an installation
         Assertions.assertEquals("in thread\nexit code: 0\n", run("""
-                import std.Thread;
+                import threading.Thread;
                 var t = Thread(function() { print("in thread"); });
                 t.start();
                 """));
@@ -404,8 +404,8 @@ public class LibraryRootsTest {
 
     @Test
     public void installedBuiltinsComeBeforeTheBundledOnes() throws Exception {
-        write(home, "std.tscript", "function where() { return \"installed\"; }\n");
-        Assertions.assertEquals("installed\nexit code: 0\n", run("import std;\nprint(std.where());\n"));
+        write(home, "time.tscript", "function where() { return \"installed\"; }\n");
+        Assertions.assertEquals("installed\nexit code: 0\n", run("import time;\nprint(time.where());\n"));
     }
 
     @Test
@@ -419,7 +419,7 @@ public class LibraryRootsTest {
         com.tscript.cli.Installer.install(tscriptHome, jar, new java.io.PrintStream(log, true));
 
         Assertions.assertEquals("a jar", Files.readString(tscriptHome.resolve("runtime/tscript.jar")));
-        Assertions.assertTrue(Files.isRegularFile(home.resolve("std.tscript")));
+        Assertions.assertTrue(Files.isRegularFile(home.resolve("threading.tscript")));
         Assertions.assertTrue(Files.isRegularFile(home.resolve("VERSION")));
         Assertions.assertFalse(Files.exists(home.resolve("removed.tscript")), "lib is replaced");
         Assertions.assertTrue(Files.isRegularFile(packages.resolve("json/__init__.tscript")), "packages are kept");

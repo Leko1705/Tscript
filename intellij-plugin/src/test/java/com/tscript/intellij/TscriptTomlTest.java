@@ -172,7 +172,7 @@ public class TscriptTomlTest extends BasePlatformTestCase {
         com.intellij.codeInsight.lookup.LookupElement[] elements = myFixture.completeBasic();
         List<String> lookups = myFixture.getLookupElementStrings();
         assertNotNull(lookups);
-        assertContainsElements(lookups, "regex", "maths", "std");
+        assertContainsElements(lookups, "regex", "maths", "threading");
         assertDoesntContain(lookups, "colors", "empty", ".installed", "__init__");
         for (com.intellij.codeInsight.lookup.LookupElement element : elements) {
             com.intellij.codeInsight.lookup.LookupElementPresentation presentation = new com.intellij.codeInsight.lookup.LookupElementPresentation();
@@ -248,8 +248,8 @@ public class TscriptTomlTest extends BasePlatformTestCase {
     public void testOwnTdkOfAPathDependency() throws Exception {
         Path dir = Files.createTempDirectory("tscript-toml-tdk");
         Files.createDirectories(dir.resolve("mytdk"));
-        Files.writeString(dir.resolve("mytdk/std.tscript"), "");
-        Files.writeString(dir.resolve("tscript.toml"), "[dependencies]\nstd = { path = \"mytdk\" }\n");
+        Files.writeString(dir.resolve("mytdk/threading.tscript"), "");
+        Files.writeString(dir.resolve("tscript.toml"), "[dependencies]\nmytdk = { path = \"mytdk\" }\n");
         assertTrue(TscriptTdk.hasOwnTdk(dir.resolve("tscript.toml"), null));
     }
 

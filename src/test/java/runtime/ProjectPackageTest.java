@@ -16,7 +16,7 @@ public class ProjectPackageTest {
     public void packagesCanBeAddedToAProjectFile() throws Exception {
         ProjectFile project = TestProjects.create(Map.of("main.tscript", """
 
-                import std.Thread;
+                import threading.Thread;
                 var t = Thread(function() { print("in thread"); });
                 t.start();
                 """));
@@ -27,7 +27,7 @@ public class ProjectPackageTest {
     @Test
     public void currentThreadIsTheThreadObject() throws Exception {
         ProjectFile project = TestProjects.create(Map.of("main.tscript", """
-                from std import Thread;
+                from threading import Thread;
                 var x = Thread(function() {
                     print(x == Thread.currentThread());
                     print(same(x, Thread.currentThread()));

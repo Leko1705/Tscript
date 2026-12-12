@@ -8,7 +8,7 @@ import java.util.StringJoiner;
 /**
  * An optional type hint of a parameter or of the result of a function:
  * {@code function f(x: Integer | Null): String}. The alternatives are (possibly qualified) type
- * names, e.g. {@code std.Thread}; {@code Any} stands for every type, a union containing it is
+ * names, e.g. {@code threading.Thread}; {@code Any} stands for every type, a union containing it is
  * {@code Any}.
  * <p>
  * Type hints are documentation and the source of the type analysis of tools (IDEs); the

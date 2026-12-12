@@ -590,7 +590,7 @@ public class BaseInterpreter implements Interpreter {
     @Override
     public void importModule(byte b1, byte b2) {
         // 'import a.b.c': the longest prefix that is a module (a.b.c, a.b or a), the rest are
-        // members of it (e.g. 'import std.Thread', 'import regex.foo')
+        // members of it (e.g. 'import threading.Thread', 'import regex.foo')
         String[] chain = getUtf8Constant(b1, b2).split("[.]");
         File[] rootPaths = thread.getVM().getRootPaths();
         ModuleLoader loader = thread.getVM().getSharedModuleLoader();

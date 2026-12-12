@@ -58,8 +58,8 @@ public class ProjectFile {
 
     /**
      * Adds a package (a directory like the Tscript Development Kit): the directory is a source
-     * directory (its modules are named after their path in it, {@code tdk/std.tscript} is
-     * {@code std}), and the directories of its compiled modules are roots.
+     * directory (its modules are named after their path in it, {@code tdk/threading.tscript} is
+     * {@code threading}), and the directories of its compiled modules are roots.
      */
     static void addPackage(ProjectFile projectFile, String dirName) throws Exception {
         if (!Files.isDirectory(Path.of(dirName))) throw new Exception("package directory " + dirName + " does not exist");

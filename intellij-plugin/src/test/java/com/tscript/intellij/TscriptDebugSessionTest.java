@@ -60,7 +60,7 @@ public class TscriptDebugSessionTest extends BasePlatformTestCase {
         Files.writeString(dir.resolve("src/test.tscript"), """
 
 
-                import std.Thread;
+                import threading.Thread;
 
                 var x = Thread(function(){});
                 var z = 4;

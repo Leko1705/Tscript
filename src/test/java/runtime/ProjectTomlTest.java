@@ -202,7 +202,7 @@ public class ProjectTomlTest {
         Path toml = write(app, "tscript.toml", """
                 [dependencies]
                 regex = "1.2"
-                std = "*"
+                threading = "*"
 
                 [run]
                 main = "main"

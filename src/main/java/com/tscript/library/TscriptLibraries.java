@@ -17,7 +17,7 @@ import java.util.stream.Stream;
  * The library roots: directories with modules and packages that every project can import or
  * include, like the standard library and the {@code site-packages} of Python. In search order:
  * <ol>
- *     <li>{@code $TSCRIPT_HOME/lib}: the builtin modules, shipped with Tscript (e.g. {@code std})</li>
+ *     <li>{@code $TSCRIPT_HOME/lib}: the builtin modules, shipped with Tscript (e.g. {@code threading})</li>
  *     <li>{@code $TSCRIPT_HOME/packages}: installed packages</li>
  *     <li>{@code $TSCRIPT_PATH}: optional further directories (e.g. packages under development),
  *     separated by {@link File#pathSeparator} ({@code :} or {@code ;} on Windows)</li>

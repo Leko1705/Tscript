@@ -40,7 +40,7 @@ public class TscriptRunTest extends BasePlatformTestCase {
     public void testRunTscriptToml() throws Exception {
         java.nio.file.Path root = java.nio.file.Files.createTempDirectory("tscript-run-toml");
         java.nio.file.Files.createDirectories(root.resolve("src"));
-        java.nio.file.Files.writeString(root.resolve("src/main.tscript"), "import std.Thread;\nprint(\"toml \" + (1 + 1));\n");
+        java.nio.file.Files.writeString(root.resolve("src/main.tscript"), "import threading.Thread;\nprint(\"toml \" + (1 + 1));\n");
         java.nio.file.Files.writeString(root.resolve("tscript.toml"), "[run]\nmain = \"main\"\n");
         RunnerAndConfigurationSettings settings = RunManager.getInstance(getProject())
                 .createConfiguration("toml", TscriptRunConfigurationType.getInstance().getFactory());

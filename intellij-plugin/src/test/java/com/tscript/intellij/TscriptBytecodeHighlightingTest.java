@@ -91,9 +91,9 @@ public class TscriptBytecodeHighlightingTest extends BasePlatformTestCase {
 
     /** The editor relexes from tokens with the initial state; this must give the same tokens. */
     public void testRestartOnRealFile() throws Exception {
-        Path std = Path.of(System.getProperty("user.dir")).resolveSibling("exampleProject/out/inspect/std.tscripti");
-        if (!Files.exists(std)) return;
-        String text = Files.readString(std);
+        Path inspected = Path.of(System.getProperty("user.dir")).resolveSibling("exampleProject/out/inspect/tetris.tscripti");
+        if (!Files.exists(inspected)) return;
+        String text = Files.readString(inspected);
         List<Token> all = lex(text, 0, 0);
         assertEquals(text, String.join("", all.stream().map(Token::text).toList()));
         assertFalse(all.stream().anyMatch(t -> t.type() == null));
