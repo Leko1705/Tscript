@@ -464,6 +464,9 @@ Apart from the extensions above, programs behave as in the
 - a namespace can be declared more than once in the same scope; its members are merged
 - a block can declare a variable with the name of a variable outside of it (`var a = 1; { var a = 2; }`),
   but not with the name of a parameter of its function
+- a namespace can contain statements (`namespace N { for var i in 0:3 do print(i); }`); they run
+  with the initializers when the namespace is initialized, which is before the statements of the
+  program (as the namespace itself)
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and

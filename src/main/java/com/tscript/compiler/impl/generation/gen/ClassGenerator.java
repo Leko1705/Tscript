@@ -99,8 +99,14 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             clazz.superIndex = superSym.classIndex;
         }
 
-        for (TCTree member : handled.members)
-            member.accept(this);
+        for (TCTree member : handled.members) {
+            if (isNamespaceStatement(member)) {
+                // a statement of a namespace runs in its static block, in order with the initializers
+                FunctionGenerator staticBlock = staticBlock(member);
+                staticBlock.scan(member, null);
+            }
+            else member.accept(this);
+        }
 
         return complete();
     }
@@ -412,6 +418,12 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
         else {
             clazz.instanceMembers.add(member);
         }
+    }
+
+    private static boolean isNamespaceStatement(TCTree member) {
+        return member instanceof TCStatementTree
+                && !(member instanceof TCDefinitionTree)
+                && !(member instanceof TCVarDefsTree);
     }
 
     private FunctionGenerator staticBlock(Tree tree){

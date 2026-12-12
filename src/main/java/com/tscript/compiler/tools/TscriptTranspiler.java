@@ -231,7 +231,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitClass(ClassTree node, StringBuilder stringBuilder) {
-        scan(node.getModifiers(), stringBuilder);
+        writeVisibilityAndAbstract(node.getModifiers(), stringBuilder);
         stringBuilder.append("class ").append(node.getName());
 
         if (node.getSuper() != null && !node.getSuper().isEmpty()) {
@@ -240,9 +240,12 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         }
         stringBuilder.append("{");
 
+        boolean outerNamespace = inNamespace;
+        inNamespace = false;
         for (Tree member : node.getMembers()) {
             scan(member, stringBuilder);
         }
+        inNamespace = outerNamespace;
 
         stringBuilder.append("} ");
         return null;
@@ -571,6 +574,18 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         return null;
     }
 
+    /** Whether the members written are the members of a namespace (they are static without the modifier). */
+    private boolean inNamespace;
+
+    /** The modifiers of classes and namespaces, which are static if nested but can not be declared static. */
+    private void writeVisibilityAndAbstract(ModifiersTree node, StringBuilder stringBuilder) {
+        for (Modifier modifier : node.getFlags()) {
+            if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
+        }
+        if (!webVersion && node.getFlags().contains(Modifier.ABSTRACT))
+            stringBuilder.append("abstract ");
+    }
+
     @Override
     public Void visitModifiers(ModifiersTree node, StringBuilder stringBuilder) {
         for (Modifier modifier : node.getFlags()) {
@@ -582,7 +597,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         if (!webVersion && node.getFlags().contains(Modifier.CONSTANT))
             stringBuilder.append("const ");
 
-        if (node.getFlags().contains(Modifier.STATIC))
+        if (!inNamespace && node.getFlags().contains(Modifier.STATIC))
             stringBuilder.append("static ");
 
         if (!webVersion) {
@@ -601,10 +616,14 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitNamespace(NamespaceTree node, StringBuilder stringBuilder) {
-        scan(node.getModifiers(), stringBuilder);
+        writeVisibilityAndAbstract(node.getModifiers(), stringBuilder);
         stringBuilder.append("namespace ").append(node.getName()).append("{");
+        boolean outerNamespace = inNamespace;
+        inNamespace = true;
         scan(node.getDefinitions(), stringBuilder);
         scan(node.getStatements(), stringBuilder);
+        inNamespace = outerNamespace;
+        stringBuilder.append("} ");
         return null;
     }
 
@@ -627,7 +646,8 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         for (Modifier modifier : node.getModifiers().getFlags()) {
             if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
         }
-        if (node.getModifiers().getFlags().contains(Modifier.STATIC)) {
+        // the members of namespaces are static without the modifier
+        if (!inNamespace && node.getModifiers().getFlags().contains(Modifier.STATIC)) {
             stringBuilder.append("static ");
         }
         if (!webVersion && node.getModifiers().getFlags().contains(Modifier.CONSTANT)){
@@ -729,7 +749,8 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         for (Modifier modifier : node.getModifiers().getFlags()) {
             if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
         }
-        if (node.getModifiers().getFlags().contains(Modifier.STATIC)) {
+        // the members of namespaces are static without the modifier
+        if (!inNamespace && node.getModifiers().getFlags().contains(Modifier.STATIC)) {
             stringBuilder.append("static ");
         }
         if (!webVersion && node.getModifiers().getFlags().contains(Modifier.CONSTANT)){

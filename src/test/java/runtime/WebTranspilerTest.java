@@ -113,4 +113,14 @@ public class WebTranspilerTest {
                 print(a.sum()); print(A.count); print(a.x);
                 """);
     }
+
+    @Test
+    public void namespacesKeepTheirStatements() throws IOException {
+        assertSameOutput("""
+                namespace N { var a = 1; for var i in 0:3 do a += i; print(a); function f() { return a; } }
+                print(N.f());
+                class A { public: class B { public: var v = 2; } namespace M { var w = 3; } }
+                print(A.B().v + A.M.w);
+                """);
+    }
 }

@@ -182,6 +182,7 @@ public class SymbolResolver {
             node.scope = new LocalScope(scope);
             int prevNextAddress = nextAddress;
             if (scope.kind == Scope.Kind.GLOBAL) nextAddress = 0;
+            modifiers = Set.of(); // the loop variable is a local variable (also in a namespace)
             super.visitForLoop(node, node.scope);
             nextAddress = prevNextAddress;
             return null;

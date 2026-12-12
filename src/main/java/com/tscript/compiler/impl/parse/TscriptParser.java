@@ -166,8 +166,17 @@ public class TscriptParser implements Parser {
                     else if (token.hasTag(CONST)){
                         def = parseVarDec(Modifier.STATIC, Modifier.CONSTANT);
                     }
-                    else {
+                    else if (token.hasTag(CURVED_CLOSED) || token.hasTag(EOF)) {
                         break;
+                    }
+                    else {
+                        // as in the reference implementation, a namespace can contain statements;
+                        // they run (in order with the initializers) when the namespace is initialized
+                        def = parseStatement();
+                        if (def == null) {
+                            token = lexer.peek();
+                            continue;
+                        }
                     }
                 }
                 definitions.add(def);
