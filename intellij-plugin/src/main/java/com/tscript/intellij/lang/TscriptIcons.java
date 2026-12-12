@@ -18,7 +18,10 @@ public final class TscriptIcons {
     public static final Icon ABSTRACT_CLASS = AllIcons.Nodes.AbstractClass;
     public static final Icon ENUM = AllIcons.Nodes.Enum;
     public static final Icon NAMESPACE = AllIcons.Nodes.Package;
-    public static final Icon MODULE = AllIcons.Nodes.Module;
+    /** A module is a Tscript file: it has the icon of the files. */
+    public static final Icon MODULE = FILE;
+    /** A folder with an {@code __init__.tscript}. */
+    public static final Icon PACKAGE = AllIcons.Nodes.Package;
     public static final Icon FIELD = AllIcons.Nodes.Field;
     public static final Icon CONSTANT = AllIcons.Nodes.Constant;
     public static final Icon VARIABLE = AllIcons.Nodes.Variable;

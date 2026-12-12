@@ -63,7 +63,11 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   `src` of the project file (or a library root, or a folder named `src`) the module is named after
   its path (`src/games/tetris.tscript` is `module games.tetris;`), elsewhere after the file.
   *File | New | Tscript Package* creates a package folder with its own module `__init__.tscript`
-  (`games.levels` creates `games/levels/__init__.tscript` with `module games.levels;`)
+  (`games.levels` creates `games/levels/__init__.tscript` with `module games.levels;`). Package
+  folders (with an `__init__.tscript`) have the package icon in the project view; modules have the
+  Tscript icon in the completion, folders that only group modules the package icon
+- An inspection warns when the module of a file in a source directory does not match its path (e.g.
+  after the file was moved), with a quick fix that changes the declaration (or adds one)
 - A file without `module` declaration is the module named after the file (`main.tscript` is module
   `main`), the same as for the compiler. The name must be a valid module name (letters, digits and `_`)
 - Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the

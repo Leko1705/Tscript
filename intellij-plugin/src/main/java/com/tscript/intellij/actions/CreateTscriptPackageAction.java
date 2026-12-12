@@ -24,13 +24,13 @@ import java.util.List;
 public class CreateTscriptPackageAction extends CreateFileFromTemplateAction implements DumbAware {
 
     public CreateTscriptPackageAction() {
-        super("Tscript Package", "Creates a Tscript package: a folder with an __init__.tscript", TscriptIcons.FILE);
+        super("Tscript Package", "Creates a Tscript package: a folder with an __init__.tscript", TscriptIcons.PACKAGE);
     }
 
     @Override
     protected void buildDialog(@NotNull Project project, @NotNull PsiDirectory directory, CreateFileFromTemplateDialog.@NotNull Builder builder) {
         builder.setTitle("New Tscript Package")
-                .addKind("Tscript package", TscriptIcons.FILE, CreateTscriptFileAction.FILE_TEMPLATE)
+                .addKind("Tscript package", TscriptIcons.PACKAGE, CreateTscriptFileAction.FILE_TEMPLATE)
                 .setValidator(new Validator(directory));
     }
 

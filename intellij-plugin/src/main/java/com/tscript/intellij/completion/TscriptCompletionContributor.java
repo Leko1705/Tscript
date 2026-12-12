@@ -278,16 +278,22 @@ public class TscriptCompletionContributor extends CompletionContributor {
         StringBuilder prefix = new StringBuilder();
         for (int i = 0; i < index; i++) prefix.append(path.get(i).getName()).append('.');
 
-        Set<String> added = new HashSet<>();
+        // the next segments: modules (the Tscript icon), or folders that only hold modules (the package icon)
+        Map<String, Boolean> nextSegments = new LinkedHashMap<>();
         for (String module : TscriptModuleIndex.getAllModuleNames(segment.getProject())) {
             if (!module.startsWith(prefix.toString())) continue;
             String rest = module.substring(prefix.length());
             int dot = rest.indexOf('.');
             String next = dot < 0 ? rest : rest.substring(0, dot);
-            if (!next.isEmpty() && added.add(next)) {
-                result.addElement(LookupElementBuilder.create(next).withIcon(TscriptIcons.MODULE).withTypeText("module", true));
-            }
+            if (!next.isEmpty()) nextSegments.merge(next, dot < 0, Boolean::logicalOr);
         }
+        for (Map.Entry<String, Boolean> next : nextSegments.entrySet()) {
+            boolean isModule = next.getValue();
+            result.addElement(LookupElementBuilder.create(next.getKey())
+                    .withIcon(isModule ? TscriptIcons.MODULE : TscriptIcons.PACKAGE)
+                    .withTypeText(isModule ? "module" : "package", true));
+        }
+        Set<String> added = new HashSet<>(nextSegments.keySet());
         if (index > 0) {
             PsiReference previous = path.get(index - 1).getReference();
             PsiElement container = previous == null ? null : previous.resolve();

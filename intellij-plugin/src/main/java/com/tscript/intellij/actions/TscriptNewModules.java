@@ -101,6 +101,26 @@ public final class TscriptNewModules {
         return String.join(".", segments);
     }
 
+    /**
+     * The module name the location of an existing file gives it: its path in the source directory
+     * ({@code src/games/tetris.tscript} is {@code games.tetris}, {@code src/games/__init__.tscript} is {@code games}),
+     * or null if the file is in no source directory or its path names no module.
+     */
+    public static @Nullable String locationModuleName(@Nullable VirtualFile file) {
+        if (file == null || file.isDirectory() || !file.getName().endsWith(EXTENSION)) return null;
+        VirtualFile parent = file.getParent();
+        List<String> packages = parent == null ? null : packagesOf(parent);
+        if (packages == null) return null;
+        String base = FileUtilRt.getNameWithoutExtension(file.getName());
+        List<String> segments = new ArrayList<>(packages);
+        if (!base.equals(INIT)) segments.add(base);
+        if (segments.isEmpty()) return null;
+        for (String segment : segments) {
+            if (!isModuleSegment(segment)) return null;
+        }
+        return String.join(".", segments);
+    }
+
     /** Whether a name can be one part of a module name. */
     public static boolean isModuleSegment(@Nullable String name) {
         return name != null && !name.equals(INIT) && TscriptLexer.isValidIdentifier(name);
