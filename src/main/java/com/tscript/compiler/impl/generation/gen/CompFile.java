@@ -71,7 +71,8 @@ public class CompFile implements CompiledFile {
         // major version 10: DUP2 and SWAP, compound assignments evaluate their target once
         // major version 11: ROT replaces SWAP, assignments evaluate the value before the target
         // major version 12: classes name their enclosing class (LOAD_STATIC/STORE_STATIC search it)
-        return new Version(0, 12);
+        // major version 13: DISPATCH_INTERNAL (formerly LOAD_ABSTRACT) also for this.m of methods
+        return new Version(0, 13);
     }
 
     @Override

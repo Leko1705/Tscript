@@ -169,8 +169,8 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void loadAbstract(byte b1, byte b2) {
-        interpreter.loadAbstract(b1, b2);
+    public void dispatchInternal(byte b1, byte b2) {
+        interpreter.dispatchInternal(b1, b2);
     }
 
     @Override

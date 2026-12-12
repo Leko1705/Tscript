@@ -511,8 +511,11 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             stackGrows();
             newLine(node);
             String name = node.getMemberName();
-            if (node.sym instanceof Symbol.FunctionSymbol funcSym && funcSym.isAbstract()) {
-                func.getInstructions().add(new LoadAbstract(PoolPutter.putUtf8(context, name)));
+            if (node.sym instanceof Symbol.FunctionSymbol funcSym && !funcSym.isStatic()
+                    && (funcSym.isAbstract() || !funcSym.isPrivate())) {
+                // this.m: the method of the most derived class (an override in a subclass), as in
+                // the reference implementation; a bare m() calls the method of this class
+                func.getInstructions().add(new DispatchInternal(PoolPutter.putUtf8(context, name)));
             }
             else if (node.sym.isStatic()) {
                 func.getInstructions().add(new LoadStatic(PoolPutter.putUtf8(context, name)));
@@ -892,7 +895,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             if (node.sym.kind == Symbol.Kind.FUNCTION){
                 Symbol.FunctionSymbol funcSym = (Symbol.FunctionSymbol) node.sym;
                 if (funcSym.isAbstract()){
-                    func.getInstructions().add(new LoadAbstract(PoolPutter.putUtf8(context, node.name)));
+                    func.getInstructions().add(new DispatchInternal(PoolPutter.putUtf8(context, node.name)));
                     return null;
                 }
             }

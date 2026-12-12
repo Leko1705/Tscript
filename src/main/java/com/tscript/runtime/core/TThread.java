@@ -293,7 +293,7 @@ public class TThread extends Thread implements Environment, NativeObject {
             case STORE_STATIC -> interpreter.storeStatic(instruction[1], instruction[2]);
             case CONTAINER_READ -> interpreter.containerRead();
             case CONTAINER_WRITE -> interpreter.containerWrite();
-            case LOAD_ABSTRACT -> interpreter.loadAbstract(instruction[1], instruction[2]);
+            case DISPATCH_INTERNAL -> interpreter.dispatchInternal(instruction[1], instruction[2]);
             case ADD, SUB, MUL, DIV, IDIV, MOD, POW,
                  AND, OR, XOR,
                  LT, GT, LEQ, GEQ,

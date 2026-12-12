@@ -260,8 +260,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     }
 
     @Override
-    public void writeLoadAbstract(LoadAbstract inst) {
-        writeInst("LOAD_ABSTRACT " + inst.address);
+    public void writeDispatchInternal(DispatchInternal inst) {
+        writeInst("DISPATCH_INTERNAL " + inst.address);
     }
 
     @Override

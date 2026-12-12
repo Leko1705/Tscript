@@ -368,8 +368,8 @@ public class TscriptBytecode
     }
 
     @Override
-    public void writeLoadAbstract(LoadAbstract inst) {
-        write(Opcode.LOAD_ABSTRACT, Conversion.to2Bytes(inst.address));
+    public void writeDispatchInternal(DispatchInternal inst) {
+        write(Opcode.DISPATCH_INTERNAL, Conversion.to2Bytes(inst.address));
     }
 
     @Override

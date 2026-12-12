@@ -872,6 +872,7 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
                 callUtils("storeExternal", "(" + THREAD_DESC + FRAME_DESC + "I" + TOBJECT_DESC
                         + "Ljava/lang/String;Z" + TOBJECT_DESC + ")V");
             }
+            case DISPATCH -> throw new IllegalStateException("methods are not stored by dispatch");
         }
         return null;
     }
@@ -1436,6 +1437,13 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
                 mv.visitLdcInsn(node.name);
                 mv.visitInsn(node.access == MemberAccess.SUPER ? ICONST_1 : ICONST_0);
                 callUtils("loadExternal", "(" + THREAD_DESC + FRAME_DESC + "I" + TOBJECT_DESC + "Ljava/lang/String;Z)" + TOBJECT_DESC);
+            }
+            case DISPATCH -> {
+                loadThreadAndFrame();
+                pushInt(siteOf(node));
+                load(node.getObject(), Repr.OBJ);
+                mv.visitLdcInsn(node.name);
+                callUtils("dispatchInternal", "(" + THREAD_DESC + FRAME_DESC + "I" + TOBJECT_DESC + "Ljava/lang/String;)" + TOBJECT_DESC);
             }
         }
         return null;

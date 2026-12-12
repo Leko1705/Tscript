@@ -445,6 +445,11 @@ Apart from the extensions above, programs behave as in the
   numbers compare by value (`1 == 1.0`), strings and arrays are ordered lexicographically
 - values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
 - `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
+- a method called through `this` (`this.m()`) is the one of the most derived class (an override
+  in a subclass, like a virtual call in Java); a bare `m()` calls the method of the class it is
+  written in, unless it is abstract. Private methods of subclasses do not override. Fields are not
+  dispatched: `this.x` is the field of the class the code is written in (the reference implementation
+  reads a field of the same name of a subclass)
 - static members can be used through an instance (`a.s`, `a.sf()`, `a.s = 5`)
 - a class declared in a class belongs to the class, not to its instances: `A.B()` creates an
   instance of the nested class `B`, which uses the static members of `A` (also private ones)

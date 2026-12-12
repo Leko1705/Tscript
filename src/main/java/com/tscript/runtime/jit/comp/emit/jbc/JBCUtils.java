@@ -317,6 +317,23 @@ public final class JBCUtils {
     }
 
     /**
+     * Loads the method a call through 'this' is dispatched to, like DISPATCH_INTERNAL, reporting
+     * the same errors as the interpreter.
+     * @param owner the owner of the running function
+     */
+    @JITSensitive
+    public static TObject dispatchInternal(TThread thread, ImageFrame frame, int site, TObject owner, String name) {
+        Member member = BaseInterpreter.dispatchedMember(owner, name);
+        if (member == null || member.get() == Null.INSTANCE) {
+            reportError(thread, frame, site, InternalRuntimeErrorMessages.noSuchAbstractImplementationFound(name));
+        }
+        if (!(member.get() instanceof Callable)) {
+            reportError(thread, frame, site, InternalRuntimeErrorMessages.notCallable(member.get()));
+        }
+        return member.get();
+    }
+
+    /**
      * Reads a member by name like LOAD_EXTERNAL (public members) or LOAD_SUPER (protected members,
      * the object is the super object), reporting the same errors as the interpreter.
      */

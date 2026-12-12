@@ -43,7 +43,7 @@ public enum Opcode {
     CONTAINER_READ(0),
     CONTAINER_WRITE(0),
 
-    LOAD_ABSTRACT(2),
+    DISPATCH_INTERNAL(2),
 
     ADD(0), SUB(0), MUL(0), DIV(0), IDIV(0), MOD(0), POW(0),
     AND(0), OR(0), XOR(0), NOT(0),

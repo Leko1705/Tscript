@@ -226,4 +226,19 @@ public class ReferenceCompatibilityTest {
         assertOutput("var n = [[2,1],[1,5],[1,2]]; n.sort(); print(n);", "[[1,2],[1,5],[2,1]]");
         assertOutput("var r = [3, 1.5, 2]; r.sort(function(a, b) { return (a - b) * 0.5; }); print(r);", "[1.5,2,3]");
     }
+
+    @Test
+    public void methodCallsThroughThisAreDispatchedToTheMostDerivedClass() throws IOException {
+        String classes = """
+                class A { public: function who() { return "A"; } function viaName() { return who(); }
+                    function viaThis() { return this.who(); } }
+                class B : A { public: function who() { return "B:" + super.who(); } }
+                class C : B { public: function who() { return "C:" + super.who(); } }
+                class D : A { private: function who() { return "D"; } }
+                """;
+        // a bare name calls the method of the class, this.m the one of the most derived class;
+        // private methods of other classes are not overrides
+        assertOutput(classes + "print([C().viaThis(), B().viaThis(), A().viaThis(), C().viaName(), D().viaThis()]);",
+                "[C:B:A,B:A,A,A,A]");
+    }
 }

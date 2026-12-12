@@ -1191,6 +1191,55 @@ public class Tracer extends InterpreterDecorator {
         super.storeSuper(b1, b2);
     }
 
+    @Override
+    public void dispatchInternal(byte b1, byte b2) {
+        rec(() -> {
+            String name = frame.getModule().getPool().loadName(b1, b2);
+            TObject owner = getCurrentThread().getFrame().getOwner();
+            State state = state();
+            int[] path = dispatchPath(owner, name);
+            if (path == null) {
+                push(builder.loadMember(ownerValue(), MemberAccess.DISPATCH, -1, name));
+                return;
+            }
+            // like a virtual call with an inline cache: the method is resolved while tracing and
+            // read at a fixed index, guarded by the exact types of the complete object and the
+            // super objects walked
+            IRValue complete = builder.completeObject(ownerValue());
+            IRValue holder = holderOf(complete, BaseInterpreter.completeObject(owner), path.length - 1, state);
+            push(builder.loadMember(holder, MemberAccess.FIELD, path[path.length - 1], name));
+        });
+        super.dispatchInternal(b1, b2);
+    }
+
+    /**
+     * Resolves DISPATCH_INTERNAL the way the interpreter does (see
+     * {@link BaseInterpreter#dispatchedMember}).
+     * @return null if the call cannot be specialized, otherwise the path as of {@link #memberPath}
+     * from the complete object
+     */
+    private static int[] dispatchPath(TObject owner, String name) {
+        com.tscript.runtime.typing.Type caller = owner.getType();
+        TObject part = BaseInterpreter.completeObject(owner);
+        int depth = 0;
+        while (part instanceof VirtualObject instance) {
+            Integer index = instance.getType().getInstanceFields().get(name);
+            if (index != null) {
+                Member member = instance.member(index);
+                if (member.getVisibility() != Visibility.PRIVATE || instance.getType() == caller) {
+                    TObject method = member.get();
+                    if (method == com.tscript.runtime.typing.Null.INSTANCE || !(method instanceof Callable)) return null;
+                    int[] path = new int[depth + 1];
+                    path[depth] = index;
+                    return path;
+                }
+            }
+            part = part.getSuper();
+            depth++;
+        }
+        return null;
+    }
+
     /**
      * Records a read of a member by name (with the given access, {@link MemberAccess#EXTERNAL} or
      * {@link MemberAccess#SUPER}). If the object is a class instance, the lookup is done while
@@ -1325,11 +1374,6 @@ public class Tracer extends InterpreterDecorator {
         super.storeStatic(b1, b2);
     }
 
-    @Override
-    public void loadAbstract(byte b1, byte b2) {
-        unsupported("LOAD_ABSTRACT");
-        super.loadAbstract(b1, b2);
-    }
 
     @Override
     public void enterTry(byte b1, byte b2) {

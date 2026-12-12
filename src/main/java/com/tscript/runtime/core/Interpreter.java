@@ -67,7 +67,7 @@ public interface Interpreter extends Environment {
 
     void containerWrite();
 
-    void loadAbstract(byte b1, byte b2);
+    void dispatchInternal(byte b1, byte b2);
 
     void binaryOperation(Opcode opcode);
 

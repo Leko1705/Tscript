@@ -12,7 +12,7 @@ public interface LoadingConstants {
      * DUP2 and SWAP (compound assignments evaluate their target once), version 11 replaces SWAP by
      * ROT (assignments evaluate the value before the target, as in the reference implementation).
      */
-    int MIN_MAJOR_VERSION = 12;
+    int MIN_MAJOR_VERSION = 13;
 
     int
             POOL_TYPE_INT = 0,

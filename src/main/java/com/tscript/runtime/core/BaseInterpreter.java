@@ -301,12 +301,11 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void loadAbstract(byte b1, byte b2) {
+    public void dispatchInternal(byte b1, byte b2) {
         String methodName = getUtf8Constant(b1, b2);
         TObject owner = thread.getFrame().getOwner();
 
-        // the implementation of the most derived class: searched from the complete object upwards
-        Member member = TNIUtils.searchMember(completeObject(owner), methodName);
+        Member member = dispatchedMember(owner, methodName);
 
         if (member == null || member.get() == Null.INSTANCE){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.noSuchAbstractImplementationFound(methodName));
@@ -319,6 +318,24 @@ public class BaseInterpreter implements Interpreter {
         }
 
         thread.push(member.get());
+    }
+
+    /**
+     * The member a method call through 'this' ({@code this.m()}, or {@code m()} for an abstract
+     * method) is dispatched to, like a virtual call in Java: the member of the most derived class,
+     * searched from the complete object upwards. Private members of other classes than the one
+     * of the running method are skipped.
+     * @param owner the owner of the running method (the part of the object of its class)
+     * @return the member or null if there is none
+     */
+    public static Member dispatchedMember(TObject owner, String name) {
+        Type caller = owner.getType();
+        for (TObject part = completeObject(owner); part != null; part = part.getSuper()) {
+            Member member = part.loadMember(name);
+            if (member != null && (member.getVisibility() != Visibility.PRIVATE || part.getType() == caller))
+                return member;
+        }
+        return null;
     }
 
     @Override

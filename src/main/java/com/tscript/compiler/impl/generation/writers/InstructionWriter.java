@@ -44,7 +44,7 @@ public interface InstructionWriter {
 
     void writeLeaveTry(LeaveTry inst);
 
-    void writeLoadAbstract(LoadAbstract inst);
+    void writeDispatchInternal(DispatchInternal inst);
 
     void writeLoadConst(LoadConst inst);
 
