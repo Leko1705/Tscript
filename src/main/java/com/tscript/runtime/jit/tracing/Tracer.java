@@ -850,8 +850,8 @@ public class Tracer extends InterpreterDecorator {
     @Override
     public void containerRead() {
         rec(() -> {
-            IRValue container = popValue();
             IRValue key = popValue();
+            IRValue container = popValue();
             push(builder.containerRead(container, key));
         });
         super.containerRead();
@@ -860,9 +860,9 @@ public class Tracer extends InterpreterDecorator {
     @Override
     public void containerWrite() {
         rec(() -> {
-            IRValue container = popValue();
-            IRValue key = popValue();
             IRValue value = popValue();
+            IRValue key = popValue();
+            IRValue container = popValue();
             builder.containerWrite(container, key, value);
         });
         super.containerWrite();

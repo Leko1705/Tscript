@@ -67,7 +67,8 @@ public class CompFile implements CompiledFile {
         // major version 5: EXTEND has a flags operand, native classes
         // major version 8: arguments and the items of Array and Dictionary literals are pushed
         // from left to right (the last one on top)
-        return new Version(0, 8);
+        // major version 9: CONTAINER_READ and CONTAINER_WRITE take the container below the key
+        return new Version(0, 9);
     }
 
     @Override

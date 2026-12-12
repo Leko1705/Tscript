@@ -448,8 +448,9 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitContainerAccess(TCContainerAccessTree node, Void unused) {
-        scan(node.key, null);
+        // the container is evaluated before the key
         scan(node.container, null);
+        scan(node.key, null);
         newLine(node);
         func.getInstructions().add(new ContainerRead());
         stackShrinks(1);
@@ -900,6 +901,16 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitAssign(TCAssignTree node, Void unused) {
+        if (node.left instanceof TCContainerAccessTree access) {
+            // container[key] = value: evaluated from left to right
+            scan(access.container, null);
+            scan(access.key, null);
+            scan(node.right, null);
+            newLine(access);
+            func.getInstructions().add(new ContainerWrite());
+            stackShrinks(3);
+            return null;
+        }
         scan(node.right, null);
         node.left.accept(new AssignGenerator(this, context, func), null);
         return null;

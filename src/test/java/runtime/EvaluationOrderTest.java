@@ -55,8 +55,41 @@ public class EvaluationOrderTest {
     }
 
     @Test
+    public void theContainerIsEvaluatedBeforeTheKeyAndTheValue() throws IOException {
+        assertPrints("""
+                a
+                1
+                20
+                a
+                0
+                7
+                [7,20]
+                m
+                1
+                0
+                9
+                [[1,2],[9,4]]
+                5
+                0
+                1
+                Integer is not writeable
+                """, """
+
+                var a = [10, 20];
+                var m = [[1, 2], [3, 4]];
+                function f(x) { if x == a then print("a"); else if x == m then print("m"); else print(x); return x; }
+                print(f(a)[f(1)]);
+                f(a)[f(0)] = f(7);
+                print(a);
+                f(m)[f(1)][f(0)] = f(9);
+                print(m);
+                try f(5)[f(0)] = f(1); catch var e do print(e);
+                """);
+    }
+
+    @Test
     public void theOrderHoldsInCompiledLoops() throws IOException {
-        assertPrints("[1,2,1,2]\n[k,v,k,v]\n[3,4,3,4]\n-1434336484\n", """
+        assertPrints("[1,2,1,2]\n[k,v,k,v]\n[3,4,3,4]\n-1434336484\n[704882705,[99998,99999]]\n", """
 
                 var log = [];
                 function f(x) { log.push(x); return x; }
@@ -75,6 +108,10 @@ public class EvaluationOrderTest {
                 var total = 0;
                 for var i in 0:200000 do total += sub3(i % 5, i % 3, i % 7) + i - 4;
                 print(total);
+                var slots = [0, 0];
+                var sum = 0;
+                for var i in 0:100000 do { slots[i % 2] = i; sum += slots[(i + 1) % 2]; }
+                print([sum, slots]);
                 """);
     }
 }

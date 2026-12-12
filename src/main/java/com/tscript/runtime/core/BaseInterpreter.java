@@ -268,12 +268,13 @@ public class BaseInterpreter implements Interpreter {
 
     @Override
     public void containerRead() {
+        // the container is pushed before the key
+        TObject key = thread.pop();
         TObject candidate = thread.pop();
         if (!(candidate instanceof ContainerAccessibleObject accessible)){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.notAccessible(candidate));
             return;
         }
-        TObject key = thread.pop();
         TObject accessed = accessible.readFromContainer(thread, key);
         if (accessed == null)
             return;
@@ -282,14 +283,15 @@ public class BaseInterpreter implements Interpreter {
 
     @Override
     public void containerWrite() {
+        // pushed in the order container, key, value
+        TObject value = thread.pop();
+        TObject key = thread.pop();
         TObject candidate = thread.pop();
 
         if (!(candidate instanceof ContainerWriteableObject writeable)){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.notWriteable(candidate));
             return;
         }
-        TObject key = thread.pop();
-        TObject value = thread.pop();
         writeable.writeToContainer(thread, key, value);
     }
 

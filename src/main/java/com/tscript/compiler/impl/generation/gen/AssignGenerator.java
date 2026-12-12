@@ -93,13 +93,10 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitContainerAccess(TCTree.TCContainerAccessTree node, Void unused) {
-        user.scan(node.key, null);
-        user.scan(node.container, null);
-        dupIfRequireReload();
-        user.newLine(node);
-        func.getInstructions().add(new ContainerWrite());
-        user.stackShrinks(3);
-        return null;
+        // the container and the key are evaluated before the value (see FunctionGenerator.visitAssign)
+        throw new com.tscript.compiler.source.utils.CompileException(
+                "an element of a container can not be assigned in a chain of assignments",
+                node.getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
     }
 
     @Override
