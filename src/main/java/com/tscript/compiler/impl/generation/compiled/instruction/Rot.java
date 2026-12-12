@@ -7,8 +7,11 @@ public class Rot implements Instruction {
 
     public final int depth;
 
+    /** The largest depth (the operand is one byte). */
+    public static final int MAX_DEPTH = 127;
+
     public Rot(int depth) {
-        if (depth < 1 || depth > 127) throw new IllegalArgumentException("depth " + depth);
+        if (depth < 1 || depth > MAX_DEPTH) throw new IllegalArgumentException("depth " + depth);
         this.depth = depth;
     }
 

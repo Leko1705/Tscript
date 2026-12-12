@@ -460,9 +460,18 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         GenUtils.genCall(context, node.arguments, () -> {
             node.called.accept(this, null);
             newLine(node);
-        }, this);
+        }, this, isConstantCallee(node.called));
 
         return null;
+    }
+
+    /** Whether the called expression is a name that always means the same function or class. */
+    private static boolean isConstantCallee(TCExpressionTree called) {
+        if (!(called instanceof TCVariableTree variable) || variable.sym == null) return false;
+        return switch (variable.sym.kind) {
+            case FUNCTION, CLASS, BUILTIN -> true;
+            default -> false;
+        };
     }
 
     @Override

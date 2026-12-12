@@ -249,4 +249,34 @@ public class EvaluationOrderTest {
         assertPrints(expected, program);
         assertPrints(expected, program, "jit = true");
     }
+
+    @Test
+    public void theCalledExpressionIsEvaluatedBeforeTheArguments() throws IOException {
+        // as in the reference implementation
+        String program = """
+                var log = [];
+                function t(x) { log.push(x); return x; }
+                function h(a, b) { log.push("h"); return a; }
+                function getH() { log.push("getH"); return h; }
+                class C { public: var arr; constructor() { arr = [h]; }
+                    function m(a, b) { log.push("m"); return a; } }
+                function obj() { log.push("obj"); return C(); }
+                h(t(1), t(2)); print(log); log = [];
+                getH()(t(1), t(2)); print(log); log = [];
+                obj().m(t(1), t(2)); print(log); log = [];
+                obj().arr[t(0)](t(1), b = t(2)); print(log); log = [];
+                var total = 0;
+                for var i in 0:20000 do total += obj().m(t(i), t(1));
+                print([total, log.size()]);
+                """;
+        String expected = """
+                [1,2,h]
+                [getH,1,2,h]
+                [obj,1,2,m]
+                [obj,0,1,2,h]
+                [199990000,80000]
+                """;
+        assertPrints(expected, program);
+        assertPrints(expected, program, "jit = true");
+    }
 }

@@ -464,7 +464,8 @@ Apart from the extensions above, programs behave as in the
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and
   Dictionary literals (each key before its value), both sides of an operator, and the
-  container before the key in `a[k]`
+  container before the key in `a[k]`; a called expression is evaluated before the arguments
+  (`obj().m(f())` calls `obj` before `f`)
 - an assignment evaluates the value first, then the parts of the target: `a[f()] = g()` and
   `f().x = g()` call `g` before `f`; the target of a compound assignment is evaluated once
   (`a[f()] += 1` calls `f` once)
