@@ -16,6 +16,7 @@
       <li>Inspections: unresolved references, unused variables, missing module declarations</li>
       <li>Highlighting for the readable bytecode (<code>.tscripti</code>)</li>
       <li>Support for project files (<code>tscript.toml</code>) and a run configuration with a bundled Tscript runtime</li>
+      <li>New Tscript files and packages (a folder with an <code>__init__.tscript</code>) start with a module declaration that fits their place in <code>src</code></li>
       <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
       <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
       <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
@@ -151,6 +152,9 @@
     <actions>
         <action id="Tscript.NewFile" class="com.tscript.intellij.actions.CreateTscriptFileAction">
             <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFromTemplate"/>
+        </action>
+        <action id="Tscript.NewPackage" class="com.tscript.intellij.actions.CreateTscriptPackageAction">
+            <add-to-group group-id="NewGroup" anchor="after" relative-to-action="Tscript.NewFile"/>
         </action>
         <action id="Tscript.ToggleWebMode" class="com.tscript.intellij.web.ToggleWebTscriptModeAction"
                 text="web-tscript Mode"

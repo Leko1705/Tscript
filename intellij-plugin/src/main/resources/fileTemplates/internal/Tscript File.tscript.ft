@@ -1,2 +1,2 @@
-module ${NAME};
+module ${MODULE_NAME};
 
