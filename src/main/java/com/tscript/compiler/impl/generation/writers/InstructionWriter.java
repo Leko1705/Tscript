@@ -24,6 +24,10 @@ public interface InstructionWriter {
 
     void writeDup(Dup inst);
 
+    void writeDup2(Dup2 inst);
+
+    void writeSwap(Swap inst);
+
     void writeEnterTry(EnterTry inst);
 
     void writeEquals(Equals inst);

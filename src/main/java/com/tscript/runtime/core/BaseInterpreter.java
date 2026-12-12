@@ -769,6 +769,24 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
+    public void dup2() {
+        TObject top = thread.pop();
+        TObject below = thread.pop();
+        thread.push(below);
+        thread.push(top);
+        thread.push(below);
+        thread.push(top);
+    }
+
+    @Override
+    public void swap() {
+        TObject top = thread.pop();
+        TObject below = thread.pop();
+        thread.push(top);
+        thread.push(below);
+    }
+
+    @Override
     public void extend(byte b1, byte b2, byte flags) {
         TObject what = thread.pop();
         TObject top = thread.pop();

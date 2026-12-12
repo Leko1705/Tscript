@@ -43,7 +43,8 @@ public class LoopAnalysis {
             Opcode.AND, Opcode.OR, Opcode.XOR, Opcode.NOT, Opcode.LT, Opcode.GT, Opcode.LEQ, Opcode.GEQ,
             Opcode.SHL, Opcode.SHR, Opcode.USHR, Opcode.EQUALS, Opcode.NOT_EQUALS, Opcode.NEG, Opcode.POS,
             Opcode.GET_TYPE, Opcode.MAKE_ARRAY, Opcode.MAKE_DICT, Opcode.MAKE_RANGE, Opcode.GOTO,
-            Opcode.BRANCH_IF_TRUE, Opcode.BRANCH_IF_FALSE, Opcode.CALL_INPLACE, Opcode.RETURN, Opcode.DUP);
+            Opcode.BRANCH_IF_TRUE, Opcode.BRANCH_IF_FALSE, Opcode.CALL_INPLACE, Opcode.RETURN, Opcode.DUP,
+            Opcode.DUP2, Opcode.SWAP);
 
     /**
      * @return the number of instructions of the function if it may be inlined (it has no loops and

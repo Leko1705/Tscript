@@ -324,6 +324,16 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
+    public void dup2() {
+        interpreter.dup2();
+    }
+
+    @Override
+    public void swap() {
+        interpreter.swap();
+    }
+
+    @Override
     public void extend(byte b1, byte b2, byte flags) {
         interpreter.extend(b1, b2, flags);
     }

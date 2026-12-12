@@ -8,9 +8,10 @@ public interface LoadingConstants {
      * The oldest supported major bytecode version. Version 3 added the native table
      * (natives declare their parameters in Tscript; LOAD_NATIVE indexes the table). Version 8
      * pushes arguments and the items of Array and Dictionary literals from left to right, version
-     * 9 the container before the key (and the value) of a container access.
+     * 9 the container before the key (and the value) of a container access, version 10 adds
+     * DUP2 and SWAP (compound assignments evaluate their target once).
      */
-    int MIN_MAJOR_VERSION = 9;
+    int MIN_MAJOR_VERSION = 10;
 
     int
             POOL_TYPE_INT = 0,
