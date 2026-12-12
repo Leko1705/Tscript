@@ -107,9 +107,20 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
             stringBuilder.append(" = ");
             scan(node.getRightOperand(), stringBuilder);
         }
-        else if (webVersion && isShift(operation)) {
-            // the web version has no shift operators (and so no shift assignments): x = x << n
-            // (unlike in this implementation, the parts of the target are evaluated twice)
+        else if (webVersion && operation == Operation.SHIFT_AL) {
+            // the web version has no shifts: x <<= n is x *= 2^n (the target is evaluated once)
+            stringBuilder.append(" *= (2^");
+            scan(node.getRightOperand(), stringBuilder);
+            stringBuilder.append(")");
+        }
+        else if (webVersion && operation == Operation.SHIFT_AR) {
+            // x >>= n is x //= 2^n
+            stringBuilder.append(" //= (2^");
+            scan(node.getRightOperand(), stringBuilder);
+            stringBuilder.append(")");
+        }
+        else if (webVersion && operation == Operation.SHIFT_LR) {
+            // only for targets without side effects, see visitExpressionStatement: x = shift(x, n)
             stringBuilder.append(" = ");
             writeOperation(operation, node.getLeftOperand(), node.getRightOperand(), stringBuilder);
         }
@@ -118,10 +129,6 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
             scan(node.getRightOperand(), stringBuilder);
         }
         return null;
-    }
-
-    private static boolean isShift(Operation operation) {
-        return operation == Operation.SHIFT_AL || operation == Operation.SHIFT_AR || operation == Operation.SHIFT_LR;
     }
 
     @Override
@@ -332,9 +339,60 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitExpressionStatement(ExpressionStatementTree node, StringBuilder stringBuilder) {
+        if (webVersion && node.getExpression() instanceof AssignTree assign
+                && assign.getOperationType() == Operation.SHIFT_LR) {
+            writeWebUnsignedShiftAssign(assign, stringBuilder);
+            return null;
+        }
         scan(node.getExpression(), stringBuilder);
         stringBuilder.append(";");
         return null;
+    }
+
+    /**
+     * The web version has neither {@code >>>} nor {@code >>>=}, and the replacing function needs
+     * the old value of the target. So the parts of the target are stored in temporaries first, which
+     * evaluates them once (as here): {@code a[f()] >>>= n} becomes
+     * <pre>{ var t1 = a; var t2 = f(); t1[t2] = tscript_unsignedShiftRight(t1[t2], n); }</pre>
+     * An assignment is always a whole statement, so a block can take its place.
+     */
+    private void writeWebUnsignedShiftAssign(AssignTree assign, StringBuilder stringBuilder) {
+        ExpressionTree target = assign.getLeftOperand();
+        StringBuilder declarations = new StringBuilder();
+        String newTarget;
+        if (target instanceof ContainerAccessTree access) {
+            String container = temporary(access.getContainer(), declarations);
+            String key = temporary(access.getKey(), declarations);
+            newTarget = container + "[" + key + "]";
+        }
+        else if (target instanceof MemberAccessTree access && !(access.getExpression() instanceof ThisTree)) {
+            newTarget = temporary(access.getExpression(), declarations) + "." + access.getMemberName();
+        }
+        else {
+            // variables and members of this and super: reading them has no side effects
+            scan(assign, stringBuilder);
+            stringBuilder.append(";");
+            return;
+        }
+        usesUnsignedShift = true;
+        stringBuilder.append("{").append(declarations)
+                .append(newTarget).append(" = ").append(WEB_UNSIGNED_SHIFT).append("(").append(newTarget).append(", ");
+        scan(assign.getRightOperand(), stringBuilder);
+        stringBuilder.append(");}");
+    }
+
+    /** The prefix of the temporaries of the web version (like {@link #WEB_UNSIGNED_SHIFT}). */
+    static final String WEB_TEMPORARY = "tscript_temporary";
+
+    private int temporaries;
+
+    /** Declares a new temporary holding the value of the expression and returns its name. */
+    private String temporary(ExpressionTree value, StringBuilder declarations) {
+        String name = WEB_TEMPORARY + (++temporaries);
+        declarations.append("var ").append(name).append(" = ");
+        scan(value, declarations);
+        declarations.append(";");
+        return name;
     }
 
     @Override
@@ -561,6 +619,13 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitParameter(ParameterTree node, StringBuilder stringBuilder) {
+        // the visibility and static of fields (const replaces var)
+        for (Modifier modifier : node.getModifiers().getFlags()) {
+            if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
+        }
+        if (node.getModifiers().getFlags().contains(Modifier.STATIC)) {
+            stringBuilder.append("static ");
+        }
         if (!webVersion && node.getModifiers().getFlags().contains(Modifier.CONSTANT)){
             stringBuilder.append("const ");
         }
@@ -595,6 +660,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
     public Void visitRoot(RootTree node, StringBuilder stringBuilder) {
         int start = stringBuilder.length();
         usesUnsignedShift = false;
+        temporaries = 0;
         scan(node.getDefinitions(), stringBuilder);
         scan(node.getStatements(), stringBuilder);
         if (usesUnsignedShift) stringBuilder.insert(start, WEB_UNSIGNED_SHIFT_FUNCTION);
