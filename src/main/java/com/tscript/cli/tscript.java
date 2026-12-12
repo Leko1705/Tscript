@@ -2,6 +2,7 @@ package com.tscript.cli;
 
 import com.tscript.projectfile.ProjectFile;
 import com.tscript.projectfile.ProjectFileRunner;
+import com.tscript.projectfile.ProjectTemplate;
 import com.tscript.runtime.VMFactory;
 import com.tscript.runtime.core.TscriptVM;
 import com.tscript.runtime.debugger.ConsoleDebugger;
@@ -19,8 +20,8 @@ import java.util.concurrent.Callable;
         name = "tscript",
         versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
-        description = "The runtime of the Tscript programming language: 'tscript run' runs the project of the working directory",
-        subcommands = {tscript.Run.class, tscript.Self.class})
+        description = "The runtime of the Tscript programming language: 'tscript init' creates a project, 'tscript run' runs the project of the working directory",
+        subcommands = {tscript.Init.class, tscript.Run.class, tscript.Self.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -132,6 +133,79 @@ public class tscript implements Callable<Integer> {
                 vm.setDebugger(debugger);
             }
             return vm.execute(bootModule);
+        }
+    }
+
+    /**
+     * {@code tscript init}: asks for the name of a new project and creates it in a directory of that
+     * name in the working directory, like the project wizard of the IDE (see {@link ProjectTemplate}).
+     */
+    @CommandLine.Command(name = "init", mixinStandardHelpOptions = true,
+            description = "creates a new project: asks for its name and creates a directory of that name in the"
+                    + " working directory with a " + ProjectFile.FILE_NAME + ", src/main.tscript and a .gitignore")
+    static final class Init implements Callable<Integer> {
+
+        @Override
+        public Integer call() {
+            java.nio.file.Path workingDirectory = java.nio.file.Path.of(System.getProperty("user.dir"));
+            java.io.BufferedReader in = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
+            while (true) {
+                System.out.print("project name: ");
+                System.out.flush();
+                String line;
+                try {
+                    line = in.readLine();
+                }
+                catch (java.io.IOException e) {
+                    System.err.println("error: " + e.getMessage());
+                    return -1;
+                }
+                if (line == null) {
+                    System.out.println();
+                    System.err.println("error: no project name given");
+                    return -1;
+                }
+                String name = line.strip();
+                String problem = problem(name);
+                if (problem != null) {
+                    System.err.println(problem);
+                    continue;
+                }
+                java.nio.file.Path projectDir = workingDirectory.resolve(name);
+                try {
+                    if (isNonEmptyOrFile(projectDir)) {
+                        System.err.println("error: '" + name + "' already exists and is not an empty directory");
+                        return -1;
+                    }
+                    ProjectTemplate.create(projectDir, name);
+                }
+                catch (java.io.IOException | java.nio.file.InvalidPathException e) {
+                    System.err.println("error: could not create the project: " + e.getMessage());
+                    return -1;
+                }
+                System.out.println("created project '" + name + "' in " + projectDir);
+                System.out.println("run it with: cd " + name + " && tscript run");
+                return 0;
+            }
+        }
+
+        /** Why the name cannot name a project directory, or null if it can. */
+        private static String problem(String name) {
+            if (name.isEmpty()) return "the project name must not be empty";
+            if (name.equals(".") || name.equals("..")) return "the project name must not be '" + name + "'";
+            if (name.contains("/") || name.contains("\\")) return "the project name must not contain '/' or '\\'";
+            if (ProjectTemplate.packageName(name) == null)
+                return "the project name needs a letter, a digit or '_'";
+            return null;
+        }
+
+        private static boolean isNonEmptyOrFile(java.nio.file.Path dir) throws java.io.IOException {
+            if (!java.nio.file.Files.exists(dir)) return false;
+            if (!java.nio.file.Files.isDirectory(dir)) return true;
+            try (var entries = java.nio.file.Files.list(dir)) {
+                return entries.findAny().isPresent();
+            }
         }
     }
 
