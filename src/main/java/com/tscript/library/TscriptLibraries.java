@@ -17,7 +17,7 @@ import java.util.stream.Stream;
  * The library roots: directories with modules and packages that every project can import or
  * include, like the standard library and the {@code site-packages} of Python. In search order:
  * <ol>
- *     <li>{@code $TSCRIPT_HOME/lib}: the builtin modules, shipped with Tscript (e.g. {@code std})</li>
+ *     <li>{@code $TSCRIPT_HOME/lib}: the builtin modules, shipped with Tscript (e.g. {@code threading})</li>
  *     <li>{@code $TSCRIPT_HOME/packages}: installed packages</li>
  *     <li>{@code $TSCRIPT_PATH}: optional further directories (e.g. packages under development),
  *     separated by {@link File#pathSeparator} ({@code :} or {@code ;} on Windows)</li>
@@ -262,6 +262,21 @@ public final class TscriptLibraries {
             return new LibraryModule(name, file, root, name.split("[.]")[0], nativeJars(root, name.split("[.]")[0]));
         }
         return null;
+    }
+
+    /**
+     * The name of the module of a source file in a source root: its path in the root, e.g.
+     * {@code <root>/games/tetris.tscript} is {@code games.tetris} and
+     * {@code <root>/games/__init__.tscript} is {@code games}. This is the rule for library roots
+     * and for the source directories of projects.
+     * @return the name, or null if the file is not in the root or its path names no module
+     *         (a part is no identifier, or it is {@code <root>/__init__.tscript})
+     */
+    public static String moduleNameOf(Path root, Path sourceFile) {
+        Path base = root.toAbsolutePath().normalize();
+        Path file = sourceFile.toAbsolutePath().normalize();
+        if (!file.startsWith(base) || file.equals(base)) return null;
+        return moduleName(base.relativize(file));
     }
 
     /** The name of the module of a file relative to a root, or null. */

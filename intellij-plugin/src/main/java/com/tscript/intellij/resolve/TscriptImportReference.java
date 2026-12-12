@@ -1,7 +1,9 @@
 package com.tscript.intellij.resolve;
 
 import com.intellij.openapi.util.TextRange;
+import com.intellij.psi.PsiDirectory;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReferenceBase;
 import com.intellij.psi.impl.source.resolve.ResolveCache;
 import com.intellij.util.IncorrectOperationException;
@@ -41,7 +43,12 @@ public class TscriptImportReference extends PsiReferenceBase<TscriptImportSegmen
             String moduleName = join(path, end);
             PsiElement module = TscriptModuleIndex.findModule(myElement.getProject(), moduleName);
             if (module == null) continue;
-            if (index <= end) return module;
+            if (index == end) return module;
+            if (index < end) {
+                // a package (its __init__ file), else a directory of the module's path
+                PsiElement outer = TscriptModuleIndex.findModule(myElement.getProject(), join(path, index));
+                return outer != null ? outer : directoryOf(module, end, index);
+            }
             PsiElement current = module;
             for (int i = end + 1; i <= index && current != null; i++) {
                 current = findMember(current, path.get(i).getName());
@@ -49,6 +56,23 @@ public class TscriptImportReference extends PsiReferenceBase<TscriptImportSegmen
             return current;
         }
         return null;
+    }
+
+    /**
+     * The directory of the segment {@code index} of the path of a module whose name has the
+     * segments {@code 0..end}: {@code games} of {@code games/arcade/snake.tscript}.
+     */
+    private static @Nullable PsiElement directoryOf(@NotNull PsiElement module, int end, int index) {
+        PsiFile file = module.getContainingFile();
+        if (file == null) return null;
+        PsiDirectory directory = file.getContainingDirectory();
+        // the directory of a package's __init__ file is the package itself (segment end)
+        int segment = TscriptFile.INIT_FILE_NAME.equals(file.getName()) ? end : end - 1;
+        while (directory != null && segment > index) {
+            directory = directory.getParentDirectory();
+            segment--;
+        }
+        return directory;
     }
 
     private static @Nullable PsiElement findMember(PsiElement container, String name) {
@@ -74,7 +98,9 @@ public class TscriptImportReference extends PsiReferenceBase<TscriptImportSegmen
 
     @Override
     public PsiElement handleElementRename(@NotNull String newElementName) throws IncorrectOperationException {
-        String name = newElementName.contains(".") ? newElementName.substring(newElementName.lastIndexOf('.') + 1) : newElementName;
+        // a module is renamed with its file: games/snake.tscript
+        String name = com.tscript.intellij.psi.TscriptFile.withoutExtension(newElementName);
+        name = name.contains(".") ? name.substring(name.lastIndexOf('.') + 1) : name;
         return myElement.setName(name);
     }
 }

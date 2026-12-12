@@ -33,7 +33,7 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
 
     public void testInheritanceMarkers() {
         myFixture.configureByText("shapes.tscript", """
-                module shapes;
+
                 abstract class Shape {
                 public:
                     abstract function area();
@@ -64,7 +64,7 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
 
     public void testSubclassInOtherFile() {
         myFixture.addFileToProject("sub.tscript", """
-                module sub;
+
                 import base;
                 class Child : base.Parent {
                 public:
@@ -72,7 +72,7 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
                 }
                 """);
         myFixture.configureByText("base.tscript", """
-                module base;
+
                 class Parent {
                 public:
                     function hello() {}
@@ -83,7 +83,7 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
 
     public void testRecursionMarkers() {
         myFixture.configureByText("rec.tscript", """
-                module rec;
+
                 function fact(n) {
                     if n <= 1 then return 1;
                     return n * fact(n - 1);
@@ -109,7 +109,7 @@ public class TscriptMarkersAndFixesTest extends BasePlatformTestCase {
 
     public void testForWithoutVarAssignsAnExistingVariable() {
         myFixture.configureByText("loop.tscript", """
-                module loop;
+
                 function f() {
                     var i = 0;
                     for i in 0:10 do print(i);

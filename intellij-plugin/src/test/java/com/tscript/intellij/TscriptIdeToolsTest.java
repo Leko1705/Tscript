@@ -59,7 +59,7 @@ public class TscriptIdeToolsTest extends BasePlatformTestCase {
     public void testExportRunnableJar() throws Exception {
         Path project = Files.createTempDirectory("tscript-export");
         Files.createDirectories(project.resolve("src"));
-        Files.writeString(project.resolve("src/main.tscript"), "import std.Thread;\nprint(math.sqrt(16) + 1);\n");
+        Files.writeString(project.resolve("src/main.tscript"), "import threading.Thread;\nprint(math.sqrt(16) + 1);\n");
         Files.writeString(project.resolve("tscript.toml"), "[run]\nmain = \"main\"\njit = false\n");
         List<Path> classpath = new ArrayList<>();
         for (String entry : TscriptCommandLineState.runtimeClasspath().split(File.pathSeparator)) {
@@ -81,10 +81,10 @@ public class TscriptIdeToolsTest extends BasePlatformTestCase {
     public void testExportRunnableJarOfTscriptToml() throws Exception {
         Path workspace = Files.createTempDirectory("tscript-export-toml");
         Path lib = Files.createDirectories(workspace.resolve("mylib/src"));
-        Files.writeString(lib.resolve("mylib.tscript"), "module mylib;\nfunction twice(x) { return 2 * x; }\n");
+        Files.writeString(lib.resolve("mylib.tscript"), "function twice(x) { return 2 * x; }\n");
         Files.writeString(workspace.resolve("mylib/tscript.toml"), "[package]\nname = \"mylib\"\n[run]\nmain = \"demo\"\n");
         Path app = Files.createDirectories(workspace.resolve("app/code"));
-        Files.writeString(app.resolve("main.tscript"), "import std.Thread;\nimport mylib;\nprint(mylib.twice(21));\n");
+        Files.writeString(app.resolve("main.tscript"), "import threading.Thread;\nimport mylib;\nprint(mylib.twice(21));\n");
         Path toml = workspace.resolve("app/tscript.toml");
         Files.writeString(toml, "[package]\nname = \"app\"\nsrc = \"code\"\n[dependencies]\nmylib = { path = \"../mylib\" }\n[run]\nmain = \"main\"\njit = false\n");
         List<Path> classpath = new ArrayList<>();

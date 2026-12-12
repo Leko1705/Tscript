@@ -1,5 +1,3 @@
-module objects;
-
 class Point {
     public:
     var x;

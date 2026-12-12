@@ -1,0 +1,92 @@
+#*
+ * The system the program runs on: environment variables, the operating system, and
+ * running other programs.
+ *
+ * ```
+ * import system;
+ *
+ * print(system.platform());                     # linux, windows or mac
+ * print(system.env("HOME"));
+ * var result = system.execute("git --version");
+ * print(result["exitCode"] + ": " + result["output"]);
+ * ```
+ *#
+
+
+#* All environment variables, a Dictionary from name to value. *#
+native function environment();
+
+#*
+ * Facts about the computer, a Dictionary: the `os` (its name), the `user`, the user's `home`,
+ * the `workingDirectory`, the `temporaryDirectory`, the `lineSeparator`, the `pathSeparator`
+ * and the number of `processors`.
+ *#
+native function host();
+
+#*
+ * Runs a program and waits until it ended: `arguments` is an Array of the program and its
+ * arguments. Returns a Dictionary with the `exitCode` and the `output` (standard output and
+ * error) as the program wrote it; see `execute`.
+ *#
+native function run(arguments: Array, directory: String | Null = null);
+
+
+#* The value of the environment variable, or `fallback` if it is not set. *#
+function env(name, fallback=null) {
+    var variables = environment();
+    if variables.has(name) then return variables[name];
+    return fallback;
+}
+
+#* The operating system: `"linux"`, `"windows"`, `"mac"` or its own name in lower case. *#
+function platform() {
+    var os = host()["os"].toLowerCase();
+    if os.find("win") == 0 then return "windows";
+    if os.find("mac") != null or os.find("darwin") != null then return "mac";
+    if os.find("linux") != null then return "linux";
+    return os;
+}
+
+#* The name of the user. *#
+function user() {
+    return host()["user"];
+}
+
+#* The home directory of the user. *#
+function home() {
+    return host()["home"];
+}
+
+#* The number of processors (cores) available. *#
+function processors() {
+    return host()["processors"];
+}
+
+#* The line separator of the system: `"\n"`, or `"\r\n"` on Windows. *#
+function lineSeparator() {
+    return host()["lineSeparator"];
+}
+
+#*
+ * Runs a command and waits until it ended. The command is an Array of the program and its
+ * arguments, or a String in which they are separated by spaces. Returns a Dictionary with the
+ * `exitCode` (an Integer) and the `output` (a String with the standard output and error of the
+ * program, lines separated by `"\n"`, without a line break at the end).
+ *#
+function execute(command, directory=null) {
+    var arguments = [];
+    if Type(command) == Array then {
+        for var part in command do arguments.push(String(part));
+    }
+    else {
+        for var part in String(command).split(" ") do if part != "" then arguments.push(part);
+    }
+    if arguments.size() == 0 then throw "system.execute: the command is empty";
+    var result = run(arguments, directory);
+    var output = result["output"].replace("\r\n", "\n");
+    while output.size() > 0 do {
+        if output[output.size() - 1] != "\n" then break;
+        output = output[0:output.size() - 1];
+    }
+    return {"exitCode": result["exitCode"], "output": output};
+}

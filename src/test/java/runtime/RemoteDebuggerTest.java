@@ -42,7 +42,7 @@ public class RemoteDebuggerTest {
     @Test
     public void anotherProcessControlsTheProgramOverASocket() throws Exception {
         ProjectFile project = TestProjects.create(Map.of("main.tscript", """
-                module main;
+
                 function twice(n) {
                     var result = 2 * n;
                     return result;
@@ -113,7 +113,7 @@ public class RemoteDebuggerTest {
     @Test
     public void theProgramEndsWhenTheClientDisconnects() throws Exception {
         ProjectFile project = TestProjects.create(Map.of("main.tscript", """
-                module main;
+
                 while true do {
                     var x = 1;
                 }

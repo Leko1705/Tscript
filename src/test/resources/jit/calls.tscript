@@ -1,5 +1,3 @@
-module calls;
-
 function sq(x) {
     return x * x;
 }

@@ -96,8 +96,8 @@ public class GenUtils {
                                 List<? extends TCTree.TCArgumentTree> args,
                                 FunctionGenerator gen) {
 
-        for (int i = args.size() - 1; i >= 0; i--) {
-            TCTree.TCArgumentTree arg = args.get(i);
+        // the arguments are evaluated from left to right
+        for (TCTree.TCArgumentTree arg : args) {
             gen.scan(arg.expression, null);
             if (arg.getName() != null) {
                 gen.func.getInstructions().add(new ToMapArg(PoolPutter.putUtf8(context, arg.getName())));
@@ -110,8 +110,9 @@ public class GenUtils {
 
     private static void genInplaceArgs(List<? extends TCTree.TCArgumentTree> args,
                                        FunctionGenerator gen){
-        for (int i = args.size() - 1; i >= 0; i--) {
-            gen.scan(args.get(i).expression, null);
+        // the arguments are evaluated from left to right
+        for (TCTree.TCArgumentTree arg : args) {
+            gen.scan(arg.expression, null);
         }
     }
 

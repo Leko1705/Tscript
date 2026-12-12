@@ -1,5 +1,3 @@
-module errors;
-
 function risky(x) {
     if x == 290 then throw "boom at " + x;
     return x * 2;

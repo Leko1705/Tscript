@@ -127,6 +127,8 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         }
         catch (CompileException e) {
             Location location = e.location;
+            // shown by the annotator, with a quick fix
+            if (e.file == null && com.tscript.intellij.psi.TscriptModuleDeclaration.REMOVED.equals(e.message)) return null;
             if (e.file != null) {
                 // the error is in an included file: reported at the include directive
                 return new Result(e.message + " (in " + e.file + ", line " + (location == null ? "?" : location.line()) + ")", 0, 0, -2);

@@ -107,11 +107,11 @@ public class TscriptLibraryRootsTest extends BasePlatformTestCase {
 
     public void testStdInHomeReplacesTheBundledTdk() throws Exception {
         myFixture.addFileToProject("tscript.toml", "[run]\nmain = \"main\"\n");
-        assertFalse(TscriptLibraryRoots.providesStd());
+        assertFalse(TscriptLibraryRoots.providesTdk());
         assertTrue(TscriptTdkLibraryProvider.usesBundledTdk(getProject()));
 
-        write(home, TscriptTdk.STD_FILE, "module std;\n");
-        assertTrue(TscriptLibraryRoots.providesStd());
+        write(home, TscriptTdk.MARKER_FILE, "");
+        assertTrue(TscriptLibraryRoots.providesTdk());
         assertFalse(TscriptTdkLibraryProvider.usesBundledTdk(getProject()));
         assertTrue(TscriptTdk.hasOwnTdk(java.nio.file.Path.of("tscript.toml"), "[run]\nmain = \"main\"\n"));
     }

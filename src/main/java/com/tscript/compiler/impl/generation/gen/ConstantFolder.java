@@ -84,6 +84,7 @@ final class ConstantFolder {
             case POW -> Opcode.POW;
             case SHIFT_AL -> Opcode.SHL;
             case SHIFT_AR -> Opcode.SHR;
+            case SHIFT_LR -> Opcode.USHR;
             case LESS -> Opcode.LT;
             case GREATER -> Opcode.GT;
             case LESS_EQ -> Opcode.LEQ;

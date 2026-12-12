@@ -86,7 +86,7 @@ public class TscriptValue extends XNamedValue {
             case THIS -> AllIcons.Debugger.Value;
             case CLOSURE -> AllIcons.Nodes.Lambda;
             case LOCAL -> AllIcons.Nodes.Variable;
-            case MODULE -> AllIcons.Nodes.Module;
+            case MODULE -> com.tscript.intellij.lang.TscriptIcons.MODULE;
             case GLOBAL -> AllIcons.Nodes.Gvariable;
             case FIELD -> AllIcons.Nodes.Field;
             case ELEMENT, ENTRY -> AllIcons.Debugger.Db_array;

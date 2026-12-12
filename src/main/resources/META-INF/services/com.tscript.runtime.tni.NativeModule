@@ -1,1 +1,4 @@
-com.tscript.runtime.tni.natfuncs.std.StdNatives
+com.tscript.runtime.tni.natfuncs.std.threading.ThreadingNatives
+com.tscript.runtime.tni.natfuncs.std.files.FilesNatives
+com.tscript.runtime.tni.natfuncs.std.system.SystemNatives
+com.tscript.runtime.tni.natfuncs.std.net.NetNatives

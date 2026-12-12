@@ -43,7 +43,7 @@ public class BuiltInTypes {
                 .addOperation(Operation.POW, "Real", "Real")
                 .addOperation(Operation.SHIFT_AL, "Integer", "Integer")
                 .addOperation(Operation.SHIFT_AR, "Integer", "Integer")
-                //.addOperation(Operation.SLR, "Integer", "Integer")
+                .addOperation(Operation.SHIFT_LR, "Integer", "Integer")
                 .addOperation(Operation.AND, "Integer", "Integer")
                 .addOperation(Operation.OR, "Integer", "Integer")
                 .addOperation(Operation.XOR, "Integer", "Integer")

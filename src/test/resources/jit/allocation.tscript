@@ -1,5 +1,3 @@
-module allocation;
-
 class Vec {
     public:
     var x;

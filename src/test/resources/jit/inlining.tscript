@@ -1,5 +1,3 @@
-module inlining;
-
 var counter = 0;
 
 function sq(x) {

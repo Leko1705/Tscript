@@ -40,7 +40,7 @@ public class TscriptParsingTest extends BasePlatformTestCase {
 
     public void testLanguageFeatures() {
         PsiFile file = parse("""
-                module a.b;
+
                 import utils;
                 import utils.hello;
                 from utils import hello;
@@ -76,7 +76,7 @@ public class TscriptParsingTest extends BasePlatformTestCase {
                 """);
         assertEmpty(errors(file));
         TscriptFile tscriptFile = (TscriptFile) file;
-        assertEquals("a.b", tscriptFile.getModuleName());
+        assertEquals(TscriptFile.withoutExtension(file.getName()), tscriptFile.getModuleName());
         assertEquals(3, tscriptFile.getImports().size());
         TscriptClassDeclaration a = PsiTreeUtil.findChildOfType(file, TscriptClassDeclaration.class);
         assertNotNull(a);

@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.StringJoiner;
 
 /**
- * A type hint {@code : Integer | std.Thread | null} of a parameter, a variable or the result of a
+ * A type hint {@code : Integer | threading.Thread | null} of a parameter, a variable or the result of a
  * function. The alternatives are references to types (or the literal null). {@code Any} allows
  * every type. Hints only matter for the type analysis of the IDE.
  */

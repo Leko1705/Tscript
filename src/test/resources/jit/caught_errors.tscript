@@ -1,5 +1,3 @@
-module caught_errors;
-
 function h(x) {
     if x % 97 == 96 then throw "bad " + x;
     return x;

@@ -61,10 +61,7 @@ public class TscriptWebModeAnnotator implements Annotator {
             else if (text.endsWith(".") || text.contains(".e") || text.contains(".E")) unsupported(holder, element, "numbers ending with '.'");
             return;
         }
-        if (element instanceof TscriptModuleDeclaration) {
-            unsupported(holder, element.getFirstChild(), "module declarations");
-        }
-        else if (element instanceof TscriptImportStatement) {
+        if (element instanceof TscriptImportStatement) {
             unsupported(holder, element, "imports");
         }
         else if (element instanceof TscriptTypeHint) {

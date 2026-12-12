@@ -28,6 +28,7 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
 
     @Override
     public @Nullable String getQuickNavigateInfo(PsiElement element, PsiElement originalElement) {
+        if (element instanceof TscriptFile file) return moduleDefinition(file);
         if (!(element instanceof TscriptNamedElement named)) return null;
         String loc = location(named);
         return TscriptSignature.of(named, inferredResult(named)).html(element.getProject())
@@ -42,8 +43,38 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         return com.tscript.intellij.types.TscriptTypeInference.inferredTypeText(element);
     }
 
+    /** {@code module json} and the path of its file, or null for a file that is no module. */
+    private static @Nullable String moduleDefinition(@NotNull TscriptFile file) {
+        String name = file.getModuleName();
+        if (name == null) return null;
+        boolean isPackage = TscriptFile.INIT_FILE_NAME.equals(file.getName());
+        StringBuilder sb = new StringBuilder();
+        sb.append("<b>").append(isPackage ? "package" : "module").append("</b> ").append(StringUtil.escapeXmlEntities(name));
+        com.intellij.openapi.vfs.VirtualFile virtualFile = file.getOriginalFile().getVirtualFile();
+        if (virtualFile != null) {
+            sb.append("<br><small>").append(StringUtil.escapeXmlEntities(
+                    com.intellij.openapi.util.io.FileUtil.getLocationRelativeToUserHome(virtualFile.getPresentableUrl()))).append("</small>");
+        }
+        return sb.toString();
+    }
+
+    /** The documentation of a module: the block comment at the top of its file. */
+    private static @Nullable String moduleDoc(@NotNull TscriptFile file) {
+        String definition = moduleDefinition(file);
+        if (definition == null) return null;
+        StringBuilder sb = new StringBuilder();
+        sb.append(DocumentationMarkup.DEFINITION_START).append(definition).append(DocumentationMarkup.DEFINITION_END);
+        TscriptDocComment comment = file.getModuleDocComment();
+        String rendered = comment == null ? "" : renderMarkdown(comment);
+        if (!rendered.isBlank()) {
+            sb.append(DocumentationMarkup.CONTENT_START).append(rendered).append(DocumentationMarkup.CONTENT_END);
+        }
+        return sb.toString();
+    }
+
     @Override
     public @Nullable String generateDoc(PsiElement element, @Nullable PsiElement originalElement) {
+        if (element instanceof TscriptFile file) return moduleDoc(file);
         if (!(element instanceof TscriptNamedElement named)) return null;
         StringBuilder sb = new StringBuilder();
         sb.append(DocumentationMarkup.DEFINITION_START);
@@ -78,8 +109,7 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         TscriptTypeDeclaration owner = TscriptMember.getContainingType(element);
         StringBuilder sb = new StringBuilder();
         if (TscriptBuiltins.isBuiltinsFile(file)) sb.append("builtin");
-        else if (file instanceof TscriptFile tscriptFile && tscriptFile.getModuleName() != null
-                && !(element instanceof TscriptModuleDeclaration)) {
+        else if (file instanceof TscriptFile tscriptFile && tscriptFile.getModuleName() != null) {
             sb.append("module ").append(tscriptFile.getModuleName());
         }
         if (owner != null && owner.getName() != null) {

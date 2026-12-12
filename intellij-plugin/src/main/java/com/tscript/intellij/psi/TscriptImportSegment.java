@@ -34,10 +34,10 @@ public class TscriptImportSegment extends TscriptPsiElement implements com.intel
         return PsiTreeUtil.getParentOfType(this, TscriptImportStatement.class);
     }
 
-    /** All segments of the import this segment belongs to. */
+    /** The segments of the import path this segment belongs to (with the module of a from-import). */
     public @NotNull List<TscriptImportSegment> getPath() {
         TscriptImportStatement statement = getImportStatement();
-        return statement == null ? List.of(this) : statement.getAllSegments();
+        return statement == null ? List.of(this) : statement.getPathOf(this);
     }
 
     @Override

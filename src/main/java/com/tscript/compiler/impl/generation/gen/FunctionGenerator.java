@@ -349,9 +349,9 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitArray(TCArrayTree node, Void unused) {
-        ListIterator<? extends TCExpressionTree> listItr = node.content.listIterator(node.getContents().size());
-        while (listItr.hasPrevious()) {
-            listItr.previous().accept(this, null);
+        // the items are evaluated from left to right
+        for (TCExpressionTree item : node.content) {
+            item.accept(this, null);
         }
         if (node.getContents().size() > 0xFFFF)
             throw new com.tscript.compiler.source.utils.CompileException("too many items in array literal (at most 65535)", node.getLocation(), com.tscript.compiler.impl.utils.Phase.GENERATION);
@@ -363,12 +363,10 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitDictionary(TCDictionaryTree node, Void unused) {
-        ListIterator<? extends TCExpressionTree> keyItr = node.keys.listIterator(node.getKeys().size());
-        ListIterator<? extends TCExpressionTree> valueItr = node.values.listIterator(node.getValues().size());
-
-        while (keyItr.hasPrevious()) {
-            keyItr.previous().accept(this, null);
-            valueItr.previous().accept(this, null);
+        // the entries are evaluated from left to right, each key before its value
+        for (int i = 0; i < node.keys.size(); i++) {
+            node.keys.get(i).accept(this, null);
+            node.values.get(i).accept(this, null);
         }
 
         if (node.getKeys().size() > 0xFFFF)
@@ -450,8 +448,9 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitContainerAccess(TCContainerAccessTree node, Void unused) {
-        scan(node.key, null);
+        // the container is evaluated before the key
         scan(node.container, null);
+        scan(node.key, null);
         newLine(node);
         func.getInstructions().add(new ContainerRead());
         stackShrinks(1);
@@ -902,6 +901,16 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitAssign(TCAssignTree node, Void unused) {
+        if (node.left instanceof TCContainerAccessTree access) {
+            // container[key] = value: evaluated from left to right
+            scan(access.container, null);
+            scan(access.key, null);
+            scan(node.right, null);
+            newLine(access);
+            func.getInstructions().add(new ContainerWrite());
+            stackShrinks(3);
+            return null;
+        }
         scan(node.right, null);
         node.left.accept(new AssignGenerator(this, context, func), null);
         return null;

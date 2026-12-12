@@ -35,7 +35,6 @@ public final class TscriptPsiUtil {
      * declaration, or null if the declaration is global or a member.
      */
     public static @Nullable PsiElement getLocalScopeOwner(@NotNull PsiElement declaration) {
-        if (declaration instanceof TscriptModuleDeclaration) return null;
         if (declaration instanceof TscriptParameter) {
             PsiElement list = declaration.getParent();
             return list == null ? null : list.getParent();

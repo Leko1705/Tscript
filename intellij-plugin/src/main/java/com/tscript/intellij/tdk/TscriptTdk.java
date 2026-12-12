@@ -23,7 +23,8 @@ import java.util.Map;
 import java.util.stream.Stream;
 
 /**
- * The Tscript Development Kit (tdk: the {@code std} module and the natives it needs) that is
+ * The Tscript Development Kit (tdk: the standard modules such as {@code threading}, {@code time} or
+ * {@code net}, and the natives they need) that is
  * bundled with the plugin. Projects use it unless their project file adds a tdk of its own
  * with a {@code package} line: the run configuration passes it to the runtime and the IDE
  * shows it under External Libraries.
@@ -32,10 +33,10 @@ public final class TscriptTdk {
 
     private static final Logger LOG = Logger.getInstance(TscriptTdk.class);
 
-    /** the module that marks a directory as a tdk */
-    public static final String STD_FILE = "std.tscript";
-    /** the module of the tdk */
-    public static final String STD_MODULE = "std";
+    /** the module that marks a directory as a tdk: {@code threading}, with the native class {@code Thread} */
+    public static final String MARKER_FILE = "threading.tscript";
+    /** the module of {@link #MARKER_FILE} */
+    public static final String MARKER_MODULE = "threading";
 
     private static volatile Path directory;
 
@@ -69,7 +70,7 @@ public final class TscriptTdk {
     static @NotNull Path extract(@NotNull Path parent) throws IOException {
         Map<String, byte[]> files = readBundledFiles();
         Path target = parent.resolve("tdk-" + hash(files));
-        if (Files.isRegularFile(target.resolve(STD_FILE))) return target;
+        if (Files.isRegularFile(target.resolve(MARKER_FILE))) return target;
 
         Files.createDirectories(parent);
         Path temp = Files.createTempDirectory(parent, "tdk-extracting");
@@ -88,7 +89,7 @@ public final class TscriptTdk {
         }
         catch (IOException e) {
             // another IDE process extracted it at the same time
-            if (!Files.isRegularFile(target.resolve(STD_FILE))) throw e;
+            if (!Files.isRegularFile(target.resolve(MARKER_FILE))) throw e;
             deleteRecursively(temp);
         }
         return target;
@@ -147,14 +148,14 @@ public final class TscriptTdk {
 
     /**
      * Whether a {@code tscript.toml} adds a tdk of its own: a dependency of a path has a
-     * {@code std.tscript} in its sources.
+     * {@code threading.tscript} in its sources.
      * @param text the text of the file, or null to read it
      */
     public static boolean hasOwnTdk(@NotNull Path tomlFile, @Nullable String text) {
-        if (TscriptLibraryRoots.providesStd()) return true;
+        if (TscriptLibraryRoots.providesTdk()) return true;
         for (Path dependency : com.tscript.intellij.project.TscriptProjectFiles.pathDependencies(tomlFile, text)) {
             for (Path sources : com.tscript.intellij.project.TscriptProjectFiles.sourceDirectories(dependency)) {
-                if (Files.isRegularFile(sources.resolve(STD_FILE))) return true;
+                if (Files.isRegularFile(sources.resolve(MARKER_FILE))) return true;
             }
         }
         return false;

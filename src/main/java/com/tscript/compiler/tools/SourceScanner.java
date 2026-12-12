@@ -19,7 +19,7 @@ public final class SourceScanner {
     }
 
     /**
-     * @param imports the imported names, e.g. {@code std.Thread} for {@code import std.Thread;}
+     * @param imports the imported names, e.g. {@code threading.Thread} for {@code import threading.Thread;}
      *                and {@code regex.foo} for {@code from regex import foo;} (a module or a
      *                prefix of it is a module), also the imports of included files
      * @param includedFiles the included files, also indirectly included ones

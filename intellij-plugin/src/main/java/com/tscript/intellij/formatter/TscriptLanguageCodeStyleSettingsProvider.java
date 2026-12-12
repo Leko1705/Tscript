@@ -57,8 +57,6 @@ public class TscriptLanguageCodeStyleSettingsProvider extends LanguageCodeStyleS
     @Override
     public @Nullable String getCodeSample(@NotNull SettingsType settingsType) {
         return """
-                module sample;
-
                 import utils;
 
                 class Point {

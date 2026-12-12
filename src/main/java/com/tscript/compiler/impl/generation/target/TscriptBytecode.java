@@ -267,6 +267,7 @@ public class TscriptBytecode
             case LESS_EQ -> Opcode.LEQ;
             case GREATER_EQ -> Opcode.GEQ;
             case SHIFT_AR -> Opcode.SHR;
+            case SHIFT_LR -> Opcode.USHR;
         };
         write(op);
     }

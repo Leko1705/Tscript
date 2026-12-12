@@ -39,7 +39,7 @@ public class TscriptCompletionContributor extends CompletionContributor {
     private static final List<String> MEMBER_KEYWORDS = List.of(
             "public", "private", "protected", "static", "overridden", "var", "const", "function", "constructor",
             "class", "enum", "namespace", "native", "abstract", "operator");
-    private static final List<String> FILE_START_KEYWORDS = List.of("module", "import", "from", "include");
+    private static final List<String> FILE_START_KEYWORDS = List.of("import", "from", "include");
 
     private static final TokenSet EXPRESSION_END = TokenSet.create(
             TscriptTokenTypes.IDENTIFIER, TscriptTokenTypes.INTEGER, TscriptTokenTypes.FLOAT, TscriptTokenTypes.STRING,
@@ -72,6 +72,12 @@ public class TscriptCompletionContributor extends CompletionContributor {
             if (!dumb) completeImport(segment, result);
             return;
         }
+        if (afterFromModule(position)) {
+            // 'from a.b <caret>': only 'import' (or 'use') can follow
+            addKeywordList(List.of("import"), result, 2);
+            addKeywordList(List.of("use"), result, 1);
+            return;
+        }
         if (parent instanceof TscriptNamedArgument) {
             completeNamedArguments(position, result);
             return;
@@ -87,7 +93,8 @@ public class TscriptCompletionContributor extends CompletionContributor {
             return;
         }
         if (parent instanceof TscriptSuperExpression sup) {
-            if (!dumb) addDeclarations(TscriptResolveUtil.collectVariants(sup), result);
+            // super.x: the public and protected members of the super class
+            if (!dumb) addDeclarations(accessible(TscriptResolveUtil.collectVariants(sup), TscriptVisibility.PROTECTED), result);
             return;
         }
         // declarations, e.g. a class body or the beginning of a file
@@ -199,7 +206,7 @@ public class TscriptCompletionContributor extends CompletionContributor {
         double priority = builtin ? 0 : 1;
 
         if (target instanceof TscriptNamedElementImpl named) builder = builder.withIcon(named.getElementIcon());
-        else if (target instanceof TscriptModuleDeclaration || target instanceof TscriptFile) builder = builder.withIcon(TscriptIcons.MODULE);
+        else if (target instanceof TscriptFile file) builder = builder.withIcon(TscriptIcons.moduleIcon(file));
 
         if (target instanceof TscriptFunctionDeclaration function) {
             if (function.getParameterList() != null) {
@@ -233,9 +240,34 @@ public class TscriptCompletionContributor extends CompletionContributor {
         return PrioritizedLookupElement.withPriority(builder, priority);
     }
 
+    /**
+     * The members that can be used after the qualifier, as at runtime: all after {@code this.},
+     * only public ones after any other expression ({@code x.}, {@code Type.}).
+     */
+    private static TscriptVisibility minimumVisibility(TscriptReferenceExpression ref) {
+        PsiElement qualifier = ref.getQualifier();
+        if (qualifier != null && qualifier.getNode().getElementType() == TscriptElementTypes.THIS_EXPR) return TscriptVisibility.PRIVATE;
+        return TscriptVisibility.PUBLIC;
+    }
+
+    /** The variants without the members that are less visible than {@code minimum}. */
+    private static Map<String, PsiElement> accessible(Map<String, PsiElement> variants, TscriptVisibility minimum) {
+        Map<String, PsiElement> result = new LinkedHashMap<>();
+        for (Map.Entry<String, PsiElement> entry : variants.entrySet()) {
+            if (isAccessible(entry.getValue(), minimum)) result.put(entry.getKey(), entry.getValue());
+        }
+        return result;
+    }
+
+    private static boolean isAccessible(PsiElement member, TscriptVisibility minimum) {
+        TscriptVisibility visibility = TscriptMember.getVisibility(member);
+        return visibility == null || visibility.ordinal() <= minimum.ordinal();
+    }
+
     private static void completeMembers(TscriptReferenceExpression ref, CompletionResultSet result, boolean dumb) {
         if (dumb) return;
-        Map<String, PsiElement> variants = TscriptResolveUtil.collectVariants(ref);
+        TscriptVisibility minimum = minimumVisibility(ref);
+        Map<String, PsiElement> variants = accessible(TscriptResolveUtil.collectVariants(ref), minimum);
         if (!variants.isEmpty()) {
             addDeclarations(variants, result);
             return;
@@ -250,7 +282,9 @@ public class TscriptCompletionContributor extends CompletionContributor {
             for (TscriptNamedElement declaration : file.getDeclarations()) {
                 if (declaration instanceof TscriptClassDeclaration cls) {
                     for (TscriptNamedElement member : cls.getMembers()) {
-                        if (member.getName() != null && !TscriptMember.isStatic(member)) guesses.putIfAbsent(member.getName(), member);
+                        if (member.getName() != null && !TscriptMember.isStatic(member) && isAccessible(member, minimum)) {
+                            guesses.putIfAbsent(member.getName(), member);
+                        }
                     }
                 }
             }
@@ -278,17 +312,28 @@ public class TscriptCompletionContributor extends CompletionContributor {
         StringBuilder prefix = new StringBuilder();
         for (int i = 0; i < index; i++) prefix.append(path.get(i).getName()).append('.');
 
-        Set<String> added = new HashSet<>();
+        // the next segments: modules (the Tscript icon), packages (their own module is an __init__.tscript) and
+        // folders that only hold modules (both with the package icon)
+        Map<String, Boolean> nextSegments = new LinkedHashMap<>();
         for (String module : TscriptModuleIndex.getAllModuleNames(segment.getProject())) {
             if (!module.startsWith(prefix.toString())) continue;
             String rest = module.substring(prefix.length());
             int dot = rest.indexOf('.');
             String next = dot < 0 ? rest : rest.substring(0, dot);
-            if (!next.isEmpty() && added.add(next)) {
-                result.addElement(LookupElementBuilder.create(next).withIcon(TscriptIcons.MODULE).withTypeText("module", true));
-            }
+            if (!next.isEmpty()) nextSegments.merge(next, dot < 0, Boolean::logicalOr);
         }
-        if (index > 0) {
+        for (Map.Entry<String, Boolean> next : nextSegments.entrySet()) {
+            boolean isPackage = !next.getValue() || isPackageModule(segment.getProject(), prefix + next.getKey());
+            result.addElement(LookupElementBuilder.create(next.getKey())
+                    .withIcon(isPackage ? TscriptIcons.PACKAGE : TscriptIcons.MODULE)
+                    .withTypeText(isPackage ? "package" : "module", true));
+        }
+        Set<String> added = new HashSet<>(nextSegments.keySet());
+        // the module of 'from <module> import ...' has no members to complete
+        TscriptImportStatement statement = segment.getImportStatement();
+        boolean fromModule = statement != null && statement.isFromImport()
+                && !statement.getPaths().isEmpty() && statement.getPaths().get(0) == segment.getParent();
+        if (index > 0 && !fromModule) {
             PsiReference previous = path.get(index - 1).getReference();
             PsiElement container = previous == null ? null : previous.resolve();
             if (container != null) {
@@ -306,6 +351,24 @@ public class TscriptCompletionContributor extends CompletionContributor {
                 }
             }
         }
+    }
+
+    /** Whether the position directly follows the module of an unfinished {@code from a.b} (without 'import'). */
+    private static boolean afterFromModule(PsiElement position) {
+        PsiElement prev = PsiTreeUtil.prevVisibleLeaf(position);
+        if (prev == null || !(prev.getParent() instanceof TscriptImportSegment segment)) return false;
+        TscriptImportStatement statement = segment.getImportStatement();
+        if (statement == null || !statement.isFromImport() || statement.getPaths().size() != 1) return false;
+        if (statement.getNode().findChildByType(TscriptTokenTypes.IMPORT) != null) return false;
+        return statement.getPaths().get(0) == segment.getParent() && !PsiTreeUtil.isAncestor(statement, position, false);
+    }
+
+    /** Whether the module of the name is a package: its file is an {@code __init__.tscript}. */
+    private static boolean isPackageModule(com.intellij.openapi.project.Project project, String name) {
+        for (PsiElement module : TscriptModuleIndex.findModules(project, name)) {
+            if (TscriptIcons.moduleIcon(module.getContainingFile()) == TscriptIcons.PACKAGE) return true;
+        }
+        return false;
     }
 
     private static final class KeywordInsertHandler implements com.intellij.codeInsight.completion.InsertHandler<LookupElement> {

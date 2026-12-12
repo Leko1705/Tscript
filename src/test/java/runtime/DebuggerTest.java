@@ -88,7 +88,7 @@ public class DebuggerTest {
     }
 
     private static final String PROGRAM = """
-            module main;
+
             var counter = 10;
             class Point {
             public:
@@ -166,7 +166,7 @@ public class DebuggerTest {
             session.resume();
         });
         debug(Map.of("main.tscript", """
-                module main;
+
                 for var i in 0:5 do {
                     print(i);
                 }
@@ -218,7 +218,7 @@ public class DebuggerTest {
             session.resume();
         });
         String output = debug(Map.of("main.tscript", """
-                module main;
+
                 try error("caught errors do not stop"); catch var e do print(e);
                 function fail(n) {
                     error("boom " + n);
@@ -252,7 +252,7 @@ public class DebuggerTest {
             }
         };
         String output = debug(Map.of("main.tscript", """
-                module main;
+
                 var i = 0;
                 while true do {
                     i = i + 1;
@@ -267,12 +267,12 @@ public class DebuggerTest {
     public void breakpointsInImportedModulesBySourceFile() throws IOException {
         ProjectFile project = TestProjects.create(Map.of(
                 "main.tscript", """
-                        module main;
+
                         import lib;
                         print(lib.twice(21));
                         """,
                 "lib.tscript", """
-                        module lib;
+
                         function twice(x) {
                             return 2 * x;
                         }
@@ -300,7 +300,7 @@ public class DebuggerTest {
             session.resume();
         });
         String output = debug(Map.of("main.tscript", """
-                module main;
+
                 var f = function [k = 2](x) {
                     return x * k;
                 };

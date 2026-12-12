@@ -11,7 +11,7 @@ import com.tscript.runtime.typing.TObject;
 import java.util.List;
 
 /**
- * The Java implementation of {@code native class Thread} of the tdk (std.tscript): its
+ * The Java implementation of {@code native class Thread} of the tdk (threading.tscript): its
  * instances are the {@link TThread}s themselves.
  */
 public final class ThreadClass extends NativeClass {

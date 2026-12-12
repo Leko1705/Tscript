@@ -26,7 +26,7 @@ import java.util.Set;
 
 /**
  * Shows the bundled Tscript Development Kit under "External Libraries" of projects that use it
- * (a project file without a tdk of its own), so that its modules ({@code std}) are resolved,
+ * (a project file without a tdk of its own), so that its modules (e.g. {@code threading}) are resolved,
  * completed and navigable, without being part of the project's files.
  */
 public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
@@ -70,7 +70,7 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
 
     /** Whether a project file at the top of the project does not add a tdk of its own. */
     public static boolean usesBundledTdk(@NotNull Project project) {
-        if (TscriptLibraryRoots.providesStd()) return false;
+        if (TscriptLibraryRoots.providesTdk()) return false;
         for (VirtualFile projectFile : findProjectFiles(project)) {
             if (!TscriptTdk.hasOwnTdk(nioPath(projectFile), TscriptProjectFiles.text(projectFile))) return true;
         }

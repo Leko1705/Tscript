@@ -1,5 +1,3 @@
-module arith;
-
 function f(a, b) {
     return [a + b, a - b, a * b, a / b, a ^ 2, -a, +a, a < b, a > b, a <= b, a >= b, a == b, a != b];
 }

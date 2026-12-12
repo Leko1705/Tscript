@@ -61,7 +61,7 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
 
     public void testBlockCommentsAreRenderedAsMarkdown() {
         PsiFile file = myFixture.configureByText("doc.tscript", """
-                module doc;
+
 
                 #*
                  * Adds **two** numbers.
@@ -96,7 +96,7 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
 
     public void testBundledTdkIsExtracted() throws Exception {
         Path dir = TscriptTdk.getDirectory();
-        assertTrue(Files.isRegularFile(dir.resolve("std.tscript")));
+        assertTrue(Files.isRegularFile(dir.resolve("threading.tscript")));
         assertEquals(dir, TscriptTdk.getDirectory());
     }
 
@@ -122,7 +122,7 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
                 getProject(), TscriptTdkLibraryProvider.LIBRARY_NAME, List.of(), List.of(tdk), TscriptTdkLibraryProvider.LIBRARY_NAME));
         IndexingTestUtil.waitUntilIndexesAreReady(getProject());
 
-        myFixture.configureByText("main.tscript", "module main;\nimport std.Thr<caret>ead;\n");
+        myFixture.configureByText("main.tscript", "import threading.Thr<caret>ead;\n");
         PsiElement resolved = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
         assertNotNull(resolved);
         assertEquals(tdk, resolved.getContainingFile().getVirtualFile().getParent());
@@ -149,15 +149,15 @@ public class TscriptDocsAndProjectTest extends BasePlatformTestCase {
         assertNotNull(new TscriptNewProjectWizard().createStep(new WizardContext(null, getTestRootDisposable())));
     }
 
-    /** A new project runs with the bundled runtime and tdk, also when it uses the std module. */
+    /** A new project runs with the bundled runtime and tdk, also when it uses a module of the tdk. */
     public void testNewProjectRuns() throws Exception {
         Path dir = Files.createTempDirectory("tscript-new-project");
         TscriptProjectTemplate.create(dir);
         assertEquals("Hello, Tscript!", run(dir));
 
         Files.writeString(dir.resolve(TscriptProjectTemplate.MAIN_FILE), """
-                module main;
-                import std.Thread;
+
+                import threading.Thread;
                 var t = Thread(function() { print("from a thread"); });
                 t.start();
                 """);

@@ -8,15 +8,31 @@ Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.
 folders `lib/` (builtins) and `packages/` (installed packages), and in the optional directories of
 `TSCRIPT_PATH` can be imported and included by every project, Python style:
 ```javascript
-import regex;          # ~/.tscript/packages/regex/__init__.tscript
-import regex.foo;      # ~/.tscript/packages/regex/foo.tscript
-include "colors";      # ~/.tscript/packages/colors.tscript (the extension is optional)
+import geometry;      # ~/.tscript/packages/geometry/__init__.tscript
+import geometry.foo;  # ~/.tscript/packages/geometry/foo.tscript
+include "colors";     # ~/.tscript/packages/colors.tscript (the extension is optional)
 ```
 Packages bring their natives in jars, registered by a `NativeModule` service instead of a
-project file. The builtin modules (`tdk/`, e.g. `std`) are packed into the runtime, so projects
+project file. The builtin modules (`tdk/`, e.g. `threading`, see [the standard modules](docs/standard_modules.md)) are packed into the runtime, so projects
 need no `package` line for them, and the install scripts of a release (`install.sh`, `install.ps1`) install
 Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PATH`. See
 [library roots](hotwo/library_roots.md) and [installing Tscript](hotwo/installing.md).
+
+### Standard modules
+The builtin modules (the tdk) cover the everyday needs of a program, each documented with doc
+strings that the IDE shows:
+`arrays`, `collections` (`Stack`, `Queue`, `Set`, `PriorityQueue`, `Counter`), `strings`, `regex`,
+`json`, `files`, `system`, `net`, `time`, `threading`, `random`, `numbers`, `testing`, `bits` and
+`typing`. They are written in Tscript (the `regex` engine included); only access to files,
+programs, sockets, threads and locks is native, and those natives do not depend on Java.
+```javascript
+import json;
+from collections import Counter;
+
+var words = Counter("to be or not to be".split(" "));
+print(json.stringify(words.toDictionary()));   # {"to":2,"be":2,"or":1,"not":1}
+```
+See [the standard modules](docs/standard_modules.md).
 
 ### The project file tscript.toml
 A project is described by a `tscript.toml` (paths relative to it), like Python's
@@ -27,7 +43,7 @@ name = "tetris"
 version = "0.1.0"
 
 [dependencies]
-regex = "1.2"                   # an installed package
+geometry = "1.2"                # an installed package
 mylib = { path = "../mylib" }   # a project in a directory
 
 [run]
@@ -179,9 +195,9 @@ function area(width: Integer | Real, height: Integer | Real = 1): Real {
     return width * height;
 }
 var name: String | Null = null;
-var f = function(x: Integer): std.Thread { ... };
+var f = function(x: Integer): threading.Thread { ... };
 ```
-A hint is a type name, possibly qualified (`std.Thread`), or a union of type
+A hint is a type name, possibly qualified (`threading.Thread`), or a union of type
 names (`Integer | Null`). `Any` allows every type, a union containing `Any`
 is `Any`. The compiler only checks the syntax of hints: they are not part of
 the bytecode and not checked at runtime. IDEs use them for their type
@@ -259,7 +275,7 @@ with `super(...)` (e.g. to check the arguments before). `native var` and
 classes. Native classes can not extend other classes. The Java implementation
 (a `NativeClass`) is registered in the project file like a native function,
 see [How to write Native Functions](hotwo/writing_native_functions.md).
-The `Thread` class of the tdk is a native class.
+The `Thread`, `Lock`, `net.Listener` and `net.Socket` classes of the tdk are native classes.
 
 ### const Keyword
 In Tscript the `const` keyword is now supported.
@@ -291,16 +307,12 @@ a.x = 4; # ERROR at runtime
 Tscript now supports the `import` keyword, allowing the usage of other files.<p>
 utils.tscript
 ```javascript
-module utils;
-
 function hello(name="") {
     print("hello " + name);
 }
 ```
 main.tscript
 ```javascript
-module main;
-
 import utils;
 import utils.hello; # This is also possible!
 
@@ -314,15 +326,18 @@ from utils import hello;
 
 hello("there");
 ```
+Several names of a module are imported with a comma separated list:
+```javascript
+from utils import hello, goodbye;
+```
 
 It's important to note that an import of a module, which is
 not imported yet, triggers the main function of that imported module
 for initialization, similar to Python.
 
-In order to start a script or load a module properly it is required that each
-tscript file begins with `module <module-name> ;`.
-This module name can differ from the file name. Modules are always
-imported and run by their module name.<p>
+A module is named after its file (in a project: after its path in the source directory,
+see [Modules are named after their path](#modules-are-named-after-their-path)).
+Modules are always imported and run by their module name.<p>
 
 Imports are resolved dynamically at runtime.
 
@@ -354,9 +369,12 @@ var hex = 0xF; # equal to 15
 
 With the new Integer representation also come the new shift operators:
 ```javascript
-print(1 << 1);   # prints: 2
-print(4 >> 1);   # prints: 2
+print(1 << 1);    # prints: 2
+print(4 >> 1);    # prints: 2
+print(-8 >> 1);   # prints: -4 (keeps the sign)
+print(-8 >>> 1);  # prints: 2147483644 (fills with zeros)
 ```
+All of them also exist as assignments: `x <<= 1;`, `x >>= 1;`, `x >>>= 1;`.
 
 
 ### JIT Compiler
@@ -376,13 +394,28 @@ jit off
 See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and benchmarks.
 
 
-### Files without module declaration
+### Modules are named after their path
 
-A file does not need a `module <name>;` line any more. Without one, the module is named after
-the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
-(`import main;`) like any other module. This only works for file names that are valid module
-names (letters, digits and `_`, not starting with a digit, no keyword); a declared module name
-always takes precedence.
+There is no `module <name>;` declaration (any more). In a project, a module is named after its
+path in the source directory (`src` of the `tscript.toml`), the same as in the
+[library roots](hotwo/library_roots.md):
+
+```
+src/
+  main.tscript                module main            import main;
+  games/
+    tetris.tscript            module games.tetris    import games.tetris;
+    __init__.tscript          module games           import games;     (the package games)
+```
+
+A folder is a package; its own module is the file `__init__.tscript`. A file outside of a project
+(or whose path is no module name: letters, digits and `_`, not starting with a digit, no keyword)
+is named after the file: `main.tscript` is the module `main`.
+
+Module declarations were removed: a file that still starts with `module <name>;` does not compile
+(`module declarations were removed: a module is named after its path in the source directory
+(src/games/tetris.tscript is the module games.tetris); remove this line`). The IntelliJ plugin
+offers a quick fix that removes the line. `module` stays a reserved word.
 
 
 ### Standalone Programs
@@ -404,6 +437,9 @@ Apart from the extensions above, programs behave as in the
 - values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
 - `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
+- operands are evaluated from left to right: the arguments of a call, the items of Array and
+  Dictionary literals (each key before its value), both sides of an operator, and the
+  container before the key (and the assigned value) in `a[k]` and `a[k] = v`
 - the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
   `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
   `Dictionary.merge`; `save`/`load` store values in `storage.json` of `TSCRIPT_HOME` (`~/.tscript`)

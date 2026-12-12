@@ -21,8 +21,8 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - *File | New | Tscript File* for source files and project files
 
 **Navigation and refactoring**
-- Go to declaration across files (imports are resolved through the `module` declarations, or the file
-  name of files without one), including
+- Go to declaration across files (imports are resolved by module name: the path of the file in `src`,
+  or its file name), including
   inherited members, `super.` and `this.` members, and the builtin functions and types
 - `super` in `: super(...)` leads to the constructor of the direct super class; the keyword
   `constructor` of a constructor definition leads to its invocations: the instantiations `C(...)` of
@@ -39,8 +39,10 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 - Additional checks: `break`/`continue`/`return` outside of loops/functions, assignments to
   constants, duplicate declarations, abstract methods in non-abstract classes, instantiation of
   abstract classes, wrong argument counts, invalid escape sequences, `overridden` without super method
-- Inspections: unresolved references, unknown members, unused local variables, missing `module`
-  declaration in files whose name is no module name (with a quick fix)
+- Inspections: unresolved references, unknown members, unused local variables, file names that are
+  no module name (with a quick fix that renames the file)
+- A leftover `module x;` line is an error (module declarations were removed), with a quick fix that
+  removes it
 - Quick fixes for unused variables: *Safe delete variable* (optionally keeping the initializer when
   it has side effects, e.g. a call), and *Remove unused loop variable*
   (`for var i in 0:10 do` → `for 0:10 do`)
@@ -48,19 +50,28 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
 **Project files and running**
 - *File | New | Project... | Tscript* creates a project laid out like `exampleProject`: `tscript.toml`
   (named after the project directory),
-  `src/main.tscript` (no `module` line, so it is module `main`), `out` (excluded), a `.gitignore` and a run configuration
-- The Tscript Development Kit (the `std` module and its natives, from `tdk/`) is bundled
+  `src/main.tscript` (module `main`), `out` (excluded), a `.gitignore` and a run configuration
+- The Tscript Development Kit (the standard modules and their natives, from `tdk/`, see
+  [the standard modules](../docs/standard_modules.md)) is bundled
   with the plugin. Projects whose project file has no tdk of its own (no dependency of a path or
-  `package` line with a `std.tscript`) get it under *External Libraries*, and the run configuration
+  `package` line with a `threading.tscript`) get it under *External Libraries*, and the run configuration
   passes it to the runtime (`--package`). Outside the IDE, the runtime brings it
 - The library roots `$TSCRIPT_HOME/lib`, `$TSCRIPT_HOME/packages` (`TSCRIPT_HOME` defaults to
   `~/.tscript`) and `TSCRIPT_PATH` of the IDE's environment (or `-Dtscript.home` and `-Dtscript.path`
   in the IDE's VM options) are shown under *External Libraries* as well: their modules are resolved
-  (`regex/__init__.tscript` is module `regex`), includes are found in them, runs use them, and
-  *Export as Runnable JAR* copies the packages a program uses into the JAR. A `std` in
+  (`geometry/__init__.tscript` is module `geometry`), includes are found in them, runs use them, and
+  *Export as Runnable JAR* copies the packages a program uses into the JAR. A `threading` in
   `$TSCRIPT_HOME/lib` replaces the bundled tdk. See [library roots](../hotwo/library_roots.md)
-- A file without `module` declaration is the module named after the file (`main.tscript` is module
-  `main`), the same as for the compiler. The name must be a valid module name (letters, digits and `_`)
+- Modules are named like the runtime names them: after their path in `src` of the project file
+  (or in a library root): `src/games/tetris.tscript` is `games.tetris`, `src/games/__init__.tscript`
+  is the package `games`. Elsewhere (and if the path is no module name) a file is named after the
+  file (`main.tscript` is `main`); the name must be a valid module name (letters, digits and `_`).
+  Changing `src` in `tscript.toml` renames the modules
+- *File | New | Tscript File* creates a module (`games/tetris` creates the folders too),
+  *File | New | Tscript Package* creates a package folder with its own module `__init__.tscript`
+  (`games.levels` creates `games/levels/__init__.tscript`, the module `games.levels`). Package
+  folders (with an `__init__.tscript`) have the package icon in the project view and the completion;
+  modules have the Tscript icon
 - Syntax highlighting for the readable bytecode (`.tscripti`) that the compiler writes to the
   `inspection` directory: sections, opcodes, constant pool tags and strings, function and class
   names, attributes like `stack=`, builtins like `Function<print>` (colors under
@@ -71,17 +82,17 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   are not installed, ignored settings of dependencies); `main` of `[run]` refers to its module
   and the paths (`src`, `natives`, `path` of dependencies, `out`, `inspection`, `roots`) to their
   files and directories (navigation, completion, rename); the names of `[dependencies]` are completed
-  from the installed packages and builtin modules, with their installed version (`regex = "1.2.0"`),
-  and their versions (`regex = "<caret>"`, `{ version = "..." }`, `[dependencies.regex]`): the
+  from the installed packages and builtin modules, with their installed version (`geometry = "1.2.0"`),
+  and their versions (`geometry = "<caret>"`, `{ version = "..." }`, `[dependencies.geometry]`): the
   installed one and `*`
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
-  with the plugin. Run icons appear next to `module` declarations, on the first line of a
-  file without one that a project file runs, next to `main` of `[run]` and `run` lines; right
+  with the plugin. Run icons appear on the first line of code of a
+  module that a project file runs, next to `main` of `[run]` and `run` lines; right
   click a project file or a Tscript file to run it.
 - Runtime stack traces in the console link to the source lines
 
 **Types, operator functions and web-tscript**
-- Type hints (`function f(x: Integer | Null): String`, `var v: std.Thread`) are parsed, highlighted
+- Type hints (`function f(x: Integer | Null): String`, `var v: threading.Thread`) are parsed, highlighted
   and resolved; `Any` allows every type. Only the IDE analyzes them (the compiler ignores them).
 - The result types of functions without hint are inferred from their return statements (a function
   that can end without `return` returns `Null`, e.g. `Integer | Null`); unknown types are `Any`.

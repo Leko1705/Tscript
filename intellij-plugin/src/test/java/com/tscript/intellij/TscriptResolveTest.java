@@ -102,21 +102,28 @@ public class TscriptResolveTest extends BasePlatformTestCase {
 
     public void testImportsAcrossFiles() {
         myFixture.addFileToProject("utils.tscript", """
-                module utils;
+
                 function hello(name = "") { print("hello " + name); }
                 class Helper { public: function help() {} }
                 """);
-        assertResolvesTo("module main;\nimport utils;\nutils.hel<caret>lo();", TscriptFunctionDeclaration.class, "hello");
-        assertResolvesTo("module main;\nimport utils.hello;\nhel<caret>lo();", TscriptFunctionDeclaration.class, "hello");
-        assertResolvesTo("module main;\nfrom utils import Helper;\nHelper().he<caret>lp();", TscriptFunctionDeclaration.class, "help");
-        assertResolvesTo("module main;\nimport ut<caret>ils;", TscriptModuleDeclaration.class, "utils");
-        assertResolvesTo("module main;\nimport utils.hel<caret>lo;", TscriptFunctionDeclaration.class, "hello");
+        assertResolvesTo("import utils;\nutils.hel<caret>lo();", TscriptFunctionDeclaration.class, "hello");
+        assertResolvesTo("import utils.hello;\nhel<caret>lo();", TscriptFunctionDeclaration.class, "hello");
+        assertResolvesTo("from utils import Helper;\nHelper().he<caret>lp();", TscriptFunctionDeclaration.class, "help");
+        assertResolvesToFile("import ut<caret>ils;", "utils.tscript");
+        assertResolvesTo("import utils.hel<caret>lo;", TscriptFunctionDeclaration.class, "hello");
     }
 
     public void testDottedModuleNames() {
-        myFixture.addFileToProject("lib/vec.tscript", "module lib.vec;\nfunction dot(a, b) {}");
-        assertResolvesTo("module main;\nimport lib.vec;\nvec.d<caret>ot(1, 2);", TscriptFunctionDeclaration.class, "dot");
-        assertResolvesTo("module main;\nimport lib.v<caret>ec;", TscriptModuleDeclaration.class, "lib.vec");
+        myFixture.addFileToProject("tscript.toml", "[package]\nname = \"demo\"\n");
+        myFixture.addFileToProject("src/lib/vec.tscript", "function dot(a, b) {}");
+        assertResolvesTo("import lib.vec;\nvec.d<caret>ot(1, 2);", TscriptFunctionDeclaration.class, "dot");
+        assertResolvesToFile("import lib.v<caret>ec;", "vec.tscript");
+    }
+
+    private void assertResolvesToFile(String text, String fileName) {
+        PsiElement module = resolveAtCaret(text);
+        assertInstanceOf(module, com.tscript.intellij.psi.TscriptFile.class);
+        assertEquals(fileName, ((com.tscript.intellij.psi.TscriptFile) module).getName());
     }
 
     /** A file without a module declaration is imported by its file name. */
@@ -127,5 +134,18 @@ public class TscriptResolveTest extends BasePlatformTestCase {
         PsiElement module = resolveAtCaret("import help<caret>ers;");
         assertInstanceOf(module, com.tscript.intellij.psi.TscriptFile.class);
         assertEquals("helpers.tscript", ((com.tscript.intellij.psi.TscriptFile) module).getName());
+    }
+
+    /** {@code from m import a, b.c;} imports every name of the list. */
+    public void testFromImportOfSeveralNames() {
+        myFixture.addFileToProject("src/helpers.tscript", "function triple(x) { return 3 * x; }\nfunction twice(x) { return 2 * x; }\nnamespace inner { function half(x) { return x / 2; } }");
+        String imports = "from helpers import triple, twice, inner.half;\n";
+        assertResolvesTo(imports + "tri<caret>ple(2);", TscriptFunctionDeclaration.class, "triple");
+        assertResolvesTo(imports + "twi<caret>ce(2);", TscriptFunctionDeclaration.class, "twice");
+        assertResolvesTo(imports + "ha<caret>lf(2);", TscriptFunctionDeclaration.class, "half");
+        assertResolvesTo("from helpers import triple, tw<caret>ice;", TscriptFunctionDeclaration.class, "twice");
+        assertResolvesTo("from helpers import triple, inner.ha<caret>lf;", TscriptFunctionDeclaration.class, "half");
+        PsiElement module = resolveAtCaret("from help<caret>ers import triple, twice;");
+        assertInstanceOf(module, com.tscript.intellij.psi.TscriptFile.class);
     }
 }

@@ -794,12 +794,22 @@ public class Tracer extends InterpreterDecorator {
         super.getType();
     }
 
+    /**
+     * Pops the given number of values; operands like arguments and literal items are pushed
+     * from left to right (see {@code BaseInterpreter.popInOrder}).
+     *
+     * @return the values in the order they were pushed
+     */
+    private List<IRValue> popValuesInOrder(int count) {
+        IRValue[] values = new IRValue[count];
+        for (int i = count - 1; i >= 0; i--) values[i] = popValue();
+        return new ArrayList<>(Arrays.asList(values));
+    }
+
     @Override
     public void makeArray(int size) {
         rec(() -> {
-            List<IRValue> values = new ArrayList<>();
-            for (int i = 0; i < size; i++) values.add(popValue());
-            push(builder.array(values));
+            push(builder.array(popValuesInOrder(size)));
         });
         super.makeArray(size);
     }
@@ -807,11 +817,12 @@ public class Tracer extends InterpreterDecorator {
     @Override
     public void makeDict(int size) {
         rec(() -> {
+            List<IRValue> keysAndValues = popValuesInOrder(2 * size);
             List<IRValue> keys = new ArrayList<>();
             List<IRValue> values = new ArrayList<>();
-            for (int i = 0; i < size; i++) {
-                values.add(popValue());
-                keys.add(popValue());
+            for (int i = 0; i < keysAndValues.size(); i += 2) {
+                keys.add(keysAndValues.get(i));
+                values.add(keysAndValues.get(i + 1));
             }
             push(builder.dict(keys, values));
         });
@@ -839,8 +850,8 @@ public class Tracer extends InterpreterDecorator {
     @Override
     public void containerRead() {
         rec(() -> {
-            IRValue container = popValue();
             IRValue key = popValue();
+            IRValue container = popValue();
             push(builder.containerRead(container, key));
         });
         super.containerRead();
@@ -849,9 +860,9 @@ public class Tracer extends InterpreterDecorator {
     @Override
     public void containerWrite() {
         rec(() -> {
-            IRValue container = popValue();
-            IRValue key = popValue();
             IRValue value = popValue();
+            IRValue key = popValue();
+            IRValue container = popValue();
             builder.containerWrite(container, key, value);
         });
         super.containerWrite();
@@ -946,8 +957,7 @@ public class Tracer extends InterpreterDecorator {
         State state = state();
 
         IRValue called = popValue();
-        List<IRValue> args = new ArrayList<>(argCount);
-        for (int i = 0; i < argCount; i++) args.add(popValue());
+        List<IRValue> args = popValuesInOrder(argCount);
 
         if (isSelfTailCall(callee, argCount)) {
             // return f(...) inside of f: continue at the function entry with the new arguments
@@ -1356,8 +1366,7 @@ public class Tracer extends InterpreterDecorator {
             return;
         }
         State state = state();
-        List<IRValue> args = new ArrayList<>(argCount);
-        for (int i = 0; i < argCount; i++) args.add(popValue());
+        List<IRValue> args = popValuesInOrder(argCount);
 
         // the super class depends on the class of the owner
         IRValue ownerObject = narrowTo(ownerValue(), IRType.from(owner, false), state);

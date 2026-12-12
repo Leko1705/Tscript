@@ -1,0 +1,187 @@
+#*
+ * Number functions in addition to the builtin namespace `math`: divisibility, primes,
+ * combinatorics, rounding and formatting.
+ *
+ * ```
+ * import numbers;
+ *
+ * print(numbers.gcd(12, 18) + " " + numbers.lcm(4, 6));   # 6 12
+ * print(numbers.isPrime(97));                             # true
+ * print(numbers.format(3.14159, 2));                      # 3.14
+ * print(numbers.clamp(15, 0, 10));                        # 10
+ * ```
+ * Integers have 32 bits: results that do not fit (e.g. `factorial(13)`) are Reals.
+ *#
+
+
+#* The greatest common divisor of two Integers (always 0 or positive). *#
+function gcd(a, b) {
+    var x = math.abs(a);
+    var y = math.abs(b);
+    while y != 0 do {
+        var t = x % y;
+        x = y;
+        y = t;
+    }
+    return x;
+}
+
+#* The least common multiple of two Integers (0 if one of them is 0). *#
+function lcm(a, b) {
+    if a == 0 or b == 0 then return 0;
+    return math.abs(a // gcd(a, b) * b);
+}
+
+#* The value limited to the range from `min` to `max`. *#
+function clamp(value, min, max) {
+    if value < min then return min;
+    if value > max then return max;
+    return value;
+}
+
+#* Whether the Integer is a prime number. *#
+function isPrime(n) {
+    if n < 2 then return false;
+    if n % 2 == 0 then return n == 2;
+    if n % 3 == 0 then return n == 3;
+    var i = 5;
+    while i * i <= n do {
+        if n % i == 0 or n % (i + 2) == 0 then return false;
+        i += 6;
+    }
+    return true;
+}
+
+#* The prime numbers smaller than `limit` (sieve of Eratosthenes). *#
+function primes(limit) {
+    var sieve = Array(math.max(limit, 0), true);
+    var result = [];
+    for var i in 2:limit do {
+        if sieve[i] then {
+            result.push(i);
+            var j = i * i;
+            while j < limit do {
+                sieve[j] = false;
+                j += i;
+            }
+        }
+    }
+    return result;
+}
+
+#* The prime factors of the Integer in ascending order, e.g. `[2, 2, 3]` for 12. *#
+function factorize(n) {
+    var result = [];
+    var x = math.abs(n);
+    var p = 2;
+    while p * p <= x do {
+        while x % p == 0 do {
+            result.push(p);
+            x = x // p;
+        }
+        p += 1;
+    }
+    if x > 1 then result.push(x);
+    return result;
+}
+
+#* n! = 1 * 2 * ... * n (a Real from 13 on, where it does not fit into an Integer). *#
+function factorial(n) {
+    if n < 0 then throw "numbers.factorial: n must not be negative";
+    var result = 1;
+    for var i in 2:n + 1 do {
+        if result > 2147483647 // i then result = Real(result);
+        result *= i;
+    }
+    return result;
+}
+
+#* The number of ways to choose k of n elements ("n choose k"). *#
+function binomial(n, k) {
+    if k < 0 or k > n then return 0;
+    var kk = math.min(k, n - k);
+    var result = 1.0;
+    for var i in 1:kk + 1 do result = result * (n - kk + i) / i;
+    var rounded = math.round(result);
+    if rounded <= 2147483647 then return Integer(rounded);
+    return rounded;
+}
+
+#* The n-th Fibonacci number (0, 1, 1, 2, 3, 5, ...). *#
+function fibonacci(n) {
+    var a = 0;
+    var b = 1;
+    for 0:n do {
+        var t = a + b;
+        if b > 2147483647 - a then t = Real(a) + b;
+        a = b;
+        b = t;
+    }
+    return a;
+}
+
+#* Whether the number is even. *#
+function isEven(n) {
+    return n % 2 == 0;
+}
+
+#* Whether the number is odd. *#
+function isOdd(n) {
+    return n % 2 != 0;
+}
+
+#* The number rounded to `decimals` digits after the point (a Real). *#
+function roundTo(x, decimals=0) {
+    var factor = 10.0 ^ decimals;
+    return math.round(x * factor) / factor;
+}
+
+#*
+ * The number as a String with exactly `decimals` digits after the point, e.g.
+ * `format(2.5, 2)` is `"2.50"`.
+ *#
+function format(x, decimals=2) {
+    var negative = x < 0;
+    var factor = 10.0 ^ decimals;
+    var scaled = math.round(math.abs(x) * factor);
+    var digits = String(scaled);
+    if digits.find(".") != null then digits = digits[0:digits.find(".")];
+    while digits.size() <= decimals do digits = "0" + digits;
+    var result = digits;
+    if decimals > 0 then result = digits[0:digits.size() - decimals] + "." + digits[digits.size() - decimals:digits.size()];
+    if negative and scaled != 0 then result = "-" + result;
+    return result;
+}
+
+#* The Integer in another base (2 to 36), e.g. `toBase(255, 16)` is `"ff"`. *#
+function toBase(n, base) {
+    if base < 2 or base > 36 then throw "numbers.toBase: the base must be from 2 to 36";
+    var symbols = "0123456789abcdefghijklmnopqrstuvwxyz";
+    if n == 0 then return "0";
+    var x = math.abs(n);
+    var result = "";
+    while x > 0 do {
+        result = symbols[x % base] + result;
+        x = x // base;
+    }
+    if n < 0 then result = "-" + result;
+    return result;
+}
+
+#* The Integer of a String in another base (2 to 36), e.g. `fromBase("ff", 16)` is 255. *#
+function fromBase(text, base) {
+    if base < 2 or base > 36 then throw "numbers.fromBase: the base must be from 2 to 36";
+    var symbols = "0123456789abcdefghijklmnopqrstuvwxyz";
+    var s = text.toLowerCase();
+    var negative = s.size() > 0 and s[0:1] == "-";
+    if negative then s = s[1:s.size()];
+    if s.size() == 0 then throw "numbers.fromBase: no digits in '" + text + "'";
+    var result = 0;
+    for var i in 0:s.size() do {
+        var digit = symbols.find(s[i]);
+        if digit == null or digit >= base then throw "numbers.fromBase: invalid digit '" + s[i] + "' in '" + text + "'";
+        result = result * base + digit;
+    }
+    if negative then return -result;
+    return result;
+}

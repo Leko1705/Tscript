@@ -15,7 +15,6 @@ public class TscriptFormatterTest extends BasePlatformTestCase {
 
     public void testIndentationAndSpacing() {
         assertFormatted("""
-                module   m;
                 class A:B{
                 public:
                 var x,y;
@@ -34,7 +33,6 @@ public class TscriptFormatterTest extends BasePlatformTestCase {
                 }
                 var d={1 : true,"k" : 2};
                 """, """
-                module m;
                 class A: B {
                     public:
                     var x, y;
@@ -56,7 +54,7 @@ public class TscriptFormatterTest extends BasePlatformTestCase {
     }
 
     public void testKeywordOperators() {
-        assertFormatted("module m;\nvar r=not  a and(b  or c)xor d;\nif x typeof   String then print(typeof x);\n",
-                "module m;\nvar r = not a and (b or c) xor d;\nif x typeof String then print(typeof x);\n");
+        assertFormatted("var r=not  a and(b  or c)xor d;\nif x typeof   String then print(typeof x);\n",
+                "var r = not a and (b or c) xor d;\nif x typeof String then print(typeof x);\n");
     }
 }

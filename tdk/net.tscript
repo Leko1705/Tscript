@@ -1,0 +1,253 @@
+#*
+ * Simple TCP networking.
+ *
+ * A client sends a message to a server, the server answers it:
+ * ```
+ * import net;
+ *
+ * var server = net.Server(8080, function(request) {
+ *     request.respond("hello " + request.message);
+ * });
+ * server.start(true);  # in the background
+ *
+ * print(net.Client("localhost", 8080).request("you"));  # hello you
+ * server.stop();
+ * ```
+ * A message ends when the client stops sending (`Client.receive`, `Client.close` or
+ * `Client.request`); a server answers one message per connection.
+ *#
+from typing import requireType;
+from threading import Thread;
+
+
+#* Waits for connections on a port: `Socket(listener)` accepts the next one. *#
+native class Listener {
+
+    public:
+    #* Listens on the `port` (0 for any free port). *#
+    native constructor(port: Integer);
+
+    #* The port it listens on. *#
+    native function port();
+
+    #* Stops listening: waiting `Socket(listener)` calls fail. *#
+    native function close();
+}
+
+#* A TCP connection that sends and receives text (as UTF-8). *#
+native class Socket {
+
+    public:
+    #*
+     * Connects to the `port` of the host (an address or a host name), or, if `target` is a
+     * `Listener`, waits for the next connection to it.
+     *#
+    native constructor(target: String | Listener, port: Integer | Null = null);
+
+    #* Sends the text. *#
+    native function send(text: String);
+
+    #* Tells the other side that nothing more is sent (it receives the end). *#
+    native function finishSending();
+
+    #* The next part of the text received, or null at the end (when the other side finished sending). *#
+    native function receive();
+
+    #* The address of the other side, e.g. `"127.0.0.1"`. *#
+    native function address();
+
+    #* Closes the connection. *#
+    native function close();
+
+    #* All text received until the other side finished sending (null if it sent nothing). *#
+    function receiveAll() {
+        var text = null;
+        var part = receive();
+        while part != null do {
+            if text == null then text = part;
+            else text += part;
+            part = receive();
+        }
+        return text;
+    }
+}
+
+
+#*
+ * A TCP server: calls the request handler with a `net.Request` for every message it
+ * receives.
+ *#
+class Server {
+
+    private:
+    var listener;
+    var handler;
+    var running = false;
+
+    public:
+    #*
+     * Creates a server for the `port` (an Integer, 0 for any free port); the
+     * `requestHandler` is a function with one parameter, the `net.Request`.
+     *#
+    constructor(port, requestHandler) {
+        requireType(port, Integer);
+        requireType(requestHandler, Function);
+        listener = Listener(port);
+        handler = requestHandler;
+    }
+
+    #* The port the server listens on. *#
+    function port() {
+        return listener.port();
+    }
+
+    #* Whether the server accepts connections. *#
+    function isRunning() {
+        return running;
+    }
+
+    #*
+     * Starts accepting connections; in a new thread if `inBackground` is true,
+     * otherwise the call only returns when the server is stopped.
+     *#
+    function start(inBackground=false) {
+        running = true;
+        if inBackground then {
+            Thread(function[serve]() {
+                serve();
+            }, true).start();
+        }
+        else {
+            serve();
+        }
+    }
+
+    #* Stops the server: it does not accept connections any more. *#
+    function stop(){
+        running = false;
+        listener.close();
+    }
+
+    private:
+    function serve() {
+        while running do {
+            var connection;
+            try {
+                connection = Socket(listener);
+            }
+            catch var ex do {
+                # the listener was closed by stop()
+                running = false;
+                break;
+            }
+
+            try {
+                handler(Request(connection, connection.receiveAll()));
+            }
+            catch var ex do {
+                # an error of one request does not stop the server
+                print("net.Server: error while handling a request: " + ex);
+            }
+            connection.close();
+        }
+    }
+
+}
+
+#* A message received by a `net.Server`. *#
+class Request {
+
+    private:
+    var socket;
+
+    public:
+    #* The message received (a String; null if the client sent nothing). *#
+    var message;
+
+    public:
+    #* Created by the server for a connection and the message it received. *#
+    constructor(socket, msg) {
+        this.socket = socket;
+        this.message = msg;
+    }
+
+    #* The address of the client, e.g. `"127.0.0.1"`. *#
+    function address() {
+        return socket.address();
+    }
+
+    #* Sends a String as the answer to the client. *#
+    function respond(msg) {
+        requireType(msg, String);
+        socket.send(msg);
+    }
+
+}
+
+#* A TCP client. *#
+class Client {
+
+    private:
+    var host;
+    var port;
+    var socket = null;
+
+    public:
+    #*
+     * Creates a client for the server with the `host` address or name (a String)
+     * and the `port` (an Integer); `connect()` opens the connection.
+     *#
+    constructor(host, port) {
+        requireType(host, String);
+        requireType(port, Integer);
+        this.host = host;
+        this.port = port;
+    }
+
+    #* Connects to the server. *#
+    function connect(){
+        socket = Socket(host, port);
+    }
+
+    #* Whether the client is connected. *#
+    function isConnected(){
+        return socket != null;
+    }
+
+    #* Closes the connection (if it is open). *#
+    function close(){
+        if socket == null then return;
+        socket.close();
+        socket = null;
+    }
+
+    #* Sends a String to the server; the message ends with `receive()` or `close()`. *#
+    function send(msg){
+        if socket == null then throw "net.Client: not connected";
+        requireType(msg, String);
+        socket.send(msg);
+    }
+
+    #*
+     * Ends the message and returns the answer of the server (a String, or null if
+     * it did not answer).
+     *#
+    function receive(){
+        if socket == null then throw "net.Client: not connected";
+        socket.finishSending();
+        return socket.receiveAll();
+    }
+
+    #*
+     * Sends the message and returns the answer of the server: connects, sends,
+     * receives and closes the connection.
+     *#
+    function request(msg){
+        if socket == null then connect();
+        send(msg);
+        var answer = receive();
+        close();
+        return answer;
+    }
+
+}

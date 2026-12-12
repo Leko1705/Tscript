@@ -75,7 +75,7 @@ public class NativeClassTest {
     }
 
     private static final String PROGRAM = """
-            module main;
+
 
             native class Counter {
             public:
@@ -175,7 +175,7 @@ public class NativeClassTest {
     }
 
     private static final String HOT_PROGRAM = """
-            module main;
+
 
             native class Counter {
             public:

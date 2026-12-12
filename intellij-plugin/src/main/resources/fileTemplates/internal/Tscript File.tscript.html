@@ -1,1 +1,5 @@
-<html><body>Creates a Tscript source file that starts with a module declaration named after the file.</body></html>
+<html><body>Creates a Tscript source file. Its module is named after its path in the source directory
+(<code>src</code> of the <code>tscript.toml</code> or a library root): <code>src/games/tetris.tscript</code> is the module
+<code>games.tetris</code>, <code>src/games/__init__.tscript</code> is the package <code>games</code>; elsewhere it is
+named after the file.<br>
+<code>${NAME}</code> is the name of the file.</body></html>

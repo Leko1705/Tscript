@@ -18,8 +18,8 @@ public class StandaloneLauncherTest {
         Path base = Files.createDirectories(jarRoot.resolve(StandaloneLauncher.BASE));
         Path files = Files.createDirectories(jarRoot.resolve(StandaloneLauncher.FILES));
         Files.createDirectories(files.resolve("src/lib"));
-        Files.writeString(files.resolve("src/main.tscript"), "import util;\nprint(util.twice(21));\n");
-        Files.writeString(files.resolve("src/lib/util.tscript"), "module util;\nfunction twice(x) { return 2 * x; }\n");
+        Files.writeString(files.resolve("src/main.tscript"), "import lib.util;\nprint(util.twice(21));\n");
+        Files.writeString(files.resolve("src/lib/util.tscript"), "function twice(x) { return 2 * x; }\n");
         Files.writeString(base.resolve("files.txt"), "src/main.tscript\nsrc/lib/util.tscript\n");
         Files.writeString(base.resolve("tscript.toml"), "[run]\nmain = \"main\"\njit = false\n");
 

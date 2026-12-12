@@ -1,5 +1,3 @@
-module deeprec;
-
 function depth(n) {
     if n == 0 then return 0;
     return 1 + depth(n - 1);

@@ -1,4 +1,3 @@
-module strings;
 function f(n) {
     var c = 0;
     for var i in 0:n do {

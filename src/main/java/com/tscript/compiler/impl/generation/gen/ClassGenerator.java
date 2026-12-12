@@ -169,8 +169,8 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             // 'native constructor(a, b)': the parameters are passed on to the native constructor
             List<? extends TCParameterTree> params = nativeConstructor.parameters;
             superCall = () -> {
-                for (int i = params.size() - 1; i >= 0; i--) {
-                    constructorGenerator.addInstructions(List.of(new LoadLocal(params.get(i).sym.address)));
+                for (TCParameterTree param : params) {
+                    constructorGenerator.addInstructions(List.of(new LoadLocal(param.sym.address)));
                     constructorGenerator.stackGrows();
                 }
                 constructorGenerator.addInstructions(List.of(new CallSuper(params.size())));

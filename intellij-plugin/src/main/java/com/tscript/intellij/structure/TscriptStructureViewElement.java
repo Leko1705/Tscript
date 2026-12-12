@@ -75,11 +75,9 @@ public class TscriptStructureViewElement implements StructureViewTreeElement, So
     public TreeElement @NotNull [] getChildren() {
         List<TreeElement> children = new ArrayList<>();
         if (element instanceof TscriptFile file) {
-            TscriptModuleDeclaration module = file.getModuleDeclaration();
             for (TscriptNamedElement declaration : file.getDeclarations()) {
                 children.add(new TscriptStructureViewElement(declaration));
             }
-            if (module != null && children.isEmpty()) children.add(new TscriptStructureViewElement(module));
         }
         else if (element instanceof TscriptClassDeclaration cls) {
             TscriptConstructorDeclaration constructor = cls.getConstructor();

@@ -67,7 +67,7 @@ public class OperatorAndTypeHintTest {
                     constructor(v: Integer = 3) { this.v = v; }
                     function get(): Integer { return v; }
                 }
-                function f(x: Integer | Real, y: std.Thread | Any = null, z: null | String = "z"): String {
+                function f(x: Integer | Real, y: threading.Thread | Any = null, z: null | String = "z"): String {
                     return "f" + x + z;
                 }
                 var g: Function = function[a: Integer = 1](x: Integer): Integer { return a + x; };

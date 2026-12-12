@@ -240,7 +240,7 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
                     native function n(x: String): Boolean;
                     operator function __str__(): String { return "A"; }
                 }
-                function f(x: Integer | std.Thread | null, y: Any = 1): Real | Integer { return 1; }
+                function f(x: Integer | threading.Thread | null, y: Any = 1): Real | Integer { return 1; }
                 var g = function[c: Integer = 1](x: Integer): Integer { return x; };
                 native class C {
                 public:
@@ -251,7 +251,7 @@ public class TscriptTypesAndModesTest extends BasePlatformTestCase {
         assertEmpty(PsiTreeUtil.findChildrenOfType(file, PsiErrorElement.class));
         TscriptFunctionDeclaration f = PsiTreeUtil.findChildrenOfType(file, TscriptFunctionDeclaration.class).stream()
                 .filter(fn -> "f".equals(fn.getName())).findFirst().orElseThrow();
-        assertEquals("Integer | std.Thread | null", f.getParameters().get(0).getTypeHint().getPresentableText());
+        assertEquals("Integer | threading.Thread | null", f.getParameters().get(0).getTypeHint().getPresentableText());
         assertEquals("Real | Integer", f.getReturnTypeHint().getPresentableText());
         assertNull(f.getParameters().get(1).getTypeHint() == null ? "missing" : null);
     }

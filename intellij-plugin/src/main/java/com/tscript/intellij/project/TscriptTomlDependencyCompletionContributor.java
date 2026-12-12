@@ -59,7 +59,7 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
                 for (Candidate candidate : candidates().values()) {
                     if (declared.contains(candidate.name())) continue;
                     result.addElement(LookupElementBuilder.create(candidate.name())
-                            .withIcon(TscriptIcons.MODULE)
+                            .withIcon(TscriptIcons.PACKAGE)
                             .withTailText(candidate.version() == null ? null : " " + candidate.version(), true)
                             .withTypeText(candidate.location(), true)
                             .withInsertHandler((insertion, item) -> insertVersion(insertion, candidate)));
@@ -137,7 +137,7 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
             result.put(available.name(), new Candidate(available.name(), available.version(), location));
         }
         // the bundled tdk, unless the library roots replace it
-        if (!TscriptLibraryRoots.providesStd()) {
+        if (!TscriptLibraryRoots.providesTdk()) {
             try (Stream<Path> files = Files.list(TscriptTdk.getDirectory())) {
                 files.map(file -> file.getFileName().toString())
                         .filter(name -> name.endsWith(TscriptLibraries.EXTENSION))

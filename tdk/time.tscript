@@ -1,0 +1,428 @@
+#*
+ * Dates, times and measuring time.
+ *
+ * ```
+ * import time;
+ *
+ * var today = time.now();
+ * print(today);                          # 2026-12-12T14:55:00.000
+ * print(today.format("dd.MM.yyyy"));     # 12.12.2026
+ * print(time.Date.of(2000, 2, 29).weekday());  # 2 (a Tuesday)
+ * print(today.plus(time.days(7)).day());
+ * ```
+ * Times are milliseconds since 1970-01-01 00:00 UTC, as returned by the builtin `time()`.
+ *#
+
+
+#*
+ * A point in time, with its calendar fields (year, month, day, hour, ...) in UTC, or in the
+ * local time zone for `local` dates. A Date is never modified: `plus` returns a new one.
+ *#
+class Date {
+
+    private:
+    var millis;
+    var local;
+
+    public:
+    #*
+     * Creates the Date of a time: `_time` is the number of milliseconds since
+     * 1970-01-01 00:00 (an Integer or a Real), null for now. A `local` date has the fields
+     * of the local time zone (for null: the current local time).
+     *#
+    constructor(_time=null, local=false) {
+        this.local = local;
+        if _time == null then {
+            if local then millis = localtime();
+            else millis = time();
+        }
+        else if _time typeof Real or _time typeof Integer then {
+            millis = Real(_time);
+        }
+        else {
+            throw "time.Date: _time must be an Integer, a Real or null; got " + Type(_time);
+        }
+    }
+
+    #*
+     * The Date of a calendar date and time (UTC), e.g. `Date.of(2024, 2, 29, 12, 30)`.
+     * Fields out of their range overflow into the next field (`of(2024, 1, 32)` is February 1st).
+     *#
+    static function of(year, month, day, hour=0, minute=0, second=0, millisecond=0) {
+        var m = month - 1;
+        var y = year + m // 12;
+        m = m % 12 + 1;
+        var days = daysFromCivil(y, m, 1) + day - 1;
+        return Date(days * 86400000.0 + hour * 3600000.0 + minute * 60000.0 + second * 1000.0 + millisecond);
+    }
+
+    #*
+     * Parses an ISO date like `2024-02-29`, `2024-02-29T12:30` or
+     * `2024-02-29 12:30:15.250` (UTC). Throws an exception for other text.
+     *#
+    static function parse(text) {
+        if not (text typeof String) then throw "time.Date.parse: String expected; got " + Type(text);
+        var t = text.replace("T", " ");
+        var parts = t.split(" ");
+        var date = parts[0].split("-");
+        if date.size() != 3 or parts.size() > 2 then throw "time.Date.parse: invalid date '" + text + "'";
+        var hour = 0, minute = 0, second = 0, ms = 0;
+        try {
+            if parts.size() == 2 then {
+                var clock = parts[1].split(":");
+                hour = Integer(clock[0]);
+                if clock.size() > 1 then minute = Integer(clock[1]);
+                if clock.size() > 2 then {
+                    var sec = clock[2].split(".");
+                    second = Integer(sec[0]);
+                    if sec.size() > 1 then ms = Integer((sec[1] + "00")[0:3]);
+                }
+            }
+            return Date.of(Integer(date[0]), Integer(date[1]), Integer(date[2]), hour, minute, second, ms);
+        }
+        catch var e do {
+            throw "time.Date.parse: invalid date '" + text + "'";
+        }
+    }
+
+    #* The milliseconds since 1970-01-01 00:00 (a Real). *#
+    function timestamp() {
+        return millis;
+    }
+
+    #* Whether the fields are those of the local time zone. *#
+    function isLocal() {
+        return local;
+    }
+
+    #* The millisecond of the second, 0 to 999. *#
+    function millisecond() {
+        return Integer(millisOfDay() % 1000);
+    }
+
+    #* The second of the minute, 0 to 59. *#
+    function second() {
+        return Integer(millisOfDay() // 1000 % 60);
+    }
+
+    #* The minute of the hour, 0 to 59. *#
+    function minute() {
+        return Integer(millisOfDay() // 60000 % 60);
+    }
+
+    #* The hour of the day, 0 to 23. *#
+    function hour() {
+        return Integer(millisOfDay() // 3600000);
+    }
+
+    #* The day of the month, 1 to 31. *#
+    function day() {
+        return civil()[2];
+    }
+
+    #* The day of the month, 1 to 31 (the same as `day()`). *#
+    function days() {
+        return day();
+    }
+
+    #* The month, 1 (January) to 12 (December). *#
+    function month() {
+        return civil()[1];
+    }
+
+    #* The year, e.g. 2026. *#
+    function year() {
+        return civil()[0];
+    }
+
+    #* The year, e.g. 2026 (the same as `year()`). *#
+    function years() {
+        return year();
+    }
+
+    #* The day of the week: 1 (Monday) to 7 (Sunday). *#
+    function weekday() {
+        return (daysSinceEpoch() + 3) % 7 + 1;
+    }
+
+    #* The name of the day of the week, e.g. `"Monday"`. *#
+    function weekdayName() {
+        return WEEKDAYS[weekday() - 1];
+    }
+
+    #* The name of the month, e.g. `"January"`. *#
+    function monthName() {
+        return MONTHS[month() - 1];
+    }
+
+    #* The day of the year: 1 (January 1st) to 366. *#
+    function dayOfYear() {
+        return daysSinceEpoch() - daysFromCivil(year(), 1, 1) + 1;
+    }
+
+    #* Whether the year of the date is a leap year. *#
+    function isLeapYear() {
+        return isLeap(year());
+    }
+
+    #* The date that is `milliseconds` later (earlier for negative values), e.g. `d.plus(time.days(1))`. *#
+    function plus(milliseconds) {
+        return Date(millis + milliseconds, local);
+    }
+
+    #* The date that is `n` calendar months later: the day is kept if the month has it, else it is its last day. *#
+    function plusMonths(n) {
+        var c = civil();
+        var m = c[1] - 1 + n;
+        var y = c[0] + m // 12;
+        m = m % 12 + 1;
+        var d = math.min(c[2], daysInMonth(y, m));
+        return Date(daysFromCivil(y, m, d) * 86400000.0 + millisOfDay(), local);
+    }
+
+    #* The date that is `n` years later (February 29th becomes February 28th in other years). *#
+    function plusYears(n) {
+        return plusMonths(12 * n);
+    }
+
+    #* The milliseconds from this date to the other one (negative if the other one is earlier). *#
+    function until(other) {
+        return other.timestamp() - millis;
+    }
+
+    #* The date at the start of the day (00:00). *#
+    function startOfDay() {
+        return Date(daysSinceEpoch() * 86400000.0, local);
+    }
+
+    #* Whether the date is before the other one. *#
+    function isBefore(other) {
+        return millis < other.timestamp();
+    }
+
+    #* Whether the date is after the other one. *#
+    function isAfter(other) {
+        return millis > other.timestamp();
+    }
+
+    #* Whether both dates are the same point in time. *#
+    function equals(other) {
+        if Type(other) != Date then return false;
+        return millis == other.timestamp();
+    }
+
+    #* Compares by time: a negative Integer if this date is earlier, 0 if equal, else a positive one (for `Array.sort`). *#
+    function compare(other) {
+        if millis < other.timestamp() then return -1;
+        if millis > other.timestamp() then return 1;
+        return 0;
+    }
+
+    #*
+     * Formats the date with a pattern: `yyyy` year, `MM` month, `dd` day, `HH` hour,
+     * `mm` minute, `ss` second, `SSS` millisecond, `M`, `d`, `H` without leading zero,
+     * `MMMM` and `EEEE` the names of the month and weekday. Text in single quotes is
+     * copied, e.g. `format("dd.MM.yyyy 'at' HH:mm")`.
+     *#
+    function format(pattern="yyyy-MM-dd HH:mm:ss") {
+        var c = civil();
+        var fields = {
+            "yyyy": pad(c[0], 4), "MMMM": MONTHS[c[1] - 1], "EEEE": weekdayName(),
+            "MM": pad(c[1], 2), "dd": pad(c[2], 2), "HH": pad(hour(), 2), "mm": pad(minute(), 2),
+            "ss": pad(second(), 2), "SSS": pad(millisecond(), 3),
+            "M": String(c[1]), "d": String(c[2]), "H": String(hour())
+        };
+        var tokens = ["yyyy", "MMMM", "EEEE", "SSS", "MM", "dd", "HH", "mm", "ss", "M", "d", "H"];
+        var result = "";
+        var i = 0;
+        while i < pattern.size() do {
+            if pattern[i] == "'" then {
+                var end = pattern.find("'", i + 1);
+                if end == null then end = pattern.size();
+                result += pattern[i + 1:end];
+                i = end + 1;
+                continue;
+            }
+            var matched = false;
+            for var token in tokens do {
+                if i + token.size() <= pattern.size() and pattern[i:i + token.size()] == token then {
+                    result += fields[token];
+                    i += token.size();
+                    matched = true;
+                    break;
+                }
+            }
+            if not matched then {
+                result += pattern[i];
+                i += 1;
+            }
+        }
+        return result;
+    }
+
+    #* The ISO form of the date, e.g. `2026-12-12T14:55:00.000`. *#
+    operator function __str__() {
+        return format("yyyy-MM-dd'T'HH:mm:ss.SSS");
+    }
+
+    private:
+    static const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
+                           "August", "September", "October", "November", "December"];
+    static const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+    function daysSinceEpoch() {
+        return Integer(math.floor(millis / 86400000));
+    }
+
+    function millisOfDay() {
+        return millis - daysSinceEpoch() * 86400000.0;
+    }
+
+    # [year, month, day] of the date (the algorithm of Howard Hinnant's chrono-compatible
+    # date algorithms, valid for every day of the proleptic Gregorian calendar)
+    function civil() {
+        var z = daysSinceEpoch() + 719468;
+        var era = z // 146097;
+        var doe = z - era * 146097;
+        var yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365;
+        var y = yoe + era * 400;
+        var doy = doe - (365 * yoe + yoe // 4 - yoe // 100);
+        var mp = (5 * doy + 2) // 153;
+        var d = doy - (153 * mp + 2) // 5 + 1;
+        var m;
+        if mp < 10 then m = mp + 3; else m = mp - 9;
+        if m <= 2 then y += 1;
+        return [y, m, d];
+    }
+
+    # the days since 1970-01-01 of a calendar date
+    static function daysFromCivil(year, month, day) {
+        var y = year;
+        if month <= 2 then y -= 1;
+        var era = y // 400;
+        var yoe = y - era * 400;
+        var mp;
+        if month > 2 then mp = month - 3; else mp = month + 9;
+        var doy = (153 * mp + 2) // 5 + day - 1;
+        var doe = yoe * 365 + yoe // 4 - yoe // 100 + doy;
+        return era * 146097 + doe - 719468;
+    }
+
+    static function pad(value, width) {
+        var s = String(value);
+        while s.size() < width do s = "0" + s;
+        return s;
+    }
+}
+
+#*
+ * The current date: in UTC, or in the local time zone if `local` is true. `cet` is the
+ * same as `local` (the local time zone, e.g. Central European Time).
+ *#
+function now(local=false, cet=false) {
+    return Date(local = local or cet);
+}
+
+#* The current date at the start of the day (00:00), in UTC or the local time zone. *#
+function today(local=false) {
+    return now(local).startOfDay();
+}
+
+#* Whether the year is a leap year (Gregorian calendar). *#
+function isLeap(year) {
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0);
+}
+
+#* The number of days of the month (1 to 12) of the year. *#
+function daysInMonth(year, month) {
+    if month == 2 then {
+        if isLeap(year) then return 29;
+        return 28;
+    }
+    if month == 4 or month == 6 or month == 9 or month == 11 then return 30;
+    return 31;
+}
+
+#* The milliseconds of `n` seconds. *#
+function seconds(n) {
+    return n * 1000;
+}
+
+#* The milliseconds of `n` minutes. *#
+function minutes(n) {
+    return n * 60000;
+}
+
+#* The milliseconds of `n` hours. *#
+function hours(n) {
+    return n * 3600000.0;
+}
+
+#* The milliseconds of `n` days. *#
+function days(n) {
+    return n * 86400000.0;
+}
+
+#* Pauses the current thread for the milliseconds. *#
+function sleep(milliseconds) {
+    wait(Integer(milliseconds));
+}
+
+#* Calls the function (without parameters) and returns the milliseconds it took. *#
+function measure(fn) {
+    var start = time();
+    fn();
+    return time() - start;
+}
+
+#*
+ * Measures the time that passes while it runs; it can be stopped and started again.
+ * ```
+ * var watch = time.Stopwatch();
+ * work();
+ * print(watch.elapsed());
+ * ```
+ *#
+class Stopwatch {
+
+    private:
+    var started = null;
+    var total = 0;
+
+    public:
+    #* Creates a stopwatch; it runs if `running` is true. *#
+    constructor(running=true) {
+        if running then start();
+    }
+
+    #* Starts (or continues) measuring. *#
+    function start() {
+        if started == null then started = time();
+    }
+
+    #* Stops measuring and returns the elapsed milliseconds. *#
+    function stop() {
+        if started != null then {
+            total += time() - started;
+            started = null;
+        }
+        return total;
+    }
+
+    #* Sets the elapsed time to 0 (a running stopwatch keeps running). *#
+    function reset() {
+        total = 0;
+        if started != null then started = time();
+    }
+
+    #* Whether the stopwatch is running. *#
+    function isRunning() {
+        return started != null;
+    }
+
+    #* The milliseconds measured so far. *#
+    function elapsed() {
+        if started == null then return total;
+        return total + time() - started;
+    }
+}

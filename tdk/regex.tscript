@@ -1,0 +1,1094 @@
+#*
+ * Regular expressions, written in Tscript:
+ * - characters: literals, `.` (any but a line break), escapes `\n` `\t` `\r` `\f` `\uFFFF` `\xFF`
+ *   and `\` before a special character (`\.`, `\(`, ...)
+ * - classes: `[abc]`, `[a-z0-9]`, `[^...]`, `\d` `\w` `\s` and their negations `\D` `\W` `\S`
+ * - quantifiers: `*`, `+`, `?`, `{n}`, `{n,}`, `{n,m}`, each also lazy with `?` (`*?`, ...)
+ * - groups: `(...)`, named `(?<name>...)`, non-capturing `(?:...)`, back references `\1`, `\k<name>`
+ * - alternatives `a|b`, anchors `^` `$` `\A` `\z` `\Z`, word boundaries `\b` `\B`
+ * - look-arounds: `(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`
+ *
+ * A line break is `\n`, `\r\n`, `\r`, `\u0085`, `\u2028` or `\u2029`. A `{` that does not start
+ * a repetition like `{2}` is an ordinary character. An invalid pattern raises an error naming
+ * the position.
+ *
+ * ```
+ * import regex;
+ *
+ * print(regex.matches("2026-12-12", "\\d{4}-\\d{2}-\\d{2}"));   # true
+ * var date = regex.compile("(?<year>\\d{4})-(?<month>\\d{2})");
+ * var m = date.search("on 2026-12-12");
+ * print(m.group("year") + " " + m.start());                    # 2026 3
+ * print(regex.replace("a1b22", "\\d+", "#"));                  # a#b#
+ * print(regex.split("a, b,c", ",\\s*"));                       # [a,b,c]
+ * ```
+ * Note that a backslash in a Tscript string is written as `\\`.
+ *
+ * The matcher backtracks: a pattern like `(a|aa)*b` can take very long on some strings.
+ * A repeated group recurses once per repetition: about 2000 repetitions of `(ab)*` fit,
+ * more raise a stackOverflowError. A repeated character, class or `.` (`a*`, `\d+`, `[^,]*`,
+ * `.*`) repeats any number of times.
+ *#
+
+#* Flag: letters match regardless of case. *#
+const IGNORE_CASE = 2;
+#* Flag: `^` and `$` match at the start and end of every line. *#
+const MULTILINE = 8;
+#* Flag: `.` also matches line breaks. *#
+const DOTALL = 32;
+
+
+#*
+ * A compiled regular expression. Compiling it once and using it often is faster than the
+ * functions of the module, which compile the pattern on every call.
+ *#
+class Pattern {
+
+    private:
+    var text;
+    var flags;
+    var program;
+    var groupCount;
+    var names;
+
+    public:
+    #*
+     * Compiles the pattern; `flags` combines `IGNORE_CASE`, `MULTILINE` and `DOTALL`
+     * with `+`. Throws an exception with the position of the error if the pattern is invalid.
+     *#
+    constructor(pattern, flags=0) {
+        if not (pattern typeof String) then throw "regex: the pattern must be a String; got " + Type(pattern);
+        if not (flags typeof Integer) then throw "regex: the flags must be an Integer; got " + Type(flags);
+        text = pattern;
+        this.flags = flags;
+        var parser = Parser(pattern);
+        var tree = parser.parse();
+        groupCount = parser.groupCount();
+        names = parser.names();
+        program = link(tree, node("accept"), [0]);
+    }
+
+    #* The pattern as a String. *#
+    function pattern() {
+        return text;
+    }
+
+    #* Whether the whole string matches. *#
+    function matches(str) {
+        return fullMatch(str) != null;
+    }
+
+    #* Whether a part of the string matches. *#
+    function find(str) {
+        return search(str) != null;
+    }
+
+    #* The `regex.Match` of the whole string, or null if it does not match. *#
+    function fullMatch(str) {
+        requireString(str);
+        var engine = Engine(str, flags, groupCount);
+        if engine.matchAt(program, 0, true) then return engine.result(names);
+        return null;
+    }
+
+    #* The first `regex.Match` in the string (from position `start`), or null. *#
+    function search(str, start=0) {
+        requireString(str);
+        var engine = Engine(str, flags, groupCount);
+        for var i in start:str.size() + 1 do {
+            if engine.matchAt(program, i, false) then return engine.result(names);
+        }
+        return null;
+    }
+
+    #* All matches in the string, an Array of `regex.Match`. *#
+    function findAll(str) {
+        requireString(str);
+        var result = [];
+        var engine = Engine(str, flags, groupCount);
+        var i = 0;
+        while i <= str.size() do {
+            if engine.matchAt(program, i, false) then {
+                var match = engine.result(names);
+                result.push(match);
+                # after an empty match the next one starts one character later
+                if match.end() == i then i += 1;
+                else i = match.end();
+            }
+            else i += 1;
+        }
+        return result;
+    }
+
+    #*
+     * Replaces all matches (or the first `count` ones) with the replacement: `$1` or
+     * `${name}` in it insert groups, `\\$` is a `$` and `\\\\` a backslash.
+     *#
+    function replace(str, replacement, count=null) {
+        var replaced = 0;
+        var result = "";
+        var last = 0;
+        for var match in findAll(str) do {
+            if count != null then if replaced >= count then break;
+            result += str[last:match.start()] + expand(replacement, match);
+            last = match.end();
+            replaced += 1;
+        }
+        return result + str[last:str.size()];
+    }
+
+    #* Replaces every match with the result of the function, which gets the `regex.Match`. *#
+    function replaceWith(str, fn) {
+        var result = "";
+        var last = 0;
+        for var match in findAll(str) do {
+            result += str[last:match.start()] + String(fn(match));
+            last = match.end();
+        }
+        return result + str[last:str.size()];
+    }
+
+    #* Splits the string at the matches (empty strings at the end are kept). *#
+    function split(str) {
+        var parts = [];
+        var last = 0;
+        for var match in findAll(str) do {
+            if match.end() == 0 then continue;
+            parts.push(str[last:match.start()]);
+            last = match.end();
+        }
+        parts.push(str[last:str.size()]);
+        return parts;
+    }
+
+    #* The pattern, e.g. for `print`. *#
+    operator function __str__() {
+        return "regex.Pattern(" + text + ")";
+    }
+
+    private:
+    # the replacement with its group references filled in
+    function expand(replacement, match) {
+        var result = "";
+        var i = 0;
+        while i < replacement.size() do {
+            var c = replacement[i];
+            if c == "\\" then {
+                if i + 1 >= replacement.size() then throw "regex: the replacement ends with a backslash";
+                result += replacement[i + 1];
+                i += 2;
+            }
+            else if c == "$" then {
+                if replacement[i + 1:i + 2] == "{" then {
+                    var close = replacement.find("}", i);
+                    if close == null then throw "regex: missing '}' in the replacement";
+                    var name = replacement[i + 2:close];
+                    if not names.has(name) then throw "regex: no group named '" + name + "'";
+                    result += valueOf(match.group(name));
+                    i = close + 1;
+                }
+                else {
+                    var digits = "";
+                    var j = i + 1;
+                    # as many digits as form a group number
+                    while j < replacement.size() do {
+                        var d = replacement[j];
+                        if d < "0" or d > "9" then break;
+                        if digits.size() > 0 then if Integer(digits + d) > groupCount then break;
+                        digits += d;
+                        j += 1;
+                    }
+                    if digits.size() == 0 then throw "regex: '$' in the replacement must be followed by a group";
+                    var group = Integer(digits);
+                    if group > groupCount then throw "regex: no group " + group;
+                    result += valueOf(match.group(group));
+                    i = j;
+                }
+            }
+            else {
+                result += c;
+                i += 1;
+            }
+        }
+        return result;
+    }
+
+    function valueOf(text) {
+        if text == null then return "";
+        return text;
+    }
+
+    function requireString(str) {
+        if not (str typeof String) then throw "regex: a String expected; got " + Type(str);
+    }
+}
+
+
+#* A match of a `regex.Pattern` in a string: the matched text and its groups. *#
+class Match {
+
+    private:
+    var source;
+    var starts;
+    var ends;
+    var names;
+
+    public:
+    #*
+     * Created by a `regex.Pattern`: the string, the starts and ends of the groups (0 is the
+     * whole match, -1 for groups that did not take part) and the numbers of the named groups.
+     *#
+    constructor(source, starts, ends, names) {
+        this.source = source;
+        this.starts = starts;
+        this.ends = ends;
+        this.names = names;
+    }
+
+    #*
+     * The text of a group: 0 (the default) for the whole match, a number for a group
+     * `( )` or the name of a group `(?<name> )`; null if the group did not take part.
+     *#
+    function group(index=0) {
+        var i = indexOf(index);
+        if starts[i] < 0 then return null;
+        return source[starts[i]:ends[i]];
+    }
+
+    #* The texts of the groups 1, 2, ... (null for groups that did not take part). *#
+    function groups() {
+        var result = [];
+        for var i in 1:starts.size() do result.push(group(i));
+        return result;
+    }
+
+    #* The texts of the named groups, a Dictionary by name. *#
+    function namedGroups() {
+        var result = {};
+        for var name in names.keys() do result[name] = group(names[name]);
+        return result;
+    }
+
+    #* Where the group (default: the whole match) starts in the string, -1 if it did not take part. *#
+    function start(index=0) {
+        return starts[indexOf(index)];
+    }
+
+    #* Where the group (default: the whole match) ends in the string (exclusive), -1 if it did not take part. *#
+    function end(index=0) {
+        return ends[indexOf(index)];
+    }
+
+    #* The matched text. *#
+    operator function __str__() {
+        return group();
+    }
+
+    private:
+    function indexOf(index) {
+        if index typeof String then {
+            if not names.has(index) then throw "regex: no group named '" + index + "'";
+            return names[index];
+        }
+        if index < 0 or index >= starts.size() then throw "regex: no group " + index;
+        return index;
+    }
+}
+
+
+#* Compiles a pattern (see `regex.Pattern`). *#
+function compile(pattern, flags=0) {
+    return Pattern(pattern, flags);
+}
+
+#* Checks whether the whole string matches the pattern. *#
+function matches(str, pattern) {
+    return Pattern(pattern).matches(str);
+}
+
+#* Checks whether a part of the string matches the pattern. *#
+function find(str, pattern) {
+    return Pattern(pattern).find(str);
+}
+
+#* The first `regex.Match` of the pattern in the string, or null. *#
+function search(str, pattern) {
+    return Pattern(pattern).search(str);
+}
+
+#* All matched texts of the pattern in the string, an Array of Strings. *#
+function findAll(str, pattern) {
+    var result = [];
+    for var match in Pattern(pattern).findAll(str) do result.push(match.group());
+    return result;
+}
+
+#* Replaces all matches of the pattern (`$1`, `${name}` insert groups). *#
+function replace(str, pattern, replacement) {
+    return Pattern(pattern).replace(str, replacement);
+}
+
+#* Splits the string at the matches of the pattern. *#
+function split(str, pattern) {
+    return Pattern(pattern).split(str);
+}
+
+#* The pattern that matches the text literally (special characters are escaped). *#
+function escape(text) {
+    var result = "";
+    for var i in 0:text.size() do {
+        if SPECIAL.find(text[i]) != null then result += "\\";
+        result += text[i];
+    }
+    return result;
+}
+
+
+# ---------------------------------------------------------------------------------------
+# The implementation: a pattern is parsed into a tree (Dictionaries with a "type"), which
+# is linked into a program: nodes with a "next" node. The engine follows the program and
+# backtracks when a node does not match.
+
+# the characters with a meaning in patterns
+const SPECIAL = "\\^$.|?*+()[]{}";
+
+const WHITESPACE_CHARACTERS = " \t\n\r\f";
+
+function node(type) {
+    return {"type": type};
+}
+
+# Parses a pattern into a tree.
+class Parser {
+
+    private:
+    var text;
+    var pos = 0;
+    var groups = 0;
+    var groupNames = {};
+
+    public:
+    constructor(text) {
+        this.text = text;
+    }
+
+    function parse() {
+        var tree = alternatives();
+        if pos < text.size() then fail("unmatched ')'");
+        return tree;
+    }
+
+    function groupCount() {
+        return groups;
+    }
+
+    function names() {
+        return groupNames;
+    }
+
+    private:
+    function fail(message) {
+        throw "regex: invalid pattern '" + text + "': " + message + " at position " + pos;
+    }
+
+    function peek() {
+        return text[pos:pos + 1];
+    }
+
+    function startsWith(prefix) {
+        return text[pos:pos + prefix.size()] == prefix;
+    }
+
+    function alternatives() {
+        var options = [sequence()];
+        while peek() == "|" do {
+            pos += 1;
+            options.push(sequence());
+        }
+        if options.size() == 1 then return options[0];
+        var result = node("alternatives");
+        result["options"] = options;
+        return result;
+    }
+
+    function sequence() {
+        var items = [];
+        while pos < text.size() do {
+            var c = peek();
+            if c == "|" or c == ")" then break;
+            items.push(quantified(atom()));
+        }
+        var result = node("sequence");
+        result["items"] = items;
+        return result;
+    }
+
+    function quantified(item) {
+        var min = -1;
+        var max = null;
+        var c = peek();
+        if c == "*" then {
+            min = 0;
+            pos += 1;
+        }
+        else if c == "+" then {
+            min = 1;
+            pos += 1;
+        }
+        else if c == "?" then {
+            min = 0;
+            max = 1;
+            pos += 1;
+        }
+        else if c == "{" then {
+            var close = text.find("}", pos);
+            if close != null then {
+                var inner = text[pos + 1:close];
+                var comma = inner.find(",");
+                var bounds = [inner];
+                if comma != null then bounds = [inner[0:comma], inner[comma + 1:inner.size()]];
+                if isNumber(bounds[0]) and bounds[bounds.size() - 1].find(",") == null then {
+                    min = Integer(bounds[0]);
+                    if bounds.size() == 1 then max = min;
+                    else if bounds[1] != "" then {
+                        if not isNumber(bounds[1]) then fail("invalid repetition");
+                        max = Integer(bounds[1]);
+                        if max < min then fail("invalid repetition");
+                    }
+                    pos = close + 1;
+                }
+            }
+        }
+        if min < 0 then return item;
+        if item["type"] == "assertion" or item["type"] == "look" then fail("nothing to repeat");
+        var result = node("repeat");
+        result["item"] = item;
+        result["min"] = min;
+        result["max"] = max;
+        result["lazy"] = false;
+        if peek() == "?" then {
+            result["lazy"] = true;
+            pos += 1;
+        }
+        else if peek() == "+" then fail("possessive quantifiers are not supported");
+        if quantified(result) != result then {
+            pos -= 1;
+            fail("a quantifier can not follow a quantifier (group the repeated part instead)");
+        }
+        return result;
+    }
+
+    function isNumber(str) {
+        if str.size() == 0 then return false;
+        for var i in 0:str.size() do if str[i] < "0" or str[i] > "9" then return false;
+        return true;
+    }
+
+    function atom() {
+        var c = peek();
+        if c == "(" then return group();
+        if c == "[" then return characterClass();
+        if c == "." then {
+            pos += 1;
+            return node("any");
+        }
+        if c == "^" or c == "$" then {
+            pos += 1;
+            var result = node("assertion");
+            if c == "^" then result["kind"] = "lineStart";
+            else result["kind"] = "lineEnd";
+            return result;
+        }
+        if c == "\\" then return escaped(false);
+        if c == "*" or c == "+" or c == "?" then fail("nothing to repeat");
+        pos += 1;
+        return character(c);
+    }
+
+    function character(c) {
+        var result = node("char");
+        result["char"] = c;
+        return result;
+    }
+
+    function group() {
+        pos += 1;
+        var result = null;
+        if startsWith("?:") then {
+            pos += 2;
+            result = alternatives();
+        }
+        else if startsWith("?=") or startsWith("?!") or startsWith("?<=") or startsWith("?<!") then {
+            result = node("look");
+            result["ahead"] = not startsWith("?<");
+            if result["ahead"] then pos += 1;
+            else pos += 2;
+            result["negative"] = peek() == "!";
+            pos += 1;
+            result["item"] = alternatives();
+        }
+        else if startsWith("?<") then {
+            var close = text.find(">", pos);
+            if close == null then fail("missing '>' after the group name");
+            var name = text[pos + 2:close];
+            if not isName(name) then fail("invalid group name '" + name + "'");
+            if groupNames.has(name) then fail("the group name '" + name + "' is used twice");
+            pos = close + 1;
+            groups += 1;
+            groupNames[name] = groups;
+            result = node("group");
+            result["index"] = groups;
+            result["item"] = alternatives();
+        }
+        else if startsWith("?") then fail("unknown group construct");
+        else {
+            groups += 1;
+            result = node("group");
+            result["index"] = groups;
+            result["item"] = alternatives();
+        }
+        if peek() != ")" then fail("missing ')'");
+        pos += 1;
+        return result;
+    }
+
+    function isName(name) {
+        if name.size() == 0 then return false;
+        for var i in 0:name.size() do {
+            var c = name[i];
+            var letter = (c >= "a" and c <= "z") or (c >= "A" and c <= "Z");
+            if not letter then if i == 0 or c < "0" or c > "9" then return false;
+        }
+        return true;
+    }
+
+    # an escape sequence; in a character class \b is a backspace and assertions are not allowed
+    function escaped(inClass) {
+        pos += 1;
+        if pos >= text.size() then fail("the pattern ends with a backslash");
+        var c = peek();
+        pos += 1;
+        if c == "d" or c == "w" or c == "s" or c == "D" or c == "W" or c == "S" then {
+            var result = node("class");
+            result["negated"] = false;
+            result["ranges"] = [];
+            result["sets"] = [c];
+            return result;
+        }
+        if c == "n" then return character("\n");
+        if c == "t" then return character("\t");
+        if c == "r" then return character("\r");
+        if c == "f" then return character("\f");
+        if c == "e" then return character(String.fromUnicode(27));
+        if c == "0" then return character(String.fromUnicode(0));
+        if c == "u" then return character(String.fromUnicode(hex(4)));
+        if c == "x" then return character(String.fromUnicode(hex(2)));
+        if not inClass then {
+            if c == "b" or c == "B" or c == "A" or c == "z" or c == "Z" then {
+                var result = node("assertion");
+                result["kind"] = c;
+                return result;
+            }
+            if c >= "1" and c <= "9" then {
+                var result = node("backReference");
+                result["index"] = Integer(c);
+                return result;
+            }
+            if c == "k" then {
+                if peek() != "<" then fail("'<' expected after \\k");
+                var close = text.find(">", pos);
+                if close == null then fail("missing '>' after the group name");
+                var name = text[pos + 1:close];
+                if not groupNames.has(name) then fail("no group named '" + name + "' before the reference");
+                var result = node("backReference");
+                result["index"] = groupNames[name];
+                pos = close + 1;
+                return result;
+            }
+        }
+        else if c == "b" then return character(String.fromUnicode(8));
+        var letter = (c >= "a" and c <= "z") or (c >= "A" and c <= "Z");
+        if letter or (c >= "0" and c <= "9") then {
+            pos -= 1;
+            fail("unknown escape sequence '\\" + c + "'");
+        }
+        return character(c);
+    }
+
+    function hex(digits) {
+        var code = 0;
+        for 0:digits do {
+            var d = HEX.find(peek().toLowerCase());
+            if peek() == "" or d == null then fail("hexadecimal digit expected");
+            code = code * 16 + d;
+            pos += 1;
+        }
+        return code;
+    }
+
+    function characterClass() {
+        pos += 1;
+        var result = node("class");
+        result["negated"] = false;
+        result["ranges"] = [];
+        result["sets"] = [];
+        if peek() == "^" then {
+            result["negated"] = true;
+            pos += 1;
+        }
+        var first = true;
+        while true do {
+            if pos >= text.size() then fail("missing ']'");
+            var c = peek();
+            if c == "]" and not first then break;
+            first = false;
+            var low = classCharacter();
+            if Type(low) == Dictionary then {
+                for var set in low["sets"] do result["sets"].push(set);
+                continue;
+            }
+            if peek() == "-" and text[pos + 1:pos + 2] != "]" and text[pos + 1:pos + 2] != "" then {
+                pos += 1;
+                var high = classCharacter();
+                if Type(high) == Dictionary then fail("invalid range");
+                if high < low then fail("invalid range " + low + "-" + high);
+                result["ranges"].push([low, high]);
+            }
+            else result["ranges"].push([low, low]);
+        }
+        pos += 1;
+        return result;
+    }
+
+    # a character of a class, or a class like \d
+    function classCharacter() {
+        var c = peek();
+        if c == "\\" then {
+            var escapedNode = escaped(true);
+            if escapedNode["type"] == "class" then return escapedNode;
+            return escapedNode["char"];
+        }
+        if c == "[" then fail("nested classes are not supported");
+        pos += 1;
+        return c;
+    }
+}
+
+const HEX = "0123456789abcdef";
+
+# Links a tree into the program: returns the first node, which continues with next.
+# loops counts the loops (each loop keeps its count in the engine).
+function link(tree, next, loops) {
+    var type = tree["type"];
+    if type == "sequence" then {
+        var current = next;
+        var i = tree["items"].size() - 1;
+        while i >= 0 do {
+            current = link(tree["items"][i], current, loops);
+            i -= 1;
+        }
+        return current;
+    }
+    if type == "alternatives" then {
+        var result = node("branch");
+        result["options"] = [];
+        for var option in tree["options"] do result["options"].push(link(option, next, loops));
+        return result;
+    }
+    if type == "group" then {
+        var end = node("groupEnd");
+        end["index"] = tree["index"];
+        end["next"] = next;
+        var start = node("groupStart");
+        start["index"] = tree["index"];
+        start["next"] = link(tree["item"], end, loops);
+        return start;
+    }
+    if type == "look" then {
+        var end = node("lookEnd");
+        end["ahead"] = tree["ahead"];
+        var result = node("look");
+        result["ahead"] = tree["ahead"];
+        result["negative"] = tree["negative"];
+        result["item"] = link(tree["item"], end, loops);
+        result["next"] = next;
+        return result;
+    }
+    if type == "repeat" then {
+        var item = tree["item"];
+        var itemType = item["type"];
+        if itemType == "char" or itemType == "any" or itemType == "class" then {
+            # a repeated character: matched in a loop
+            var result = node("repeatCharacter");
+            result["item"] = item;
+            result["min"] = tree["min"];
+            result["max"] = tree["max"];
+            result["lazy"] = tree["lazy"];
+            result["next"] = next;
+            return result;
+        }
+        var loop = node("loop");
+        loop["id"] = loops[0];
+        loops[0] += 1;
+        loop["min"] = tree["min"];
+        loop["max"] = tree["max"];
+        loop["lazy"] = tree["lazy"];
+        loop["next"] = next;
+        loop["item"] = link(item, loop, loops);
+        var start = node("loopStart");
+        start["loop"] = loop;
+        return start;
+    }
+    # char, any, class, assertion, backReference
+    var result = deepcopy(tree);
+    result["next"] = next;
+    return result;
+}
+
+# Follows a program on a string.
+class Engine {
+
+    private:
+    var str;
+    var size;
+    var ignoreCase;
+    var multiline;
+    var dotAll;
+    var starts;
+    var ends;
+    var pendingStarts;
+    var counts = [];
+    var lastPositions = [];
+    var behindTargets = [];
+    var matchEnd = -1;
+    var mustEnd = false;
+
+    public:
+    constructor(str, flags, groupCount) {
+        this.str = str;
+        size = str.size();
+        ignoreCase = (flags and IGNORE_CASE) != 0;
+        multiline = (flags and MULTILINE) != 0;
+        dotAll = (flags and DOTALL) != 0;
+        starts = [];
+        ends = [];
+        pendingStarts = [];
+        for 0:groupCount + 1 do {
+            starts.push(-1);
+            ends.push(-1);
+            pendingStarts.push(-1);
+        }
+    }
+
+    # whether the program matches at the position (to the end of the string if whole)
+    function matchAt(program, position, whole) {
+        for var i in 0:starts.size() do {
+            starts[i] = -1;
+            ends[i] = -1;
+        }
+        mustEnd = whole;
+        if not run(program, position) then return false;
+        starts[0] = position;
+        ends[0] = matchEnd;
+        return true;
+    }
+
+    function result(names) {
+        return Match(str, deepcopy(starts), deepcopy(ends), names);
+    }
+
+    private:
+    function run(n, i) {
+        var type = n["type"];
+        if type == "char" then {
+            if i >= size then return false;
+            if not same(str[i], n["char"]) then return false;
+            return run(n["next"], i + 1);
+        }
+        if type == "repeatCharacter" then return repeatCharacter(n, i);
+        if type == "class" then {
+            if i >= size then return false;
+            if not inClass(n, str[i]) then return false;
+            return run(n["next"], i + 1);
+        }
+        if type == "any" then {
+            if i >= size then return false;
+            if not dotAll then if isLineBreak(str[i]) then return false;
+            return run(n["next"], i + 1);
+        }
+        if type == "groupStart" then {
+            var index = n["index"];
+            var old = pendingStarts[index];
+            pendingStarts[index] = i;
+            if run(n["next"], i) then return true;
+            pendingStarts[index] = old;
+            return false;
+        }
+        if type == "groupEnd" then {
+            var index = n["index"];
+            var oldStart = starts[index];
+            var oldEnd = ends[index];
+            starts[index] = pendingStarts[index];
+            ends[index] = i;
+            if run(n["next"], i) then return true;
+            starts[index] = oldStart;
+            ends[index] = oldEnd;
+            return false;
+        }
+        if type == "branch" then {
+            for var option in n["options"] do if run(option, i) then return true;
+            return false;
+        }
+        if type == "loopStart" then return loopStart(n["loop"], i);
+        if type == "loop" then return loop(n, i);
+        if type == "accept" then {
+            if mustEnd then if i != size then return false;
+            matchEnd = i;
+            return true;
+        }
+        if type == "assertion" then {
+            if not assertion(n["kind"], i) then return false;
+            return run(n["next"], i);
+        }
+        if type == "backReference" then return backReference(n, i);
+        if type == "look" then return look(n, i);
+        if type == "lookEnd" then {
+            if n["ahead"] then return true;
+            return i == behindTargets[behindTargets.size() - 1];
+        }
+        throw "regex: unknown node " + type;
+    }
+
+    function same(a, b) {
+        if a == b then return true;
+        if not ignoreCase then return false;
+        return a.toLowerCase() == b.toLowerCase();
+    }
+
+    function inClass(n, c) {
+        var found = classContains(n, c);
+        if not found then if ignoreCase then {
+            found = classContains(n, c.toLowerCase());
+            if not found then found = classContains(n, c.toUpperCase());
+        }
+        return found != n["negated"];
+    }
+
+    function classContains(n, c) {
+        for var range in n["ranges"] do {
+            if c >= range[0] then if c <= range[1] then return true;
+        }
+        for var set in n["sets"] do {
+            if set == "d" then { if isDigit(c) then return true; }
+            else if set == "w" then { if isWordCharacter(c) then return true; }
+            else if set == "s" then { if isSpace(c) then return true; }
+            else if set == "D" then { if not isDigit(c) then return true; }
+            else if set == "W" then { if not isWordCharacter(c) then return true; }
+            else if set == "S" then { if not isSpace(c) then return true; }
+        }
+        return false;
+    }
+
+    function matchesOne(item, i) {
+        if i >= size then return false;
+        var c = str[i];
+        var type = item["type"];
+        if type == "char" then return same(c, item["char"]);
+        if type == "any" then return dotAll or not isLineBreak(c);
+        return inClass(item, c);
+    }
+
+    function repeatCharacter(n, i) {
+        var min = n["min"];
+        var max = n["max"];
+        var item = n["item"];
+        var next = n["next"];
+        if n["lazy"] then {
+            var count = 0;
+            while count < min do {
+                if not matchesOne(item, i + count) then return false;
+                count += 1;
+            }
+            while true do {
+                if run(next, i + count) then return true;
+                if max != null then if count >= max then return false;
+                if not matchesOne(item, i + count) then return false;
+                count += 1;
+            }
+        }
+        var count = 0;
+        while true do {
+            if max != null then if count >= max then break;
+            if not matchesOne(item, i + count) then break;
+            count += 1;
+        }
+        while count >= min do {
+            if run(next, i + count) then return true;
+            count -= 1;
+        }
+        return false;
+    }
+
+    function loopStart(loopNode, i) {
+        var id = loopNode["id"];
+        while counts.size() <= id do {
+            counts.push(0);
+            lastPositions.push(-1);
+        }
+        var oldCount = counts[id];
+        var oldPosition = lastPositions[id];
+        counts[id] = 0;
+        lastPositions[id] = -1;
+        if loop(loopNode, i) then return true;
+        counts[id] = oldCount;
+        lastPositions[id] = oldPosition;
+        return false;
+    }
+
+    # called at the start of the loop and after each repetition
+    function loop(n, i) {
+        var id = n["id"];
+        var count = counts[id];
+        var last = lastPositions[id];
+        if count < n["min"] then {
+            counts[id] = count + 1;
+            lastPositions[id] = i;
+            if run(n["item"], i) then return true;
+            counts[id] = count;
+            lastPositions[id] = last;
+            return false;
+        }
+        # a repetition that matched nothing ends the loop
+        var more = i != last;
+        if more then if n["max"] != null then more = count < n["max"];
+        if n["lazy"] then {
+            if run(n["next"], i) then return true;
+            if not more then return false;
+            counts[id] = count + 1;
+            lastPositions[id] = i;
+            if run(n["item"], i) then return true;
+            counts[id] = count;
+            lastPositions[id] = last;
+            return false;
+        }
+        if more then {
+            counts[id] = count + 1;
+            lastPositions[id] = i;
+            if run(n["item"], i) then return true;
+            counts[id] = count;
+            lastPositions[id] = last;
+        }
+        return run(n["next"], i);
+    }
+
+    function assertion(kind, i) {
+        if kind == "lineStart" then {
+            if i == 0 then return true;
+            # as in most engines, not after a line break that ends the string
+            if not multiline or i == size then return false;
+            if not isLineBreak(str[i - 1]) then return false;
+            return not isInsideCrLf(i);
+        }
+        if kind == "lineEnd" then {
+            if multiline then {
+                if i == size then return true;
+                if not isLineBreak(str[i]) then return false;
+                return not isInsideCrLf(i);
+            }
+            return isBeforeFinalLineBreak(i);
+        }
+        if kind == "b" then return isWordAt(i - 1) != isWordAt(i);
+        if kind == "B" then return isWordAt(i - 1) == isWordAt(i);
+        if kind == "A" then return i == 0;
+        if kind == "z" then return i == size;
+        # Z: the end, or before a line break at the end
+        return isBeforeFinalLineBreak(i);
+    }
+
+    # \n, \r, \r\n, \u0085, \u2028 and \u2029 end a line
+    function isLineBreak(c) {
+        return c == "\n" or c == "\r" or c == "\u0085" or c == "\u2028" or c == "\u2029";
+    }
+
+    # whether the position is between the \r and \n of a \r\n
+    function isInsideCrLf(i) {
+        if i <= 0 or i >= size then return false;
+        return str[i - 1] == "\r" and str[i] == "\n";
+    }
+
+    # the end, or before the line break that ends the string
+    function isBeforeFinalLineBreak(i) {
+        if i == size then return true;
+        if i == size - 1 then return isLineBreak(str[i]) and not isInsideCrLf(i);
+        return i == size - 2 and str[i:size] == "\r\n";
+    }
+
+    function isWordAt(i) {
+        if i < 0 or i >= size then return false;
+        return isWordCharacter(str[i]);
+    }
+
+    function backReference(n, i) {
+        var index = n["index"];
+        if index >= starts.size() then return false;
+        if starts[index] < 0 then return false;
+        var text = str[starts[index]:ends[index]];
+        var end = i + text.size();
+        if end > size then return false;
+        var part = str[i:end];
+        if part != text then {
+            if not ignoreCase then return false;
+            if part.toLowerCase() != text.toLowerCase() then return false;
+        }
+        return run(n["next"], end);
+    }
+
+    function look(n, i) {
+        var savedStarts = deepcopy(starts);
+        var savedEnds = deepcopy(ends);
+        var savedMustEnd = mustEnd;
+        mustEnd = false;
+        var found = false;
+        if n["ahead"] then found = run(n["item"], i);
+        else {
+            behindTargets.push(i);
+            var j = i;
+            while j >= 0 do {
+                if run(n["item"], j) then {
+                    found = true;
+                    break;
+                }
+                j -= 1;
+            }
+            behindTargets.pop();
+        }
+        mustEnd = savedMustEnd;
+        if found == n["negative"] then {
+            starts = savedStarts;
+            ends = savedEnds;
+            return false;
+        }
+        if n["negative"] then {
+            starts = savedStarts;
+            ends = savedEnds;
+        }
+        if run(n["next"], i) then return true;
+        starts = savedStarts;
+        ends = savedEnds;
+        return false;
+    }
+}
+
+function isDigit(c) {
+    return c >= "0" and c <= "9";
+}
+
+function isWordCharacter(c) {
+    if c >= "a" and c <= "z" then return true;
+    if c >= "A" and c <= "Z" then return true;
+    return isDigit(c) or c == "_";
+}
+
+function isSpace(c) {
+    return WHITESPACE_CHARACTERS.find(c) != null or c == String.fromUnicode(11);
+}

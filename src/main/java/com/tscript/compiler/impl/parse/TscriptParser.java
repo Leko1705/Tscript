@@ -43,6 +43,10 @@ public class TscriptParser implements Parser {
         return exp;
     }
 
+    /** The error for a {@code module} declaration. */
+    public static final String MODULE_DECLARATION_REMOVED = "module declarations were removed: a module is named after its path in the "
+            + "source directory (src/games/tetris.tscript is the module games.tetris); remove this line";
+
     @Override
     public TCRootTree parseProgram() {
         List<TCDefinitionTree> definitions = new ArrayList<>();
@@ -52,14 +56,8 @@ public class TscriptParser implements Parser {
         String moduleName = null;
 
         if (token.hasTag(MODULE)){
-            lexer.consume();
-            List<String> moduleNamePath = parseAccessChain();
-            StringJoiner sb = new StringJoiner(".");
-            for (String name : moduleNamePath){
-                sb.add(name);
-            }
-            moduleName = sb.toString();
-            parseEOS();
+            // a module is named after its location: src/games/tetris.tscript is games.tetris
+            error(MODULE_DECLARATION_REMOVED, token);
         }
 
         List<? extends TCTree> imports = parseImports();
@@ -99,7 +97,7 @@ public class TscriptParser implements Parser {
             if (token.hasTag(IMPORT))
                 imports.add(parseImport());
             else
-                imports.add(parseFromImport());
+                imports.addAll(parseFromImport());
 
             token = lexer.peek();
         }
@@ -1157,15 +1155,25 @@ public class TscriptParser implements Parser {
         return F.ImportTree(location, accessChain);
     }
 
-    private TCFromImportTree parseFromImport(){
+    /**
+     * Parses {@code from a.b import c, d.e;}: one from-import tree per imported name.
+     */
+    private List<TCFromImportTree> parseFromImport(){
         Location location = lexer.consume().getLocation();
         List<String> fromAccessChain = parseAccessChain();
         Token<TscriptTokenType> token = lexer.consume();
         if (!token.hasTag(IMPORT))
             error("missing keyword 'import'", token);
-        List<String> importAccessChain = parseAccessChain();
+        List<TCFromImportTree> imports = new ArrayList<>();
+        while (true) {
+            Location nameLocation = lexer.peek().getLocation();
+            List<String> importAccessChain = parseAccessChain();
+            imports.add(F.FromImportTree(imports.isEmpty() ? location : nameLocation, fromAccessChain, importAccessChain));
+            if (!lexer.peek().hasTag(COMMA)) break;
+            lexer.consume();
+        }
         parseEOS();
-        return F.FromImportTree(location, fromAccessChain, importAccessChain);
+        return imports;
     }
 
     private List<String> parseAccessChain(){

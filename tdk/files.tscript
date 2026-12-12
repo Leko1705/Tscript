@@ -1,0 +1,231 @@
+#*
+ * Files and directories: reading, writing, listing and paths. Paths are Strings, relative
+ * to the working directory unless they are absolute. Text is read and written as UTF-8.
+ *
+ * ```
+ * import files;
+ *
+ * files.writeText("notes.txt", "first line\n");
+ * files.appendText("notes.txt", "second line\n");
+ * for var line in files.readLines("notes.txt") do print(line);
+ * print(files.list("."));
+ * ```
+ * Errors are exceptions with a message like `files.readText: no such file or directory: notes.txt`.
+ *#
+import system;
+
+
+#* The text of the file (read as UTF-8). *#
+native function readText(path: String);
+
+#* Writes the text into the file (as UTF-8); an existing file is replaced. *#
+native function writeText(path: String, text);
+
+#* Adds the text at the end of the file (creates it if it does not exist). *#
+native function appendText(path: String, text);
+
+#*
+ * What is at the path: a Dictionary with the `type` (`"file"`, `"directory"` or `"other"`),
+ * the `size` in bytes and the time it was `modified` (milliseconds since 1970, see
+ * `time.Date`); null if there is nothing.
+ *#
+native function info(path: String);
+
+#* The names of the files and directories in the directory, in the order of the system (see `list`). *#
+native function entries(path: String);
+
+#* Creates the directory and the missing directories above it. *#
+native function createDirectory(path: String);
+
+#* Deletes the file or the empty directory (see `deleteTree`). *#
+native function delete(path: String);
+
+#* Copies the file; an existing target is replaced. *#
+native function copy(source: String, target: String);
+
+#* Moves (renames) the file or directory; an existing target file is replaced. *#
+native function move(source: String, target: String);
+
+
+#* The lines of the file (without line breaks). *#
+function readLines(path) {
+    var text = readText(path);
+    if text.size() == 0 then return [];
+    var lines = text.split("\n");
+    if lines[lines.size() - 1] == "" then lines.pop();
+    for var i in 0:lines.size() do {
+        var line = lines[i];
+        if line.size() > 0 then if line[line.size() - 1] == "\r" then lines[i] = line[0:line.size() - 1];
+    }
+    return lines;
+}
+
+#* Writes the lines into the file, each followed by a line break. *#
+function writeLines(path, lines) {
+    var text = "";
+    for var line in lines do text += String(line) + "\n";
+    writeText(path, text);
+}
+
+#* Whether a file or directory exists at the path. *#
+function exists(path) {
+    return info(path) != null;
+}
+
+#* Whether the path is a file. *#
+function isFile(path) {
+    var found = info(path);
+    if found == null then return false;
+    return found["type"] == "file";
+}
+
+#* Whether the path is a directory. *#
+function isDirectory(path) {
+    var found = info(path);
+    if found == null then return false;
+    return found["type"] == "directory";
+}
+
+#* The size of the file in bytes. *#
+function size(path) {
+    if not isFile(path) then throw "files.size: not a file: " + path;
+    return info(path)["size"];
+}
+
+#* The time of the last modification, in milliseconds since 1970 (see `time.Date`). *#
+function modified(path) {
+    var found = info(path);
+    if found == null then throw "files.modified: no such file or directory: " + path;
+    return found["modified"];
+}
+
+#* The names of the files and directories in the directory, sorted. *#
+function list(path=".") {
+    var names = entries(path);
+    names.sort(function(a, b) {
+        if a < b then return -1;
+        if a > b then return 1;
+        return 0;
+    });
+    return names;
+}
+
+#* Deletes the directory with everything in it (or the file). *#
+function deleteTree(path) {
+    if isDirectory(path) then {
+        for var name in entries(path) do deleteTree(join(path, name));
+    }
+    delete(path);
+}
+
+#* The path of `name` in the directory `directory`, e.g. `join("data", "a.txt")`. *#
+function join(directory, name) {
+    if directory == "" or isAbsolute(name) then return name;
+    if endsWithSeparator(directory) then return directory + name;
+    return directory + "/" + name;
+}
+
+#* Whether the path is absolute: it starts at the root (`/`) or a drive (`C:\`). *#
+function isAbsolute(path) {
+    if path.size() == 0 then return false;
+    if isSeparator(path[0]) then return true;
+    return path[1:2] == ":" and isSeparator(path[2:3]);
+}
+
+#*
+ * The absolute path without `.` and `..` parts, with `/` between its parts (except after
+ * the drive on Windows).
+ *#
+function absolute(path) {
+    var full = path;
+    if not isAbsolute(path) then full = join(workingDirectory(), path);
+    var root = "/";
+    var rest = full[1:full.size()];
+    if not isSeparator(full[0]) then {
+        root = full[0:3];
+        rest = full[3:full.size()];
+    }
+    var parts = [];
+    for var part in splitPath(rest) do {
+        if part == "" or part == "." then continue;
+        if part == ".." then {
+            if parts.size() > 0 then parts.pop();
+        }
+        else parts.push(part);
+    }
+    return root + String.join(parts, "/");
+}
+
+#* The name of the file or directory (the last part of the path). *#
+function name(path) {
+    var parts = splitPath(trimSeparators(path));
+    return parts[parts.size() - 1];
+}
+
+#* The directory of the path, or null if it has none. *#
+function parent(path) {
+    var trimmed = trimSeparators(path);
+    var i = trimmed.size() - 1;
+    while i >= 0 do {
+        if isSeparator(trimmed[i]) then {
+            if i == 0 then return trimmed[0:1];
+            return trimmed[0:i];
+        }
+        i -= 1;
+    }
+    return null;
+}
+
+#* The extension of the file name without the dot, e.g. `"txt"`; "" if it has none. *#
+function extension(path) {
+    var n = name(path);
+    var dot = n.size() - 1;
+    while dot > 0 do {
+        if n[dot] == "." then return n[dot + 1:n.size()];
+        dot -= 1;
+    }
+    return "";
+}
+
+#* The working directory. *#
+function workingDirectory() {
+    return system.host()["workingDirectory"];
+}
+
+#* A directory for temporary files of the system. *#
+function temporaryDirectory() {
+    return system.host()["temporaryDirectory"];
+}
+
+# '/' and, on Windows, '\' separate the parts of paths
+function isSeparator(c) {
+    return c == "/" or c == "\\";
+}
+
+function endsWithSeparator(path) {
+    return path.size() > 0 and isSeparator(path[path.size() - 1:path.size()]);
+}
+
+# the path without separators at its end (but the root stays)
+function trimSeparators(path) {
+    var end = path.size();
+    while end > 1 do {
+        if not isSeparator(path[end - 1]) then break;
+        end -= 1;
+    }
+    return path[0:end];
+}
+
+# the parts of the path between its separators
+function splitPath(path) {
+    var parts = [];
+    var start = 0;
+    for var i in 0:path.size() do {
+        if isSeparator(path[i]) then {
+            parts.push(path[start:i]);
+            start = i + 1;
+        }
+    }
+    parts.push(path[start:path.size()]);
+    return parts;
+}

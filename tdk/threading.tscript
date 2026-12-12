@@ -1,0 +1,110 @@
+#*
+ * Threads: functions that run concurrently, and locks to coordinate them.
+ *
+ * ```
+ * from threading import Thread, Lock;
+ *
+ * var lock = Lock();
+ * var count = 0;
+ * var workers = [];
+ * for 0:4 do {
+ *     var t = Thread(function[lock]() {
+ *         for 0:1000 do lock.synchronized(function() { count += 1; });
+ *     });
+ *     t.start();
+ *     workers.push(t);
+ * }
+ * for var t in workers do t.join();
+ * print(count);   # 4000
+ * ```
+ *#
+
+
+#* A thread of execution: runs a function concurrently with the other threads. *#
+native class Thread {
+
+    public:
+    #*
+     * Creates a thread that calls the `runnable` (a function without parameters) when it
+     * is started. The program does not wait for `daemon` threads to end.
+     *#
+    constructor(runnable, daemon=false) : super(checkType(runnable, Function, "runnable"), checkType(daemon, Boolean, "daemon")) {
+    }
+
+    #* Returns the name of the thread. *#
+    native function name();
+
+    #* Returns the id of the thread. *#
+    native function id();
+
+    #* Starts the thread: the runnable is called in the new thread. *#
+    native function start();
+
+    #* Stops the thread. *#
+    native function stop();
+
+    #*
+     * Waits until the thread has ended, at most `timeout` milliseconds (null: as long as it
+     * takes). Returns whether the thread has ended.
+     *#
+    native function join(timeout=null);
+
+    #* Whether the thread was started and has not ended yet. *#
+    native function isAlive();
+
+    #* Returns the thread that calls this function. *#
+    static native function currentThread();
+
+    private:
+    static function checkType(value, type, name){
+        if Type(value) != type then
+            throw "IllegalTypeError for " + name + ": " + type + " expected; got " + Type(value);
+        return value;
+    }
+}
+
+#*
+ * A lock: only one thread at a time holds it, the others wait in `lock()`. The thread that
+ * holds it may lock it again (it is reentrant); it is free when it was unlocked as often.
+ *#
+native class Lock {
+
+    public:
+    #* Creates a free lock. *#
+    native constructor();
+
+    #* Waits until the lock is free and takes it. *#
+    native function lock();
+
+    #* Takes the lock if it is free; returns whether it was taken. *#
+    native function tryLock();
+
+    #* Releases the lock (taken by the current thread). *#
+    native function unlock();
+
+    #* Whether a thread holds the lock. *#
+    native function isLocked();
+
+    #*
+     * Calls the function (without parameters) while holding the lock and returns its
+     * result. The lock is released also if the function throws an exception.
+     *#
+    function synchronized(fn) {
+        lock();
+        var result;
+        try {
+            result = fn();
+        }
+        catch var e do {
+            unlock();
+            throw e;
+        }
+        unlock();
+        return result;
+    }
+}
+
+#* Pauses the current thread for the milliseconds. *#
+function sleep(milliseconds) {
+    wait(Integer(milliseconds));
+}

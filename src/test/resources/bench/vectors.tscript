@@ -1,5 +1,3 @@
-module vectors;
-
 class Vec {
     public:
     var x;

@@ -51,8 +51,12 @@ public class TscriptAnnotator implements Annotator {
             return;
         }
 
-        if (element instanceof TscriptModuleDeclaration module) {
-            for (PsiElement segment : module.getNameSegments()) highlight(holder, segment, TscriptColors.MODULE);
+        if (element instanceof TscriptModuleDeclaration) {
+            holder.newAnnotation(HighlightSeverity.ERROR, "Module declarations were removed: a module is named after its path in the "
+                            + "source directory (src/games/tetris.tscript is the module games.tetris)")
+                    .range(element)
+                    .withFix(new com.tscript.intellij.inspections.RemoveModuleDeclarationFix())
+                    .create();
             return;
         }
         if (element instanceof TscriptNamedElementImpl named) {
@@ -65,7 +69,7 @@ public class TscriptAnnotator implements Annotator {
             if (!DumbService.isDumb(element.getProject())) {
                 PsiReference ref = segment.getReference();
                 PsiElement target = ref == null ? null : ref.resolve();
-                highlight(holder, segment, target instanceof TscriptModuleDeclaration ? TscriptColors.MODULE : colorOf(target, false));
+                highlight(holder, segment, usageColorOf(target, false));
             }
             return;
         }
@@ -125,6 +129,16 @@ public class TscriptAnnotator implements Annotator {
         return colorOf(declaration, false);
     }
 
+    /**
+     * The color of a usage of a declaration (a reference or an import). Usages of standalone
+     * functions are plain like calls, also where they are not called ({@code from m import f;},
+     * {@code var g = f;}), as in Python: only their declaration has the declaration color.
+     */
+    public static @Nullable TextAttributesKey usageColorOf(@Nullable PsiElement target, boolean called) {
+        boolean standalone = target instanceof TscriptFunctionDeclaration function && !function.isMethod();
+        return colorOf(target, called || standalone);
+    }
+
     public static @Nullable TextAttributesKey colorOf(@Nullable PsiElement target, boolean called) {
         if (target == null) return null;
         boolean builtin = TscriptBuiltins.isBuiltinsFile(target.getContainingFile());
@@ -142,7 +156,7 @@ public class TscriptAnnotator implements Annotator {
             return builtin ? TscriptColors.BUILTIN_TYPE : TscriptColors.CLASS_NAME;
         }
         if (target instanceof TscriptNamespaceDeclaration) return TscriptColors.NAMESPACE;
-        if (target instanceof TscriptModuleDeclaration || target instanceof TscriptFile) return TscriptColors.MODULE;
+        if (target instanceof TscriptFile) return TscriptColors.MODULE;
         if (target instanceof TscriptEnumConstant) return TscriptColors.ENUM_CONSTANT;
         if (target instanceof TscriptParameter) return TscriptColors.PARAMETER;
         if (target instanceof TscriptVariable variable) {
@@ -170,7 +184,7 @@ public class TscriptAnnotator implements Annotator {
         PsiElement nameElement = element instanceof TscriptReferenceExpression r ? r.getReferenceNameElement()
                 : ((TscriptSuperExpression) element).getReferenceNameElement();
         boolean called = element.getParent() instanceof TscriptCallExpression call && call.getCallee() == element;
-        TextAttributesKey color = colorOf(target, called);
+        TextAttributesKey color = usageColorOf(target, called);
         // operator functions are colored also where they can not be resolved (x.__str__() with an unknown x)
         if (target == null && nameElement != null && isOperatorFunctionName(nameElement.getText())) color = TscriptColors.OPERATOR_FUNCTION;
         if (target == null && nameElement != null && TscriptTypeHint.ANY.equals(nameElement.getText()) && TscriptTypeHint.isInTypeHint(element))

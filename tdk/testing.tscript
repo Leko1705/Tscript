@@ -1,0 +1,106 @@
+#*
+ * Unit tests: assertions and a runner that reports the results.
+ *
+ * ```
+ * import testing;
+ *
+ * function add(a, b) { return a + b; }
+ *
+ * var failed = testing.run({
+ *     "adds numbers": function() { testing.assertEqual(add(1, 2), 3); },
+ *     "adds strings": function() { testing.assertEqual(add("a", "b"), "ab"); },
+ *     "rejects null": function() { testing.assertThrows(function() { add(null, true); }); }
+ * });
+ * exit(failed);   # 0 if all tests passed
+ * ```
+ *#
+
+
+#* Fails (throws an exception) unless the condition is true. *#
+function assertTrue(condition, message="") {
+    if condition != true then fail(describe(message, "expected true, got " + show(condition)));
+}
+
+#* Fails unless the condition is false. *#
+function assertFalse(condition, message="") {
+    if condition != false then fail(describe(message, "expected false, got " + show(condition)));
+}
+
+#* Fails unless `actual == expected`. *#
+function assertEqual(actual, expected, message="") {
+    if not (actual == expected) then fail(describe(message, "expected " + show(expected) + ", got " + show(actual)));
+}
+
+#* Fails if `actual == unexpected`. *#
+function assertNotEqual(actual, unexpected, message="") {
+    if actual == unexpected then fail(describe(message, "expected a value other than " + show(unexpected)));
+}
+
+#* Fails unless the numbers differ by at most `tolerance`. *#
+function assertClose(actual, expected, tolerance=0.000001, message="") {
+    if math.abs(actual - expected) > tolerance then {
+        fail(describe(message, "expected " + expected + " (within " + tolerance + "), got " + actual));
+    }
+}
+
+#* Fails unless the value is null. *#
+function assertNull(value, message="") {
+    if value != null then fail(describe(message, "expected null, got " + show(value)));
+}
+
+#* Fails if the value is null. *#
+function assertNotNull(value, message="") {
+    if value == null then fail(describe(message, "expected a value, got null"));
+}
+
+#* Fails unless the function (without parameters) throws an exception; returns the exception. *#
+function assertThrows(fn, message="") {
+    var thrown = false;
+    var exception = null;
+    try fn();
+    catch var e do {
+        thrown = true;
+        exception = e;
+    }
+    if not thrown then fail(describe(message, "expected an exception"));
+    return exception;
+}
+
+#* Fails with the message. *#
+function fail(message="failed") {
+    throw "assertion failed: " + message;
+}
+
+#*
+ * Runs the tests: a Dictionary from the name of a test to a function without parameters.
+ * Prints a line per test and a summary; returns the number of failed tests. With `quiet`
+ * only failures and the summary are printed.
+ *#
+function run(tests, quiet=false) {
+    var failed = 0;
+    var names = tests.keys();
+    for var name in names do {
+        var error = null;
+        try tests[name]();
+        catch var e do error = e;
+        if error == null then {
+            if not quiet then print("PASS  " + name);
+        }
+        else {
+            failed += 1;
+            print("FAIL  " + name + ": " + error);
+        }
+    }
+    print(String(names.size() - failed) + " passed, " + failed + " failed");
+    return failed;
+}
+
+function describe(message, detail) {
+    if message == "" then return detail;
+    return message + ": " + detail;
+}
+
+function show(value) {
+    if value typeof String then return "\"" + value + "\"";
+    return String(value);
+}

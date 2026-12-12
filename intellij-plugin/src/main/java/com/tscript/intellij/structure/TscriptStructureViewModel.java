@@ -17,7 +17,7 @@ public class TscriptStructureViewModel extends StructureViewModelBase implements
         withSorters(Sorter.ALPHA_SORTER);
         withSuitableClasses(TscriptFunctionDeclaration.class, TscriptClassDeclaration.class, TscriptEnumDeclaration.class,
                 TscriptNamespaceDeclaration.class, TscriptVariable.class, TscriptEnumConstant.class,
-                TscriptConstructorDeclaration.class, TscriptModuleDeclaration.class);
+                TscriptConstructorDeclaration.class);
     }
 
     @Override
