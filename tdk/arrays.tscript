@@ -1,0 +1,280 @@
+#*
+ * Functions for Arrays: transforming them with functions (`map`, `filter`, `reduce`),
+ * searching, aggregating and rearranging. Unless a function says otherwise, it returns a
+ * new Array and does not modify its argument.
+ *
+ * ```
+ * import arrays;
+ *
+ * var numbers = arrays.range(1, 6);                                 # [1,2,3,4,5]
+ * print(arrays.map(numbers, function(x) { return x * x; }));        # [1,4,9,16,25]
+ * print(arrays.filter(numbers, function(x) { return x % 2 == 0; })); # [2,4]
+ * print(arrays.reduce(numbers, function(a, b) { return a + b; }, 0)); # 15
+ * print(arrays.sum(numbers) + " " + arrays.max(numbers));           # 15 5
+ * ```
+ *#
+
+
+#* The numbers from `start` (inclusive) to `end` (exclusive) in steps of `step`. *#
+function range(start, end, step=1) {
+    if step == 0 then throw "arrays.range: step must not be 0";
+    var result = [];
+    var x = start;
+    if step > 0 then {
+        while x < end do {
+            result.push(x);
+            x += step;
+        }
+    }
+    else {
+        while x > end do {
+            result.push(x);
+            x += step;
+        }
+    }
+    return result;
+}
+
+#* The results of the function for every element. *#
+function map(array, fn) {
+    var result = [];
+    for var x in array do result.push(fn(x));
+    return result;
+}
+
+#* The elements for which the function returns true. *#
+function filter(array, fn) {
+    var result = [];
+    for var x in array do if fn(x) then result.push(x);
+    return result;
+}
+
+#*
+ * Combines the elements from left to right with the function of two parameters, e.g.
+ * the sum with `function(a, b) { return a + b; }`. Starts with `initial`; without it with
+ * the first element (an empty Array without initial value is an error).
+ *#
+function reduce(array, fn, initial=null) {
+    var acc = initial;
+    var start = 0;
+    if initial == null then {
+        if array.size() == 0 then throw "arrays.reduce: empty array without initial value";
+        acc = array[0];
+        start = 1;
+    }
+    for var i in start:array.size() do acc = fn(acc, array[i]);
+    return acc;
+}
+
+#* Calls the function for every element. *#
+function forEach(array, fn) {
+    for var x in array do fn(x);
+}
+
+#* Calls the function with every element and its index: `fn(element, index)`. *#
+function forEachIndexed(array, fn) {
+    for var i in 0:array.size() do fn(array[i], i);
+}
+
+#* Whether the function returns true for at least one element. *#
+function any(array, fn) {
+    for var x in array do if fn(x) then return true;
+    return false;
+}
+
+#* Whether the function returns true for all elements (true for an empty Array). *#
+function all(array, fn) {
+    for var x in array do if not fn(x) then return false;
+    return true;
+}
+
+#* The first element for which the function returns true, or null. *#
+function find(array, fn) {
+    for var x in array do if fn(x) then return x;
+    return null;
+}
+
+#* The index of the first element for which the function returns true, or -1. *#
+function findIndex(array, fn) {
+    for var i in 0:array.size() do if fn(array[i]) then return i;
+    return -1;
+}
+
+#* The index of the first element equal (`==`) to the value, or -1. *#
+function indexOf(array, value) {
+    for var i in 0:array.size() do if array[i] == value then return i;
+    return -1;
+}
+
+#* Whether an element equals (`==`) the value. *#
+function contains(array, value) {
+    return indexOf(array, value) >= 0;
+}
+
+#* The number of elements for which the function returns true. *#
+function count(array, fn) {
+    var n = 0;
+    for var x in array do if fn(x) then n += 1;
+    return n;
+}
+
+#* The sum of the elements (0 for an empty Array). *#
+function sum(array) {
+    var total = 0;
+    for var x in array do total += x;
+    return total;
+}
+
+#* The product of the elements (1 for an empty Array). *#
+function product(array) {
+    var total = 1;
+    for var x in array do total *= x;
+    return total;
+}
+
+#* The average of the elements, null for an empty Array. *#
+function average(array) {
+    if array.size() == 0 then return null;
+    return sum(array) / array.size();
+}
+
+#* The smallest element (or the one with the smallest `key(element)`), null for an empty Array. *#
+function min(array, key=null) {
+    if array.size() == 0 then return null;
+    var best = array[0];
+    for var x in array do {
+        if key == null then { if x < best then best = x; }
+        else if key(x) < key(best) then best = x;
+    }
+    return best;
+}
+
+#* The largest element (or the one with the largest `key(element)`), null for an empty Array. *#
+function max(array, key=null) {
+    if array.size() == 0 then return null;
+    var best = array[0];
+    for var x in array do {
+        if key == null then { if x > best then best = x; }
+        else if key(x) > key(best) then best = x;
+    }
+    return best;
+}
+
+#* A sorted copy; `comparator(a, b)` returns a negative Integer if `a` comes first (default: `<`). *#
+function sorted(array, comparator=null) {
+    var copy = Array(array);
+    if comparator == null then copy.sort(compare);
+    else copy.sort(comparator);
+    return copy;
+}
+
+#* A copy sorted by the `key` of the elements, e.g. `sortBy(people, function(p) { return p.age; })`. *#
+function sortBy(array, key) {
+    var copy = Array(array);
+    copy.sort(function[key](a, b) { return compare(key(a), key(b)); });
+    return copy;
+}
+
+#* Compares two values with `<`: -1, 0 or 1 (the default order of `sorted`). *#
+function compare(a, b) {
+    if a < b then return -1;
+    if b < a then return 1;
+    return 0;
+}
+
+#* A copy in reverse order. *#
+function reversed(array) {
+    var result = [];
+    for var i in 0:array.size() do result.push(array[array.size() - 1 - i]);
+    return result;
+}
+
+#* The elements without duplicates (`==`), in the order of their first occurrence. *#
+function unique(array) {
+    var result = [];
+    for var x in array do if not contains(result, x) then result.push(x);
+    return result;
+}
+
+#* The Arrays in the Array joined into one Array (one level deep). *#
+function flatten(array) {
+    var result = [];
+    for var x in array do {
+        if x typeof Array then for var y in x do result.push(y);
+        else result.push(x);
+    }
+    return result;
+}
+
+#* Pairs of the elements at the same position: `zip([1, 2], ["a", "b"])` is `[[1, "a"], [2, "b"]]`. *#
+function zip(first, second) {
+    var result = [];
+    for var i in 0:math.min(first.size(), second.size()) do result.push([first[i], second[i]]);
+    return result;
+}
+
+#* Pairs of index and element: `enumerate(["a", "b"])` is `[[0, "a"], [1, "b"]]`. *#
+function enumerate(array) {
+    var result = [];
+    for var i in 0:array.size() do result.push([i, array[i]]);
+    return result;
+}
+
+#* The Array split into parts of `size` elements (the last part may be shorter). *#
+function chunk(array, size) {
+    if size <= 0 then throw "arrays.chunk: size must be positive";
+    var result = [];
+    var i = 0;
+    while i < array.size() do {
+        result.push(array[i:math.min(i + size, array.size())]);
+        i += size;
+    }
+    return result;
+}
+
+#* The first `n` elements. *#
+function take(array, n) {
+    return array[0:math.max(0, math.min(n, array.size()))];
+}
+
+#* The elements without the first `n`. *#
+function drop(array, n) {
+    return array[math.max(0, math.min(n, array.size())):array.size()];
+}
+
+#* The first element, or null for an empty Array. *#
+function first(array) {
+    if array.size() == 0 then return null;
+    return array[0];
+}
+
+#* The last element, or null for an empty Array. *#
+function last(array) {
+    if array.size() == 0 then return null;
+    return array[array.size() - 1];
+}
+
+#* The elements grouped by `key(element)`: a Dictionary from key to the Array of its elements. *#
+function groupBy(array, key) {
+    var result = {};
+    for var x in array do {
+        var k = key(x);
+        if not result.has(k) then result[k] = [];
+        result[k].push(x);
+    }
+    return result;
+}
+
+#* An Array of `size` elements, each the result of `fn(index)`. *#
+function generate(size, fn) {
+    var result = [];
+    for var i in 0:size do result.push(fn(i));
+    return result;
+}
+
+#* Swaps two elements of the Array (modifies it). *#
+function swap(array, i, j) {
+    var t = array[i];
+    array[i] = array[j];
+    array[j] = t;
+}

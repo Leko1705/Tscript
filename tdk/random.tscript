@@ -1,0 +1,155 @@
+#*
+ * Random numbers and random choices.
+ *
+ * ```
+ * import random;
+ *
+ * print(random.integer(1, 6));          # a die: 1 to 6
+ * print(random.choice(["a", "b", "c"]));
+ * var cards = [1, 2, 3, 4]; random.shuffle(cards);
+ *
+ * var gen = random.Random(42);         # a seeded generator: the same numbers every run
+ * print(gen.integer(1, 100));
+ * ```
+ * The functions of the module use the builtin `math.random()`; a `Random` with a seed is
+ * reproducible. Neither is meant for cryptography.
+ *#
+
+
+#*
+ * A generator of random numbers. With a seed (an Integer) it returns the same numbers in
+ * every run (xorshift32); without one it uses `math.random()`.
+ *#
+class Random {
+
+    private:
+    var state = null;
+
+    public:
+    #* Creates a generator; with a `seed` (an Integer) it is reproducible. *#
+    constructor(seed=null) {
+        if seed != null then setSeed(seed);
+    }
+
+    #* Restarts the sequence of numbers with the seed (an Integer). *#
+    function setSeed(seed) {
+        if not (seed typeof Integer) then throw "random.Random: the seed must be an Integer; got " + Type(seed);
+        state = seed xor 0x2545F491;
+        if state == 0 then state = 0x6D2B79F5;
+        for 0:4 do next();
+    }
+
+    #* A random Real number from 0 (inclusive) to 1 (exclusive). *#
+    function next() {
+        if state == null then return math.random();
+        state = state xor (state << 13);
+        state = state xor ((state >> 17) and 0x7FFF);    # an unsigned shift by 17
+        state = state xor (state << 5);
+        return ((state >> 1) and 0x7FFFFFFF) / 2147483648.0;
+    }
+
+    #* A random Integer from `min` to `max`, both inclusive. *#
+    function integer(min, max) {
+        if max < min then throw "random: max must not be smaller than min";
+        return min + Integer(math.floor(next() * (max - min + 1)));
+    }
+
+    #* A random Real number from `min` (inclusive) to `max` (exclusive). *#
+    function real(min=0.0, max=1.0) {
+        return min + next() * (max - min);
+    }
+
+    #* true with the probability `p` (from 0 to 1), e.g. `chance(0.25)` in a quarter of the calls. *#
+    function chance(p=0.5) {
+        return next() < p;
+    }
+
+    #* A random element of the Array; an error for an empty Array. *#
+    function choice(array) {
+        if array.size() == 0 then throw "random.choice: the array is empty";
+        return array[integer(0, array.size() - 1)];
+    }
+
+    #* Puts the elements of the Array into a random order (modifies it) and returns it. *#
+    function shuffle(array) {
+        var i = array.size() - 1;
+        while i > 0 do {
+            var j = integer(0, i);
+            var t = array[i];
+            array[i] = array[j];
+            array[j] = t;
+            i -= 1;
+        }
+        return array;
+    }
+
+    #* `k` different elements of the Array (positions), in random order. *#
+    function sample(array, k) {
+        if k > array.size() then throw "random.sample: the array has less than " + k + " elements";
+        var copy = Array(array);
+        shuffle(copy);
+        return copy[0:k];
+    }
+
+    #* A number of the normal distribution with the mean and standard deviation (Box-Muller). *#
+    function gaussian(mean=0.0, deviation=1.0) {
+        var u = next();
+        while u == 0 do u = next();
+        var v = next();
+        return mean + deviation * math.sqrt(-2 * math.log(u)) * math.cos(2 * math.pi() * v);
+    }
+
+    #* A random String of `length` characters from `alphabet` (letters and digits by default). *#
+    function string(length, alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") {
+        var result = "";
+        for 0:length do result += alphabet[integer(0, alphabet.size() - 1)];
+        return result;
+    }
+}
+
+var shared = Random();
+
+#* A random Real number from 0 (inclusive) to 1 (exclusive). *#
+function next() {
+    return shared.next();
+}
+
+#* A random Integer from `min` to `max`, both inclusive. *#
+function integer(min, max) {
+    return shared.integer(min, max);
+}
+
+#* A random Real number from `min` (inclusive) to `max` (exclusive). *#
+function real(min=0.0, max=1.0) {
+    return shared.real(min, max);
+}
+
+#* true with the probability `p` (from 0 to 1). *#
+function chance(p=0.5) {
+    return shared.chance(p);
+}
+
+#* A random element of the Array. *#
+function choice(array) {
+    return shared.choice(array);
+}
+
+#* Puts the elements of the Array into a random order (modifies it) and returns it. *#
+function shuffle(array) {
+    return shared.shuffle(array);
+}
+
+#* `k` different elements of the Array, in random order. *#
+function sample(array, k) {
+    return shared.sample(array, k);
+}
+
+#* A number of the normal distribution with the mean and standard deviation. *#
+function gaussian(mean=0.0, deviation=1.0) {
+    return shared.gaussian(mean, deviation);
+}
+
+#* A random String of `length` letters and digits (or characters of `alphabet`). *#
+function string(length, alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") {
+    return shared.string(length, alphabet);
+}

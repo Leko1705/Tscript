@@ -47,8 +47,25 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
 
     /** No false positives: the sources of the repository are valid Tscript. */
     public void testRepositorySourcesHaveNoErrors() throws IOException {
+        // the modules of the tdk import each other: they are checked as modules of the project
+        Path tdk = TscriptTestUtil.repositoryRoot().toPath().resolve("tdk");
+        java.util.Map<Path, com.intellij.psi.PsiFile> tdkModules = new java.util.HashMap<>();
+        for (Path source : TscriptTestUtil.repositorySources()) {
+            if (source.getParent().equals(tdk)) {
+                tdkModules.put(source, myFixture.addFileToProject(source.getFileName().toString(), Files.readString(source, StandardCharsets.UTF_8)));
+            }
+        }
         int n = 0;
         for (Path source : TscriptTestUtil.repositorySources()) {
+            if (tdkModules.containsKey(source)) {
+                myFixture.configureFromExistingVirtualFile(tdkModules.get(source).getVirtualFile());
+                List<String> errors = myFixture.doHighlighting().stream()
+                        .filter(info -> info.getSeverity().compareTo(HighlightSeverity.ERROR) >= 0)
+                        .map(HighlightInfo::getDescription)
+                        .toList();
+                assertEmpty(source.toString(), errors);
+                continue;
+            }
             // the prelude keeps its path: native classes are only allowed there
             String path = source.endsWith(Prelude.RESOURCE) ? Prelude.RESOURCE : "test.tscript";
             String text = Files.readString(source, StandardCharsets.UTF_8);

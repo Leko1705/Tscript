@@ -1,0 +1,98 @@
+#*
+ * The system the program runs on: environment variables, the operating system, and
+ * running other programs.
+ *
+ * ```
+ * import system;
+ *
+ * print(system.platform());                     # linux, windows or mac
+ * print(system.env("HOME"));
+ * var result = system.execute("git --version");
+ * print(result["exitCode"] + ": " + result["output"]);
+ * ```
+ *#
+import java;
+
+
+#* The value of the environment variable, or `fallback` if it is not set. *#
+function env(name, fallback=null) {
+    var value = java.loadClass("java.lang.System").getenv(name);
+    if value == null then return fallback;
+    return value;
+}
+
+#* All environment variables, a Dictionary from name to value. *#
+function environment() {
+    var map = java.loadClass("java.lang.System").getenv();
+    var result = {};
+    for var key in map.keySet().toArray() do result[key] = map.get(key);
+    return result;
+}
+
+#* The value of a Java system property (e.g. `"java.version"`), or `fallback`. *#
+function property(name, fallback=null) {
+    var value = java.loadClass("java.lang.System").getProperty(name);
+    if value == null then return fallback;
+    return value;
+}
+
+#* The operating system: `"linux"`, `"windows"`, `"mac"` or its own name in lower case. *#
+function platform() {
+    var os = property("os.name", "").toLowerCase();
+    if os.find("win") == 0 then return "windows";
+    if os.find("mac") != null or os.find("darwin") != null then return "mac";
+    if os.find("linux") != null then return "linux";
+    return os;
+}
+
+#* The name of the user. *#
+function user() {
+    return property("user.name");
+}
+
+#* The home directory of the user. *#
+function home() {
+    return property("user.home");
+}
+
+#* The number of processors (cores) available. *#
+function processors() {
+    return java.loadClass("java.lang.Runtime").getRuntime().availableProcessors();
+}
+
+#* The line separator of the system: `"\n"`, or `"\r\n"` on Windows. *#
+function lineSeparator() {
+    return java.loadClass("java.lang.System").lineSeparator();
+}
+
+#*
+ * Runs a command and waits until it ended. The command is an Array of the program and its
+ * arguments, or a String in which they are separated by spaces. Returns a Dictionary with the `exitCode` (an Integer) and the `output` (a String
+ * with the standard output and error of the program).
+ *#
+function execute(command, directory=null) {
+    var parts = [];
+    if Type(command) == Array then {
+        for var part in command do parts.push(String(part));
+    }
+    else {
+        for var part in command.split(" ") do if part != "" then parts.push(part);
+    }
+    if parts.size() == 0 then throw "system.execute: the command is empty";
+    var builder = java.loadClass("java.lang.ProcessBuilder")(java.loadClass("java.util.ArrayList")());
+    for var part in parts do builder.command().add(part);
+    builder.redirectErrorStream(true);
+    if directory != null then builder.directory(java.loadClass("java.io.File")(directory));
+    var process;
+    try process = builder.start();
+    catch var e do throw "system.execute: can not run '" + String.join(parts, " ") + "': " + e;
+    var reader = java.loadClass("java.io.BufferedReader")(
+        java.loadClass("java.io.InputStreamReader")(process.getInputStream(), "UTF-8"));
+    var lines = [];
+    var line = reader.readLine();
+    while line != null do {
+        lines.push(line);
+        line = reader.readLine();
+    }
+    return {"exitCode": process.waitFor(), "output": String.join(lines, "\n")};
+}

@@ -1,0 +1,293 @@
+#*
+ * Functions for Strings, in addition to the methods of `String` (`size`, `find`, `split`,
+ * `replace`, `toUpperCase`, `toLowerCase`) and `String.join`.
+ *
+ * ```
+ * import strings;
+ *
+ * print(strings.trim("  hi  "));                         # hi
+ * print(strings.padStart("7", 3, "0"));                  # 007
+ * print(strings.format("{0} + {0} = {1}", [2, 4]));      # 2 + 2 = 4
+ * print(strings.format("Hello {name}!", {"name": "Ada"}));  # Hello Ada!
+ * ```
+ *#
+import java;
+
+
+#* The whitespace characters: space, tab, line feed, carriage return, form feed. *#
+const WHITESPACE = " \t\n\r\f";
+#* The digits `0` to `9`. *#
+const DIGITS = "0123456789";
+#* The letters `a` to `z`. *#
+const LOWERCASE = "abcdefghijklmnopqrstuvwxyz";
+#* The letters `A` to `Z`. *#
+const UPPERCASE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+
+#* The string without whitespace at its start and end. *#
+function trim(str) {
+    return trimEnd(trimStart(str));
+}
+
+#* The string without whitespace at its start. *#
+function trimStart(str) {
+    var i = 0;
+    while i < str.size() do {
+        if not isWhitespace(str[i]) then break;
+        i += 1;
+    }
+    return str[i:str.size()];
+}
+
+#* The string without whitespace at its end. *#
+function trimEnd(str) {
+    var i = str.size();
+    while i > 0 do {
+        if not isWhitespace(str[i - 1]) then break;
+        i -= 1;
+    }
+    return str[0:i];
+}
+
+#* Whether the string starts with the prefix. *#
+function startsWith(str, prefix) {
+    return prefix.size() <= str.size() and str[0:prefix.size()] == prefix;
+}
+
+#* Whether the string ends with the suffix. *#
+function endsWith(str, suffix) {
+    return suffix.size() <= str.size() and str[str.size() - suffix.size():str.size()] == suffix;
+}
+
+#* Whether the string contains the part. *#
+function contains(str, part) {
+    return str.find(part) != null;
+}
+
+#* How often the part occurs in the string (without overlaps). *#
+function count(str, part) {
+    if part.size() == 0 then return str.size() + 1;
+    var n = 0;
+    var i = str.find(part);
+    while i != null do {
+        n += 1;
+        i = str.find(part, i + part.size());
+    }
+    return n;
+}
+
+#* The string repeated `times` times. *#
+function repeat(str, times) {
+    var result = "";
+    for 0:times do result += str;
+    return result;
+}
+
+#* The string backwards. *#
+function reverse(str) {
+    var result = "";
+    for var i in 0:str.size() do result = str[i] + result;
+    return result;
+}
+
+#* The string with `fill` (a space by default) added at its start until it has `width` characters. *#
+function padStart(str, width, fill=" ") {
+    var s = String(str);
+    while s.size() < width do s = fill + s;
+    return s[s.size() - math.max(width, String(str).size()):s.size()];
+}
+
+#* The string with `fill` (a space by default) added at its end until it has `width` characters. *#
+function padEnd(str, width, fill=" ") {
+    var s = String(str);
+    while s.size() < width do s += fill;
+    return s[0:math.max(width, String(str).size())];
+}
+
+#* The string centered in `width` characters, filled with `fill`. *#
+function center(str, width, fill=" ") {
+    var s = String(str);
+    var missing = width - s.size();
+    if missing <= 0 then return s;
+    return padEnd(padStart(s, s.size() + missing // 2, fill), width, fill);
+}
+
+#* The string with its first character in upper case. *#
+function capitalize(str) {
+    if str.size() == 0 then return str;
+    return str[0].toUpperCase() + str[1:str.size()];
+}
+
+#* The string with the first character of every word in upper case. *#
+function title(str) {
+    var result = "";
+    var start = true;
+    for var i in 0:str.size() do {
+        var c = str[i];
+        if start then result += c.toUpperCase(); else result += c;
+        start = isWhitespace(c);
+    }
+    return result;
+}
+
+#* The lines of the string (without the line breaks `\n` or `\r\n`). *#
+function lines(str) {
+    var result = str.split("\n");
+    for var i in 0:result.size() do {
+        if endsWith(result[i], "\r") then result[i] = result[i][0:result[i].size() - 1];
+    }
+    return result;
+}
+
+#* The words of the string: its parts between whitespace. *#
+function words(str) {
+    var result = [];
+    var word = "";
+    for var i in 0:str.size() do {
+        if isWhitespace(str[i]) then {
+            if word.size() > 0 then result.push(word);
+            word = "";
+        }
+        else word += str[i];
+    }
+    if word.size() > 0 then result.push(word);
+    return result;
+}
+
+#* Replaces every occurrence of `search` by `replacement` (no patterns, see `regex.replace` for those). *#
+function replaceAll(str, search, replacement) {
+    if search.size() == 0 then return str;
+    var result = "";
+    var last = 0;
+    var i = str.find(search);
+    while i != null do {
+        result += str[last:i] + replacement;
+        last = i + search.size();
+        i = str.find(search, last);
+    }
+    return result + str[last:str.size()];
+}
+
+#*
+ * Inserts values into a template: `{0}`, `{1}`, ... are the elements of an Array,
+ * `{name}` the values of a Dictionary. `{{` and `}}` are the braces themselves.
+ *#
+function format(template, values) {
+    var result = "";
+    var i = 0;
+    while i < template.size() do {
+        var c = template[i];
+        # (slices instead of indices: 'and' evaluates both sides)
+        var next = template[i + 1:i + 2];
+        if c == "{" and next == "{" then {
+            result += "{";
+            i += 2;
+        }
+        else if c == "}" and next == "}" then {
+            result += "}";
+            i += 2;
+        }
+        else if c == "{" then {
+            var end = template.find("}", i);
+            if end == null then throw "strings.format: '}' expected after position " + i;
+            var key = template[i + 1:end];
+            if values typeof Array then result += String(values[Integer(key)]);
+            else result += String(values[key]);
+            i = end + 1;
+        }
+        else {
+            result += c;
+            i += 1;
+        }
+    }
+    return result;
+}
+
+#* Whether the string is empty or only whitespace. *#
+function isBlank(str) {
+    return trim(str).size() == 0;
+}
+
+#* Whether the string is not empty and has only whitespace characters. *#
+function isWhitespace(str) {
+    return consistsOf(str, WHITESPACE);
+}
+
+#* Whether the string is not empty and has only the digits `0` to `9`. *#
+function isDigit(str) {
+    return consistsOf(str, DIGITS);
+}
+
+#* Whether the string is not empty and has only letters (of any alphabet). *#
+function isLetter(str) {
+    if str.size() == 0 then return false;
+    var Character = java.loadClass("java.lang.Character");
+    for var i in 0:str.size() do {
+        if not Character.isLetter(codeOf(str[i])) then return false;
+    }
+    return true;
+}
+
+#* Whether the string is not empty and has only letters and digits. *#
+function isAlphanumeric(str) {
+    if str.size() == 0 then return false;
+    for var i in 0:str.size() do {
+        if not (isLetter(str[i]) or isDigit(str[i])) then return false;
+    }
+    return true;
+}
+
+#* Whether the string has letters and all of them are upper case. *#
+function isUpperCase(str) {
+    return str.toUpperCase() == str and str.toLowerCase() != str;
+}
+
+#* Whether the string has letters and all of them are lower case. *#
+function isLowerCase(str) {
+    return str.toLowerCase() == str and str.toUpperCase() != str;
+}
+
+#* Whether the string is a number (an Integer or a Real, e.g. `-12`, `3.5`, `1e3`). *#
+function isNumber(str) {
+    try {
+        Real(trim(str));
+        return trim(str).size() > 0;
+    }
+    catch var e do {
+        return false;
+    }
+}
+
+#* The unicode code point of the first character, e.g. `codeOf("A")` is 65 (the opposite of `String.fromUnicode`). *#
+function codeOf(str) {
+    if str.size() == 0 then throw "strings.codeOf: the string is empty";
+    return java.toJavaString(str).codePointAt(0);
+}
+
+#* The unicode code points of all characters. *#
+function codes(str) {
+    var result = [];
+    for var i in 0:str.size() do result.push(codeOf(str[i]));
+    return result;
+}
+
+#* Compares two strings ignoring case: negative, 0 or positive (for `Array.sort`). *#
+function compareIgnoreCase(a, b) {
+    return java.toJavaString(a).compareToIgnoreCase(b);
+}
+
+#* Compares two strings: negative if `a` comes first, 0 if equal, else positive (for `Array.sort`). *#
+function compare(a, b) {
+    if a < b then return -1;
+    if a > b then return 1;
+    return 0;
+}
+
+# whether every character of str is one of chars (and str is not empty)
+function consistsOf(str, chars) {
+    if str.size() == 0 then return false;
+    for var i in 0:str.size() do {
+        if chars.find(str[i]) == null then return false;
+    }
+    return true;
+}

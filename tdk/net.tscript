@@ -1,147 +1,223 @@
+#*
+ * Simple TCP networking.
+ *
+ * A client sends a message to a server, the server answers it:
+ * ```
+ * import net;
+ *
+ * var server = net.Server(8080, function(request) {
+ *     request.respond("hello " + request.message);
+ * });
+ * server.start(true);  # in the background
+ *
+ * print(net.Client("localhost", 8080).request("you"));  # hello you
+ * server.stop();
+ * ```
+ * A message ends when the client stops sending (`Client.receive`, `Client.close` or
+ * `Client.request`); a server answers one message per connection.
+ *#
 from typing import requireType;
 from threading import Thread;
 import java;
 
 
-# Simple TCP networking.
-
-# A TCP server: calls the request handler with a net.Request for every
-# message it receives.
+#*
+ * A TCP server: calls the request handler with a `net.Request` for every message it
+ * receives.
+ *#
 class Server {
 
     private:
-    var aReturn;
+    var socket;
     var handler;
     var running = false;
 
     public:
-    # Creates a server for the port (an Integer); the handler is a function
-    # with one parameter, the request.
+    #*
+     * Creates a server for the `port` (an Integer, 0 for any free port); the
+     * `requestHandler` is a function with one parameter, the `net.Request`.
+     *#
     constructor(port, requestHandler) {
         requireType(port, Integer);
         requireType(requestHandler, Function);
-        aReturn = java.loadClass("java.net.ServerSocket")(port);
+        socket = java.loadClass("java.net.ServerSocket")(port);
         handler = requestHandler;
     }
 
-    # Starts accepting connections; in a new thread if inBackground is true,
-    # otherwise the call only returns when the server is stopped.
+    #* The port the server listens on. *#
+    function port() {
+        return socket.getLocalPort();
+    }
+
+    #* Whether the server accepts connections. *#
+    function isRunning() {
+        return running;
+    }
+
+    #*
+     * Starts accepting connections; in a new thread if `inBackground` is true,
+     * otherwise the call only returns when the server is stopped.
+     *#
     function start(inBackground=false) {
+        running = true;
         if inBackground then {
-            Thread(function[startImpl]() {
-                startImpl();
-            }).start();
+            Thread(function[serve]() {
+                serve();
+            }, true).start();
         }
         else {
-            startImpl();
+            serve();
         }
     }
 
-    # Stops the server.
+    #* Stops the server: it does not accept connections any more. *#
     function stop(){
         running = false;
-        aReturn.close();
+        socket.close();
     }
 
     private:
-    function startImpl() {
-        running = true;
-
+    function serve() {
         var BufferedReader = java.loadClass("java.io.BufferedReader");
         var InputStreamReader = java.loadClass("java.io.InputStreamReader");
 
         while running do {
-            var socket;
+            var connection;
             try {
-                socket = aReturn.accept();
+                connection = socket.accept();
             }
             catch var ex do {
+                # the server socket was closed by stop()
                 running = false;
                 break;
             }
 
-            var reader = BufferedReader(InputStreamReader(socket.getInputStream()));
-            var msg = reader.readLine();
-
-            var next = reader.readLine();
-            while next != null do {
-                msg += next;
-                next = reader.readLine();
+            try {
+                var reader = BufferedReader(InputStreamReader(connection.getInputStream(), "UTF-8"));
+                var msg = reader.readLine();
+                var next = msg;
+                while next != null do {
+                    next = reader.readLine();
+                    if next != null then msg += "\n" + next;
+                }
+                handler(Request(connection, msg));
             }
-            handler(Request(socket, msg));
+            catch var ex do {
+                # an error of one request does not stop the server
+                print("net.Server: error while handling a request: " + ex);
+            }
+            connection.close();
         }
-        aReturn.close();
-        java.dropClass("java.net.ServerSocket");
     }
 
 }
 
-# A message received by a net.Server.
+#* A message received by a `net.Server`. *#
 class Request {
 
     private:
-    var aReturn;
+    var socket;
 
     public:
-    # The message received.
+    #* The message received (a String; null if the client sent nothing). *#
     var message;
 
     public:
-    # Created by the server for a socket and the message it received.
-    constructor(aReturn, msg) {
-        var Socket = java.loadClass("java.net.Socket");
-        requireType(aReturn, Socket);
-        this.aReturn = aReturn;
+    #* Created by the server for a connection and the message it received. *#
+    constructor(socket, msg) {
+        this.socket = socket;
         this.message = msg;
     }
 
-    # Sends a String as response to the client.
+    #* The address of the client, e.g. `"127.0.0.1"`. *#
+    function address() {
+        return socket.getInetAddress().getHostAddress();
+    }
+
+    #* Sends a String as the answer to the client. *#
     function respond(msg) {
         requireType(msg, String);
-        java.loadClass("java.io.PrintWriter")(aReturn.getOutputStream(), true).println(msg);
+        var writer = java.loadClass("java.io.OutputStreamWriter")(socket.getOutputStream(), "UTF-8");
+        writer.write(msg, 0, msg.size());
+        writer.flush();
     }
 
 }
 
-# A TCP client.
+#* A TCP client. *#
 class Client {
 
     private:
     var ip;
     var port;
-    var aReturn;
+    var socket = null;
 
     public:
-    # Creates a client for the server with the ip address (a String) and the
-    # port (an Integer); connect() opens the connection.
+    #*
+     * Creates a client for the server with the `ip` address or host name (a String)
+     * and the `port` (an Integer); `connect()` opens the connection.
+     *#
     constructor(ip, port) {
-
         requireType(ip, String);
         requireType(port, Integer);
-
         this.ip = ip;
         this.port = port;
-
     }
 
-    # Connects to the server.
+    #* Connects to the server. *#
     function connect(){
-        aReturn = java.loadClass("java.net.Socket")(ip, port);
+        socket = java.loadClass("java.net.Socket")(ip, port);
     }
 
-    # Closes the connection (if it is open).
+    #* Whether the client is connected. *#
+    function isConnected(){
+        return socket != null;
+    }
+
+    #* Closes the connection (if it is open). *#
     function close(){
-        if aReturn == null then return;
-        aReturn.close();
-        aReturn = null;
+        if socket == null then return;
+        socket.close();
+        socket = null;
     }
 
-    # Sends a String to the server.
+    #* Sends a String to the server; the message ends with `receive()` or `close()`. *#
     function send(msg){
-        if aReturn == null then throw "client not connected";
+        if socket == null then throw "net.Client: not connected";
         requireType(msg, String);
-        var osw = java.loadClass("java.io.OutputStreamWriter")(aReturn.getOutputStream(), "UTF-8");
-        osw.write(msg, 0, msg.size());
+        var writer = java.loadClass("java.io.OutputStreamWriter")(socket.getOutputStream(), "UTF-8");
+        writer.write(msg, 0, msg.size());
+        writer.flush();
+    }
+
+    #*
+     * Ends the message and returns the answer of the server (a String, or null if
+     * it did not answer).
+     *#
+    function receive(){
+        if socket == null then throw "net.Client: not connected";
+        socket.shutdownOutput();
+        var reader = java.loadClass("java.io.BufferedReader")(
+            java.loadClass("java.io.InputStreamReader")(socket.getInputStream(), "UTF-8"));
+        var answer = reader.readLine();
+        var next = answer;
+        while next != null do {
+            next = reader.readLine();
+            if next != null then answer += "\n" + next;
+        }
+        return answer;
+    }
+
+    #*
+     * Sends the message and returns the answer of the server: connects, sends,
+     * receives and closes the connection.
+     *#
+    function request(msg){
+        if socket == null then connect();
+        send(msg);
+        var answer = receive();
+        close();
+        return answer;
     }
 
 }

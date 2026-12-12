@@ -1,0 +1,368 @@
+#*
+ * Collections in addition to `Array` and `Dictionary`: `Stack`, `Queue`, `Set`,
+ * `PriorityQueue` and `Counter`.
+ *
+ * ```
+ * from collections import PriorityQueue;
+ *
+ * var tasks = PriorityQueue();
+ * tasks.push(3); tasks.push(1); tasks.push(2);
+ * while not tasks.isEmpty() do print(tasks.pop());   # 1 2 3
+ * ```
+ *#
+
+
+#* A stack: the last element pushed is the first one popped (LIFO). *#
+class Stack {
+
+    private:
+    var items = [];
+
+    public:
+    #* Creates a stack with the elements of the Array (the last one on top). *#
+    constructor(elements=[]) {
+        for var x in elements do items.push(x);
+    }
+
+    #* Puts the element on top. *#
+    function push(element) {
+        items.push(element);
+    }
+
+    #* Removes the element on top and returns it; an error if the stack is empty. *#
+    function pop() {
+        if items.size() == 0 then throw "collections.Stack: pop from an empty stack";
+        return items.pop();
+    }
+
+    #* The element on top (without removing it), or null if the stack is empty. *#
+    function peek() {
+        if items.size() == 0 then return null;
+        return items[items.size() - 1];
+    }
+
+    #* The number of elements. *#
+    function size() {
+        return items.size();
+    }
+
+    #* Whether the stack has no elements. *#
+    function isEmpty() {
+        return items.size() == 0;
+    }
+
+    #* Removes all elements. *#
+    function clear() {
+        items = [];
+    }
+
+    #* The elements from bottom to top (a copy). *#
+    function toArray() {
+        return Array(items);
+    }
+
+    #* The elements, e.g. `Stack[1,2,3]` (top last). *#
+    operator function __str__() {
+        return "Stack" + items;
+    }
+}
+
+
+#* A queue: the first element pushed is the first one popped (FIFO). Both are fast. *#
+class Queue {
+
+    private:
+    var items = [];
+    var head = 0;
+
+    public:
+    #* Creates a queue with the elements of the Array (the first one in front). *#
+    constructor(elements=[]) {
+        for var x in elements do items.push(x);
+    }
+
+    #* Adds the element at the end. *#
+    function push(element) {
+        items.push(element);
+    }
+
+    #* Removes the element in front and returns it; an error if the queue is empty. *#
+    function pop() {
+        if head >= items.size() then throw "collections.Queue: pop from an empty queue";
+        var x = items[head];
+        items[head] = null;
+        head += 1;
+        # drop the removed elements from time to time
+        if head > 32 and head * 2 > items.size() then {
+            items = items[head:items.size()];
+            head = 0;
+        }
+        return x;
+    }
+
+    #* The element in front (without removing it), or null if the queue is empty. *#
+    function peek() {
+        if head >= items.size() then return null;
+        return items[head];
+    }
+
+    #* The number of elements. *#
+    function size() {
+        return items.size() - head;
+    }
+
+    #* Whether the queue has no elements. *#
+    function isEmpty() {
+        return size() == 0;
+    }
+
+    #* Removes all elements. *#
+    function clear() {
+        items = [];
+        head = 0;
+    }
+
+    #* The elements from front to back (a copy). *#
+    function toArray() {
+        return items[head:items.size()];
+    }
+
+    #* The elements, e.g. `Queue[1,2,3]` (front first). *#
+    operator function __str__() {
+        return "Queue" + toArray();
+    }
+}
+
+
+#*
+ * A set: a collection without duplicates, with a fast `contains`. Its elements are the keys
+ * of a Dictionary, so they should be values like Integers, Reals, Strings and Booleans.
+ *#
+class Set {
+
+    private:
+    var items = {};
+
+    public:
+    #* Creates a set with the elements of the Array (duplicates are dropped). *#
+    constructor(elements=[]) {
+        for var x in elements do items[x] = true;
+    }
+
+    #* Adds the element; returns whether it was new. *#
+    function add(element) {
+        if items.has(element) then return false;
+        items[element] = true;
+        return true;
+    }
+
+    #* Removes the element; returns whether it was in the set. *#
+    function remove(element) {
+        if not items.has(element) then return false;
+        items.remove(element);
+        return true;
+    }
+
+    #* Whether the element is in the set. *#
+    function contains(element) {
+        return items.has(element);
+    }
+
+    #* The number of elements. *#
+    function size() {
+        return items.size();
+    }
+
+    #* Whether the set has no elements. *#
+    function isEmpty() {
+        return items.size() == 0;
+    }
+
+    #* Removes all elements. *#
+    function clear() {
+        items = {};
+    }
+
+    #* The elements as an Array. *#
+    function toArray() {
+        return items.keys();
+    }
+
+    #* The set of the elements that are in this set or in the other one. *#
+    function union(other) {
+        var result = Set(toArray());
+        for var x in other.toArray() do result.add(x);
+        return result;
+    }
+
+    #* The set of the elements that are in both sets. *#
+    function intersection(other) {
+        var result = Set();
+        for var x in toArray() do if other.contains(x) then result.add(x);
+        return result;
+    }
+
+    #* The set of the elements of this set that are not in the other one. *#
+    function difference(other) {
+        var result = Set();
+        for var x in toArray() do if not other.contains(x) then result.add(x);
+        return result;
+    }
+
+    #* Whether all elements of this set are in the other one. *#
+    function isSubsetOf(other) {
+        for var x in toArray() do if not other.contains(x) then return false;
+        return true;
+    }
+
+    #* Whether both sets have the same elements. *#
+    function equals(other) {
+        if Type(other) != Set then return false;
+        return size() == other.size() and isSubsetOf(other);
+    }
+
+    #* The elements, e.g. `Set[1,2,3]`. *#
+    operator function __str__() {
+        return "Set" + toArray();
+    }
+}
+
+
+#*
+ * A priority queue: `pop` returns the smallest element (by `<`, or by a comparator).
+ * `push` and `pop` are fast (a binary heap).
+ *#
+class PriorityQueue {
+
+    private:
+    var heap = [];
+    var comparator;
+
+    public:
+    #*
+     * Creates an empty priority queue. The `comparator(a, b)` returns a negative Integer if
+     * `a` comes first; by default smaller elements (`<`) come first.
+     *#
+    constructor(comparator=null) {
+        this.comparator = comparator;
+    }
+
+    #* Adds the element. *#
+    function push(element) {
+        heap.push(element);
+        var i = heap.size() - 1;
+        while i > 0 do {
+            var parent = (i - 1) // 2;
+            if not before(heap[i], heap[parent]) then break;
+            swap(i, parent);
+            i = parent;
+        }
+    }
+
+    #* Removes the first element and returns it; an error if the queue is empty. *#
+    function pop() {
+        if heap.size() == 0 then throw "collections.PriorityQueue: pop from an empty queue";
+        var top = heap[0];
+        var last = heap.pop();
+        if heap.size() > 0 then {
+            heap[0] = last;
+            var i = 0;
+            while true do {
+                var left = 2 * i + 1;
+                var right = left + 1;
+                var smallest = i;
+                if left < heap.size() then { if before(heap[left], heap[smallest]) then smallest = left; }
+                if right < heap.size() then { if before(heap[right], heap[smallest]) then smallest = right; }
+                if smallest == i then break;
+                swap(i, smallest);
+                i = smallest;
+            }
+        }
+        return top;
+    }
+
+    #* The first element (without removing it), or null if the queue is empty. *#
+    function peek() {
+        if heap.size() == 0 then return null;
+        return heap[0];
+    }
+
+    #* The number of elements. *#
+    function size() {
+        return heap.size();
+    }
+
+    #* Whether the queue has no elements. *#
+    function isEmpty() {
+        return heap.size() == 0;
+    }
+
+    #* Removes all elements. *#
+    function clear() {
+        heap = [];
+    }
+
+    private:
+    function before(a, b) {
+        if comparator == null then return a < b;
+        return comparator(a, b) < 0;
+    }
+
+    function swap(i, j) {
+        var t = heap[i];
+        heap[i] = heap[j];
+        heap[j] = t;
+    }
+}
+
+
+#* Counts how often values occur, e.g. words in a text. *#
+class Counter {
+
+    private:
+    var counts = {};
+
+    public:
+    #* Creates a counter that counts the elements of the Array. *#
+    constructor(elements=[]) {
+        for var x in elements do add(x);
+    }
+
+    #* Counts the value `times` more times (1 by default). *#
+    function add(value, times=1) {
+        if counts.has(value) then counts[value] += times;
+        else counts[value] = times;
+    }
+
+    #* How often the value was counted (0 if never). *#
+    function get(value) {
+        if counts.has(value) then return counts[value];
+        return 0;
+    }
+
+    #* The counted values. *#
+    function values() {
+        return counts.keys();
+    }
+
+    #* The sum of all counts. *#
+    function total() {
+        var sum = 0;
+        for var v in counts.values() do sum += v;
+        return sum;
+    }
+
+    #* The `n` most common values with their counts, `[[value, count], ...]`, most common first. *#
+    function mostCommon(n=null) {
+        var pairs = [];
+        for var k in counts.keys() do pairs.push([k, counts[k]]);
+        pairs.sort(function(a, b) { return b[1] - a[1]; });
+        if n == null then return pairs;
+        return pairs[0:math.min(n, pairs.size())];
+    }
+
+    #* The counts as a Dictionary from value to count (a copy). *#
+    function toDictionary() {
+        return Dictionary(counts);
+    }
+}

@@ -1,15 +1,256 @@
+#*
+ * Regular expressions, with the syntax of Java (`java.util.regex`): character classes
+ * (`[a-z]`, `\d`, `\w`, `\s`), quantifiers (`*`, `+`, `?`, `{2,5}`, lazy `*?`), groups
+ * (`(...)`, named `(?<name>...)`, `(?:...)`), alternatives (`a|b`), anchors (`^`, `$`, `\b`)
+ * and look-arounds.
+ *
+ * ```
+ * import regex;
+ *
+ * print(regex.matches("2026-12-12", "\\d{4}-\\d{2}-\\d{2}"));   # true
+ * var date = regex.compile("(?<year>\\d{4})-(?<month>\\d{2})");
+ * var m = date.search("on 2026-12-12");
+ * print(m.group("year") + " " + m.start());                    # 2026 3
+ * print(regex.replace("a1b22", "\\d+", "#"));                  # a#b#
+ * print(regex.split("a, b,c", ",\\s*"));                       # [a,b,c]
+ * ```
+ * Note that a backslash in a Tscript string is written as `\\`.
+ *#
 import java;
 
-# Checks whether the whole string matches the pattern.
-function matches(str, pattern) {
-    return java.toJavaString(str).matches(pattern);
+
+#* Flag: letters match regardless of case. *#
+const IGNORE_CASE = 2;
+#* Flag: `^` and `$` match at the start and end of every line. *#
+const MULTILINE = 8;
+#* Flag: `.` also matches line breaks. *#
+const DOTALL = 32;
+
+
+#*
+ * A compiled regular expression. Compiling it once and using it often is faster than the
+ * functions of the module, which compile the pattern on every call.
+ *#
+class Pattern {
+
+    private:
+    var compiled;
+    var text;
+
+    public:
+    #*
+     * Compiles the pattern; `flags` combines `IGNORE_CASE`, `MULTILINE` and `DOTALL`
+     * with `+`. Throws an exception with the position of the error if the pattern is invalid.
+     *#
+    constructor(pattern, flags=0) {
+        if not (pattern typeof String) then throw "regex: the pattern must be a String; got " + Type(pattern);
+        text = pattern;
+        try {
+            compiled = java.loadClass("java.util.regex.Pattern").compile(pattern, flags);
+        }
+        catch var e do {
+            throw "regex: invalid pattern '" + pattern + "': " + e;
+        }
+    }
+
+    #* The pattern as a String. *#
+    function pattern() {
+        return text;
+    }
+
+    #* Whether the whole string matches. *#
+    function matches(str) {
+        return compiled.matcher(str).matches();
+    }
+
+    #* Whether a part of the string matches. *#
+    function find(str) {
+        return compiled.matcher(str).find();
+    }
+
+    #* The `regex.Match` of the whole string, or null if it does not match. *#
+    function fullMatch(str) {
+        var m = compiled.matcher(str);
+        if m.matches() then return Match(m, str);
+        return null;
+    }
+
+    #* The first `regex.Match` in the string (from position `start`), or null. *#
+    function search(str, start=0) {
+        var m = compiled.matcher(str);
+        if m.find(start) then return Match(m, str);
+        return null;
+    }
+
+    #* All matches in the string, an Array of `regex.Match`. *#
+    function findAll(str) {
+        var m = compiled.matcher(str);
+        var result = [];
+        while m.find() do result.push(Match(m, str));
+        return result;
+    }
+
+    #*
+     * Replaces all matches (or the first `count` ones) with the replacement: `$1` or
+     * `${name}` in it insert groups, `\\$` is a `$`.
+     *#
+    function replace(str, replacement, count=null) {
+        var m = compiled.matcher(str);
+        if count == null then return m.replaceAll(replacement);
+        var builder = java.loadClass("java.lang.StringBuilder")();
+        var replaced = 0;
+        while replaced < count and m.find() do {
+            m.appendReplacement(builder, replacement);
+            replaced += 1;
+        }
+        m.appendTail(builder);
+        return builder.toString();
+    }
+
+    #* Replaces every match with the result of the function, which gets the `regex.Match`. *#
+    function replaceWith(str, fn) {
+        var result = "";
+        var last = 0;
+        for var match in findAll(str) do {
+            result += str[last:match.start()] + fn(match);
+            last = match.end();
+        }
+        return result + str[last:str.size()];
+    }
+
+    #* Splits the string at the matches (empty strings at the end are kept). *#
+    function split(str) {
+        var parts = [];
+        var last = 0;
+        for var match in findAll(str) do {
+            if match.end() == 0 then continue;
+            parts.push(str[last:match.start()]);
+            last = match.end();
+        }
+        parts.push(str[last:str.size()]);
+        return parts;
+    }
+
+    #* The pattern, e.g. for `print`. *#
+    operator function __str__() {
+        return "regex.Pattern(" + text + ")";
+    }
 }
 
-# Checks whether a part of the string matches the pattern.
+
+#* A match of a `regex.Pattern` in a string: the matched text and its groups. *#
+class Match {
+
+    private:
+    var texts;
+    var starts;
+    var ends;
+    var names;
+    var source;
+
+    public:
+    #* Created by a `regex.Pattern` from a Java matcher (after a successful match). *#
+    constructor(matcher, str) {
+        source = str;
+        texts = [];
+        starts = [];
+        ends = [];
+        for var i in 0:matcher.groupCount() + 1 do {
+            texts.push(matcher.group(i));
+            starts.push(matcher.start(i));
+            ends.push(matcher.end(i));
+        }
+        names = {};
+        for var name in matcher.pattern().namedGroups().keySet().toArray() do {
+            names[name] = matcher.pattern().namedGroups().get(name);
+        }
+    }
+
+    #*
+     * The text of a group: 0 (the default) for the whole match, a number for a group
+     * `( )` or the name of a group `(?<name> )`; null if the group did not take part.
+     *#
+    function group(index=0) {
+        return texts[indexOf(index)];
+    }
+
+    #* The texts of the groups 1, 2, ... (null for groups that did not take part). *#
+    function groups() {
+        return texts[1:texts.size()];
+    }
+
+    #* The texts of the named groups, a Dictionary by name. *#
+    function namedGroups() {
+        var result = {};
+        for var name in names.keys() do result[name] = texts[names[name]];
+        return result;
+    }
+
+    #* Where the group (default: the whole match) starts in the string, -1 if it did not take part. *#
+    function start(index=0) {
+        return starts[indexOf(index)];
+    }
+
+    #* Where the group (default: the whole match) ends in the string (exclusive). *#
+    function end(index=0) {
+        return ends[indexOf(index)];
+    }
+
+    #* The matched text. *#
+    operator function __str__() {
+        return texts[0];
+    }
+
+    private:
+    function indexOf(index) {
+        if index typeof String then {
+            if not names.has(index) then throw "regex: no group named '" + index + "'";
+            return names[index];
+        }
+        if index < 0 or index >= texts.size() then throw "regex: no group " + index;
+        return index;
+    }
+}
+
+
+#* Compiles a pattern (see `regex.Pattern`). *#
+function compile(pattern, flags=0) {
+    return Pattern(pattern, flags);
+}
+
+#* Checks whether the whole string matches the pattern. *#
+function matches(str, pattern) {
+    return Pattern(pattern).matches(str);
+}
+
+#* Checks whether a part of the string matches the pattern. *#
 function find(str, pattern) {
-    var Pattern = java.loadClass("java.util.regex.Pattern");
-    var found = Pattern.compile(pattern).matcher(str).find();
-    java.dropClass(Pattern);
-    java.dropClass("java.util.regex.Matcher");
-    return found;
+    return Pattern(pattern).find(str);
+}
+
+#* The first `regex.Match` of the pattern in the string, or null. *#
+function search(str, pattern) {
+    return Pattern(pattern).search(str);
+}
+
+#* All matched texts of the pattern in the string, an Array of Strings. *#
+function findAll(str, pattern) {
+    var result = [];
+    for var match in Pattern(pattern).findAll(str) do result.push(match.group());
+    return result;
+}
+
+#* Replaces all matches of the pattern (`$1`, `${name}` insert groups). *#
+function replace(str, pattern, replacement) {
+    return Pattern(pattern).replace(str, replacement);
+}
+
+#* Splits the string at the matches of the pattern. *#
+function split(str, pattern) {
+    return Pattern(pattern).split(str);
+}
+
+#* The pattern that matches the text literally (special characters are escaped). *#
+function escape(text) {
+    return java.loadClass("java.util.regex.Pattern").quote(text);
 }

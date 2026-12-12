@@ -1,0 +1,263 @@
+#*
+ * JSON: converting values to JSON text and back.
+ *
+ * ```
+ * import json;
+ *
+ * var text = json.stringify({"name": "Ada", "langs": ["en", "fr"], "age": 36});
+ * print(text);                         # {"name":"Ada","langs":["en","fr"],"age":36}
+ * var value = json.parse(text);
+ * print(value["langs"][1]);            # fr
+ * print(json.stringify(value, 2));     # indented by 2 spaces per level
+ * ```
+ * JSON objects are Dictionaries, arrays are Arrays; numbers are Integers if they have no
+ * fraction or exponent (and fit into an Integer), otherwise Reals.
+ *#
+import java;
+
+
+#*
+ * The JSON text of a value: null, Booleans, Integers, Reals, Strings, Arrays and
+ * Dictionaries (with String keys; other keys are converted to Strings). With `indent`
+ * (a number of spaces), the text is spread over lines.
+ *#
+function stringify(value, indent=null) {
+    return write(value, indent, "");
+}
+
+#* The value of a JSON text; throws an exception with the position of a syntax error. *#
+function parse(text) {
+    if not (text typeof String) then throw "json.parse: String expected; got " + Type(text);
+    var parser = Parser(text);
+    var value = parser.value();
+    parser.end();
+    return value;
+}
+
+# the JSON of a value (indent: null or the spaces per level, prefix: the current indentation)
+function write(value, indent, prefix) {
+    if value == null then return "null";
+    if value typeof Boolean then {
+        if value then return "true";
+        return "false";
+    }
+    if value typeof Integer then return String(value);
+    if value typeof Real then {
+        if not value.isFinite() then throw "json.stringify: " + value + " is no JSON number";
+        return String(value);
+    }
+    if value typeof String then return quote(value);
+    var inner = prefix;
+    var newline = "";
+    var space = "";
+    if indent != null then {
+        for 0:indent do inner += " ";
+        newline = "\n";
+        space = " ";
+    }
+    if value typeof Array then {
+        if value.size() == 0 then return "[]";
+        var parts = [];
+        for var x in value do parts.push(inner + write(x, indent, inner));
+        return "[" + newline + String.join(parts, "," + newline) + newline + prefix + "]";
+    }
+    if value typeof Dictionary then {
+        if value.size() == 0 then return "{}";
+        var parts = [];
+        for var key in value.keys() do {
+            parts.push(inner + quote(String(key)) + ":" + space + write(value[key], indent, inner));
+        }
+        return "{" + newline + String.join(parts, "," + newline) + newline + prefix + "}";
+    }
+    throw "json.stringify: a " + Type(value) + " can not be converted to JSON";
+}
+
+# a String in quotes, with escapes
+function quote(str) {
+    var result = "\"";
+    for var i in 0:str.size() do {
+        var c = str[i];
+        if c == "\"" then result += "\\\"";
+        else if c == "\\" then result += "\\\\";
+        else if c == "\n" then result += "\\n";
+        else if c == "\r" then result += "\\r";
+        else if c == "\t" then result += "\\t";
+        else {
+            var code = java.toJavaString(c).codePointAt(0);
+            if code < 32 then {
+                var hex = java.loadClass("java.lang.Integer").toHexString(code);
+                while hex.size() < 4 do hex = "0" + hex;
+                result += "\\u" + hex;
+            }
+            else result += c;
+        }
+    }
+    return result + "\"";
+}
+
+# a recursive descent parser of JSON
+class Parser {
+
+    private:
+    var text;
+    var pos = 0;
+
+    public:
+    constructor(text) {
+        this.text = text;
+    }
+
+    function value() {
+        skipWhitespace();
+        var c = peek();
+        if c == "{" then return object();
+        if c == "[" then return array();
+        if c == "\"" then return string();
+        if c == "t" then return literal("true", true);
+        if c == "f" then return literal("false", false);
+        if c == "n" then return literal("null", null);
+        if c == "-" or (c >= "0" and c <= "9") then return number();
+        fail("a value expected");
+    }
+
+    function end() {
+        skipWhitespace();
+        if pos < text.size() then fail("end of the text expected");
+    }
+
+    private:
+    # the next character, "" at the end
+    function peek() {
+        return text[pos:pos + 1];
+    }
+
+    function fail(message) {
+        throw "json.parse: " + message + " at position " + pos;
+    }
+
+    function skipWhitespace() {
+        while pos < text.size() do {
+            var c = text[pos];
+            if c != " " and c != "\t" and c != "\n" and c != "\r" then break;
+            pos += 1;
+        }
+    }
+
+    function expect(c) {
+        skipWhitespace();
+        if peek() != c then fail("'" + c + "' expected");
+        pos += 1;
+    }
+
+    function literal(word, result) {
+        if text[pos:pos + word.size()] != word then fail("'" + word + "' expected");
+        pos += word.size();
+        return result;
+    }
+
+    function object() {
+        var result = {};
+        expect("{");
+        skipWhitespace();
+        if peek() == "}" then {
+            pos += 1;
+            return result;
+        }
+        while true do {
+            skipWhitespace();
+            if peek() != "\"" then fail("a key (a String) expected");
+            var key = string();
+            expect(":");
+            result[key] = value();
+            skipWhitespace();
+            if peek() == "," then {
+                pos += 1;
+                continue;
+            }
+            expect("}");
+            return result;
+        }
+    }
+
+    function array() {
+        var result = [];
+        expect("[");
+        skipWhitespace();
+        if peek() == "]" then {
+            pos += 1;
+            return result;
+        }
+        while true do {
+            result.push(value());
+            skipWhitespace();
+            if peek() == "," then {
+                pos += 1;
+                continue;
+            }
+            expect("]");
+            return result;
+        }
+    }
+
+    function string() {
+        pos += 1;   # the opening quote
+        var result = "";
+        var start = pos;
+        while true do {
+            if pos >= text.size() then fail("unterminated string");
+            var c = text[pos];
+            if c == "\"" then {
+                result += text[start:pos];
+                pos += 1;
+                return result;
+            }
+            if c == "\\" then {
+                result += text[start:pos];
+                var e = text[pos + 1:pos + 2];
+                if e == "n" then result += "\n";
+                else if e == "t" then result += "\t";
+                else if e == "r" then result += "\r";
+                else if e == "b" then result += String.fromUnicode(8);
+                else if e == "f" then result += String.fromUnicode(12);
+                else if e == "u" then {
+                    var hex = text[pos + 2:pos + 6];
+                    if hex.size() != 4 then fail("invalid unicode escape");
+                    try result += String.fromUnicode(java.loadClass("java.lang.Integer").parseInt(hex, 16));
+                    catch var ex do fail("invalid unicode escape");
+                    pos += 4;
+                }
+                else if e == "\"" or e == "\\" or e == "/" then result += e;
+                else fail("invalid escape sequence");
+                pos += 2;
+                start = pos;
+                continue;
+            }
+            pos += 1;
+        }
+    }
+
+    function number() {
+        var start = pos;
+        var isReal = false;
+        if peek() == "-" then pos += 1;
+        while pos < text.size() do {
+            var c = text[pos];
+            if c == "." or c == "e" or c == "E" or c == "+" or (c == "-" and pos > start) then isReal = true;
+            else if c < "0" or c > "9" then break;
+            pos += 1;
+        }
+        var digits = text[start:pos];
+        try {
+            if not isReal then {
+                var big = Real(digits);
+                if big >= -2147483648.0 and big <= 2147483647.0 then return Integer(digits);
+                return big;
+            }
+            return Real(digits);
+        }
+        catch var e do {
+            pos = start;
+            fail("invalid number '" + digits + "'");
+        }
+    }
+}
