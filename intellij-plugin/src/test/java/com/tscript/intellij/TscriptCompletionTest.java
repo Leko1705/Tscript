@@ -49,6 +49,41 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
         assertContainsElements(myFixture.getLookupElementStrings(), "hello");
     }
 
+    private void addPackages() {
+        myFixture.addFileToProject("shapes/__init__.tscript", "module shapes;\nfunction area() {}\nclass Circle {}");
+        myFixture.addFileToProject("shapes/round.tscript", "module shapes.round;\nfunction radius() {}");
+        myFixture.addFileToProject("utils.tscript", "module utils;\nfunction hello() {}");
+    }
+
+    public void testFromImportCompletesModulesWhileTyped() {
+        addPackages();
+        assertSameElements(complete("module m;\nfrom <caret>"), "m", "shapes", "utils");
+        assertEquals("only modules, no members of shapes", List.of("round"), complete("module m;\nfrom shapes.<caret>"));
+        assertEquals(List.of("round"), complete("module m;\nfrom shapes.<caret> import radius;"));
+        assertSameElements(complete("module m;\nfrom <caret> import area;"), "m", "shapes", "utils");
+        myFixture.configureByText("test.tscript", "module m;\nfrom sha<caret>");
+        myFixture.completeBasic();
+        myFixture.checkResult("module m;\nfrom shapes<caret>");
+    }
+
+    public void testFromImportCompletesTheImportKeyword() {
+        addPackages();
+        assertEquals(List.of("import", "use"), complete("module m;\nfrom shapes <caret>"));
+    }
+
+    public void testFromImportCompletesMembersAndModulesOfThePackage() {
+        addPackages();
+        List<String> variants = complete("module m;\nfrom shapes import <caret>");
+        assertSameElements(variants, "area", "Circle", "round");
+        assertSameElements(complete("module m;\nfrom shapes import <caret>\nprint(1);"), "area", "Circle", "round");
+        assertEquals(List.of("radius"), complete("module m;\nfrom shapes.round import <caret>"));
+    }
+
+    public void testFromUseIsNoImport() {
+        List<String> variants = complete("module m;\nvar obj = 1;\nfrom obj use <caret>");
+        assertDoesntContain(variants, "import");
+    }
+
     public void testFunctionInsertsParentheses() {
         myFixture.configureByText("test.tscript", "module m;\nfunction compute(a) {}\ncomp<caret>");
         myFixture.completeBasic();

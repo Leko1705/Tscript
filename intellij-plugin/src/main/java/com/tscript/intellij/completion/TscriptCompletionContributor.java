@@ -72,6 +72,12 @@ public class TscriptCompletionContributor extends CompletionContributor {
             if (!dumb) completeImport(segment, result);
             return;
         }
+        if (afterFromModule(position)) {
+            // 'from a.b <caret>': only 'import' (or 'use') can follow
+            addKeywordList(List.of("import"), result, 2);
+            addKeywordList(List.of("use"), result, 1);
+            return;
+        }
         if (parent instanceof TscriptNamedArgument) {
             completeNamedArguments(position, result);
             return;
@@ -295,7 +301,11 @@ public class TscriptCompletionContributor extends CompletionContributor {
                     .withTypeText(isPackage ? "package" : "module", true));
         }
         Set<String> added = new HashSet<>(nextSegments.keySet());
-        if (index > 0) {
+        // the module of 'from <module> import ...' has no members to complete
+        TscriptImportStatement statement = segment.getImportStatement();
+        boolean fromModule = statement != null && statement.isFromImport()
+                && !statement.getPaths().isEmpty() && statement.getPaths().get(0) == segment.getParent();
+        if (index > 0 && !fromModule) {
             PsiReference previous = path.get(index - 1).getReference();
             PsiElement container = previous == null ? null : previous.resolve();
             if (container != null) {
@@ -313,6 +323,16 @@ public class TscriptCompletionContributor extends CompletionContributor {
                 }
             }
         }
+    }
+
+    /** Whether the position directly follows the module of an unfinished {@code from a.b} (without 'import'). */
+    private static boolean afterFromModule(PsiElement position) {
+        PsiElement prev = PsiTreeUtil.prevVisibleLeaf(position);
+        if (prev == null || !(prev.getParent() instanceof TscriptImportSegment segment)) return false;
+        TscriptImportStatement statement = segment.getImportStatement();
+        if (statement == null || !statement.isFromImport() || statement.getPaths().size() != 1) return false;
+        if (statement.getNode().findChildByType(TscriptTokenTypes.IMPORT) != null) return false;
+        return statement.getPaths().get(0) == segment.getParent() && !PsiTreeUtil.isAncestor(statement, position, false);
     }
 
     /** Whether the module of the name is a package: its file is an {@code __init__.tscript}. */

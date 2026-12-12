@@ -59,7 +59,7 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
                 for (Candidate candidate : candidates().values()) {
                     if (declared.contains(candidate.name())) continue;
                     result.addElement(LookupElementBuilder.create(candidate.name())
-                            .withIcon(TscriptIcons.MODULE)
+                            .withIcon(TscriptIcons.PACKAGE)
                             .withTailText(candidate.version() == null ? null : " " + candidate.version(), true)
                             .withTypeText(candidate.location(), true)
                             .withInsertHandler((insertion, item) -> insertVersion(insertion, candidate)));

@@ -169,11 +169,17 @@ public class TscriptTomlTest extends BasePlatformTestCase {
     public void testDependencyNamesAreCompleted() throws Exception {
         useLibraryRoots();
         myFixture.configureByText("tscript.toml", "[dependencies]\ncolors = \"*\"\n<caret>\n");
-        myFixture.completeBasic();
+        com.intellij.codeInsight.lookup.LookupElement[] elements = myFixture.completeBasic();
         List<String> lookups = myFixture.getLookupElementStrings();
         assertNotNull(lookups);
         assertContainsElements(lookups, "regex", "maths", "std");
         assertDoesntContain(lookups, "colors", "empty", ".installed", "__init__");
+        for (com.intellij.codeInsight.lookup.LookupElement element : elements) {
+            com.intellij.codeInsight.lookup.LookupElementPresentation presentation = new com.intellij.codeInsight.lookup.LookupElementPresentation();
+            element.renderElement(presentation);
+            assertSame("dependencies have the package icon: " + element.getLookupString(),
+                    com.tscript.intellij.lang.TscriptIcons.PACKAGE, presentation.getIcon());
+        }
     }
 
     public void testCompletedDependencyGetsItsVersion() throws Exception {
