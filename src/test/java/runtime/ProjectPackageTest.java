@@ -15,7 +15,7 @@ public class ProjectPackageTest {
     @Test
     public void packagesCanBeAddedToAProjectFile() throws Exception {
         ProjectFile project = TestProjects.create(Map.of("main.tscript", """
-                module main;
+
                 import std.Thread;
                 var t = Thread(function() { print("in thread"); });
                 t.start();
@@ -62,7 +62,7 @@ public class ProjectPackageTest {
 
     @Test
     public void missingPackageDirectoryIsReported() throws Exception {
-        ProjectFile project = TestProjects.create(Map.of("main.tscript", "module main;"));
+        ProjectFile project = TestProjects.create(Map.of("main.tscript", ""));
         InvalidProjectFileException e = Assertions.assertThrows(InvalidProjectFileException.class,
                 () -> project.addPackage("does/not/exist"));
         Assertions.assertTrue(e.getMessage().contains("does not exist"), e.getMessage());

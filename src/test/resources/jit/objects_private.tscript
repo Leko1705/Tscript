@@ -1,5 +1,3 @@
-module objects_private;
-
 class Counter {
     private:
     var count = 0;

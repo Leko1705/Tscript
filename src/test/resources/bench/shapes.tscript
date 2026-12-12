@@ -1,5 +1,3 @@
-module shapes;
-
 class Shape {
     public:
     var scale;

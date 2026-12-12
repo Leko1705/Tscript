@@ -1,0 +1,147 @@
+from typing import requireType;
+from threading import Thread;
+import java;
+
+
+# Simple TCP networking.
+
+# A TCP server: calls the request handler with a net.Request for every
+# message it receives.
+class Server {
+
+    private:
+    var aReturn;
+    var handler;
+    var running = false;
+
+    public:
+    # Creates a server for the port (an Integer); the handler is a function
+    # with one parameter, the request.
+    constructor(port, requestHandler) {
+        requireType(port, Integer);
+        requireType(requestHandler, Function);
+        aReturn = java.loadClass("java.net.ServerSocket")(port);
+        handler = requestHandler;
+    }
+
+    # Starts accepting connections; in a new thread if inBackground is true,
+    # otherwise the call only returns when the server is stopped.
+    function start(inBackground=false) {
+        if inBackground then {
+            Thread(function[startImpl]() {
+                startImpl();
+            }).start();
+        }
+        else {
+            startImpl();
+        }
+    }
+
+    # Stops the server.
+    function stop(){
+        running = false;
+        aReturn.close();
+    }
+
+    private:
+    function startImpl() {
+        running = true;
+
+        var BufferedReader = java.loadClass("java.io.BufferedReader");
+        var InputStreamReader = java.loadClass("java.io.InputStreamReader");
+
+        while running do {
+            var socket;
+            try {
+                socket = aReturn.accept();
+            }
+            catch var ex do {
+                running = false;
+                break;
+            }
+
+            var reader = BufferedReader(InputStreamReader(socket.getInputStream()));
+            var msg = reader.readLine();
+
+            var next = reader.readLine();
+            while next != null do {
+                msg += next;
+                next = reader.readLine();
+            }
+            handler(Request(socket, msg));
+        }
+        aReturn.close();
+        java.dropClass("java.net.ServerSocket");
+    }
+
+}
+
+# A message received by a net.Server.
+class Request {
+
+    private:
+    var aReturn;
+
+    public:
+    # The message received.
+    var message;
+
+    public:
+    # Created by the server for a socket and the message it received.
+    constructor(aReturn, msg) {
+        var Socket = java.loadClass("java.net.Socket");
+        requireType(aReturn, Socket);
+        this.aReturn = aReturn;
+        this.message = msg;
+    }
+
+    # Sends a String as response to the client.
+    function respond(msg) {
+        requireType(msg, String);
+        java.loadClass("java.io.PrintWriter")(aReturn.getOutputStream(), true).println(msg);
+    }
+
+}
+
+# A TCP client.
+class Client {
+
+    private:
+    var ip;
+    var port;
+    var aReturn;
+
+    public:
+    # Creates a client for the server with the ip address (a String) and the
+    # port (an Integer); connect() opens the connection.
+    constructor(ip, port) {
+
+        requireType(ip, String);
+        requireType(port, Integer);
+
+        this.ip = ip;
+        this.port = port;
+
+    }
+
+    # Connects to the server.
+    function connect(){
+        aReturn = java.loadClass("java.net.Socket")(ip, port);
+    }
+
+    # Closes the connection (if it is open).
+    function close(){
+        if aReturn == null then return;
+        aReturn.close();
+        aReturn = null;
+    }
+
+    # Sends a String to the server.
+    function send(msg){
+        if aReturn == null then throw "client not connected";
+        requireType(msg, String);
+        var osw = java.loadClass("java.io.OutputStreamWriter")(aReturn.getOutputStream(), "UTF-8");
+        osw.write(msg, 0, msg.size());
+    }
+
+}

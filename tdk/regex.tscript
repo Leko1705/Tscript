@@ -1,0 +1,15 @@
+import java;
+
+# Checks whether the whole string matches the pattern.
+function matches(str, pattern) {
+    return java.toJavaString(str).matches(pattern);
+}
+
+# Checks whether a part of the string matches the pattern.
+function find(str, pattern) {
+    var Pattern = java.loadClass("java.util.regex.Pattern");
+    var found = Pattern.compile(pattern).matcher(str).find();
+    java.dropClass(Pattern);
+    java.dropClass("java.util.regex.Matcher");
+    return found;
+}

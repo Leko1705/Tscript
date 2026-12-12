@@ -204,13 +204,20 @@ public class TscriptParser implements PsiParser {
             return parseStatement();
         }
 
-        /** Checks for {@code from a.b.c import}. */
+        /**
+         * Checks for {@code from a.b.c import}. An unfinished {@code from a.b} (followed by the end, a '.', a ';' or the
+         * next statement, but not by {@code use}) is a from-import as well, so that its modules are completed while it
+         * is typed; {@code from x use ...} is a use statement.
+         */
         private boolean isFromImport() {
             int i = 1;
             if (b.lookAhead(i) != IDENTIFIER) return false;
             i++;
             while (b.lookAhead(i) == DOT && b.lookAhead(i + 1) == IDENTIFIER) i += 2;
-            return b.lookAhead(i) == IMPORT;
+            IElementType next = b.lookAhead(i);
+            if (next == IMPORT) return true;
+            if (next == null || next == DOT || next == SEMI || next == IDENTIFIER) return true;
+            return next != USE && KEYWORDS.contains(next);
         }
 
         private void parseImport() {

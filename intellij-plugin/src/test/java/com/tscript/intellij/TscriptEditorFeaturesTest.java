@@ -20,7 +20,7 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
 
     public void testStructureView() {
         PsiFile file = myFixture.configureByText("test.tscript", """
-                module m;
+
                 var counter = 0;
                 function main() { var local = 1; }
                 class A { public: var x; constructor(x) {} function f(a, b = 1) {} }
@@ -42,7 +42,7 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
 
     public void testFolding() {
         myFixture.configureByText("test.tscript", """
-                module m;
+
                 import a;
                 import b;
                 #* a
@@ -61,7 +61,7 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
 
     public void testDocumentationFromComments() {
         myFixture.configureByText("test.tscript", """
-                module m;
+
                 # Adds two numbers.
                 # Returns the sum.
                 function add(a, b = 1) { return a + b; }
@@ -75,7 +75,7 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
     }
 
     public void testBuiltinDocumentation() {
-        myFixture.configureByText("test.tscript", "module m;\npri<caret>nt(1);");
+        myFixture.configureByText("test.tscript", "pri<caret>nt(1);");
         PsiElement target = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset()).resolve();
         String doc = new TscriptDocumentationProvider().generateDoc(target, null);
         assertTrue(doc, doc.contains("builtin"));
@@ -89,14 +89,14 @@ public class TscriptEditorFeaturesTest extends BasePlatformTestCase {
     }
 
     public void testCommenter() {
-        myFixture.configureByText("test.tscript", "module m;\nprint(<caret>1);\n");
+        myFixture.configureByText("test.tscript", "print(<caret>1);\n");
         myFixture.performEditorAction("CommentByLineComment");
-        myFixture.checkResult("module m;\n#print(1);\n");
+        myFixture.checkResult("#print(1);\n");
     }
 
     public void testEnterIndentsBlock() {
-        myFixture.configureByText("test.tscript", "module m;\nfunction f() {<caret>}\n");
+        myFixture.configureByText("test.tscript", "function f() {<caret>}\n");
         myFixture.type("\n");
-        myFixture.checkResult("module m;\nfunction f() {\n    <caret>\n}\n");
+        myFixture.checkResult("function f() {\n    <caret>\n}\n");
     }
 }

@@ -78,8 +78,7 @@ public class TscriptDocumentationProvider extends AbstractDocumentationProvider 
         TscriptTypeDeclaration owner = TscriptMember.getContainingType(element);
         StringBuilder sb = new StringBuilder();
         if (TscriptBuiltins.isBuiltinsFile(file)) sb.append("builtin");
-        else if (file instanceof TscriptFile tscriptFile && tscriptFile.getModuleName() != null
-                && !(element instanceof TscriptModuleDeclaration)) {
+        else if (file instanceof TscriptFile tscriptFile && tscriptFile.getModuleName() != null) {
             sb.append("module ").append(tscriptFile.getModuleName());
         }
         if (owner != null && owner.getName() != null) {

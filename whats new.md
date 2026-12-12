@@ -291,16 +291,12 @@ a.x = 4; # ERROR at runtime
 Tscript now supports the `import` keyword, allowing the usage of other files.<p>
 utils.tscript
 ```javascript
-module utils;
-
 function hello(name="") {
     print("hello " + name);
 }
 ```
 main.tscript
 ```javascript
-module main;
-
 import utils;
 import utils.hello; # This is also possible!
 
@@ -319,10 +315,9 @@ It's important to note that an import of a module, which is
 not imported yet, triggers the main function of that imported module
 for initialization, similar to Python.
 
-In order to start a script or load a module properly it is required that each
-tscript file begins with `module <module-name> ;`.
-This module name can differ from the file name. Modules are always
-imported and run by their module name.<p>
+A module is named after its file (in a project: after its path in the source directory,
+see [Modules are named after their path](#modules-are-named-after-their-path)).
+Modules are always imported and run by their module name.<p>
 
 Imports are resolved dynamically at runtime.
 
@@ -376,13 +371,28 @@ jit off
 See [JIT Compiler](docs/jit_compiler.md) for how it works, its configuration and benchmarks.
 
 
-### Files without module declaration
+### Modules are named after their path
 
-A file does not need a `module <name>;` line any more. Without one, the module is named after
-the file: `main.tscript` is the module `main` and can be run (`run main`) and imported
-(`import main;`) like any other module. This only works for file names that are valid module
-names (letters, digits and `_`, not starting with a digit, no keyword); a declared module name
-always takes precedence.
+There is no `module <name>;` declaration (any more). In a project, a module is named after its
+path in the source directory (`src` of the `tscript.toml`), the same as in the
+[library roots](hotwo/library_roots.md):
+
+```
+src/
+  main.tscript                module main            import main;
+  games/
+    tetris.tscript            module games.tetris    import games.tetris;
+    __init__.tscript          module games           import games;     (the package games)
+```
+
+A folder is a package; its own module is the file `__init__.tscript`. A file outside of a project
+(or whose path is no module name: letters, digits and `_`, not starting with a digit, no keyword)
+is named after the file: `main.tscript` is the module `main`.
+
+Module declarations were removed: a file that still starts with `module <name>;` does not compile
+(`module declarations were removed: a module is named after its path in the source directory
+(src/games/tetris.tscript is the module games.tetris); remove this line`). The IntelliJ plugin
+offers a quick fix that removes the line. `module` stays a reserved word.
 
 
 ### Standalone Programs

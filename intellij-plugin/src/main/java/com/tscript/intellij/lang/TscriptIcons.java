@@ -18,13 +18,26 @@ public final class TscriptIcons {
     public static final Icon ABSTRACT_CLASS = AllIcons.Nodes.AbstractClass;
     public static final Icon ENUM = AllIcons.Nodes.Enum;
     public static final Icon NAMESPACE = AllIcons.Nodes.Package;
-    public static final Icon MODULE = AllIcons.Nodes.Module;
+    /** A module is a Tscript file: it has the icon of the files. */
+    public static final Icon MODULE = FILE;
+    /** A folder with an {@code __init__.tscript}. */
+    public static final Icon PACKAGE = AllIcons.Nodes.Package;
     public static final Icon FIELD = AllIcons.Nodes.Field;
     public static final Icon CONSTANT = AllIcons.Nodes.Constant;
     public static final Icon VARIABLE = AllIcons.Nodes.Variable;
     public static final Icon PARAMETER = AllIcons.Nodes.Parameter;
     public static final Icon LAMBDA = AllIcons.Nodes.Lambda;
     public static final Icon CONSTRUCTOR = AllIcons.Nodes.ClassInitializer;
+
+    /** The file of a package's own module. */
+    private static final String PACKAGE_MODULE_FILE = "__init__.tscript";
+
+    /** The icon of the module of a file: the package icon for a package's {@code __init__.tscript}, else the Tscript icon. */
+    public static Icon moduleIcon(@org.jetbrains.annotations.Nullable com.intellij.psi.PsiFile file) {
+        if (file == null) return MODULE;
+        com.intellij.psi.PsiFile original = file.getOriginalFile();
+        return PACKAGE_MODULE_FILE.equals(original.getName()) ? PACKAGE : MODULE;
+    }
 
     private TscriptIcons() {
     }

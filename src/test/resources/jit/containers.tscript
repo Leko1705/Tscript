@@ -1,5 +1,3 @@
-module containers;
-
 var a = [];
 for var i in 0:500 do {
     a = [i];

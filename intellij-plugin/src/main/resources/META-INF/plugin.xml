@@ -13,9 +13,10 @@
       <li>Gutter icons for sub classes, overriding and overridden methods and recursive calls</li>
       <li>Structure view, breadcrumbs, folding, parameter info and quick documentation</li>
       <li>Code formatter with configurable code style, commenter, brace matching, live templates</li>
-      <li>Inspections: unresolved references, unused variables, missing module declarations</li>
+      <li>Inspections: unresolved references, unused variables, file names that are no module name, leftover module declarations (with quick fixes)</li>
       <li>Highlighting for the readable bytecode (<code>.tscripti</code>)</li>
       <li>Support for project files (<code>tscript.toml</code>) and a run configuration with a bundled Tscript runtime</li>
+      <li>New Tscript files and packages (a folder with an <code>__init__.tscript</code>) can be created; modules are named after their path in <code>src</code>, like the runtime does; package folders get the package icon</li>
       <li>A New Project wizard; the Tscript Development Kit (<code>std</code>) is bundled and shown under External Libraries</li>
       <li>Block comments are documentation: rendered as markdown in place and in the quick documentation</li>
       <li>Debugger: line breakpoints with conditions, stepping, pause, stop on uncaught errors, variables, watches and evaluation</li>
@@ -36,6 +37,7 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <!-- Tscript language -->
+        <iconProvider implementation="com.tscript.intellij.lang.TscriptPackageIconProvider" order="first"/>
         <fileType name="Tscript" implementationClass="com.tscript.intellij.lang.TscriptFileType" fieldName="INSTANCE"
                   language="Tscript" extensions="tscript"/>
         <lang.parserDefinition language="Tscript" implementationClass="com.tscript.intellij.parser.TscriptParserDefinition"/>
@@ -89,7 +91,7 @@
                          displayName="Statement after return, throw, break or continue"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnreachableStatementInspection"/>
-        <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="Missing module declaration"
+        <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="File name is no module name"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>
 
@@ -151,6 +153,9 @@
     <actions>
         <action id="Tscript.NewFile" class="com.tscript.intellij.actions.CreateTscriptFileAction">
             <add-to-group group-id="NewGroup" anchor="before" relative-to-action="NewFromTemplate"/>
+        </action>
+        <action id="Tscript.NewPackage" class="com.tscript.intellij.actions.CreateTscriptPackageAction">
+            <add-to-group group-id="NewGroup" anchor="after" relative-to-action="Tscript.NewFile"/>
         </action>
         <action id="Tscript.ToggleWebMode" class="com.tscript.intellij.web.ToggleWebTscriptModeAction"
                 text="web-tscript Mode"

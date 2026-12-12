@@ -68,7 +68,7 @@ roots = ["precompiled"]         # further directories with compiled modules (opt
 |                  | `src`         | The source directories. All `.tscript` files in them (with subdirectories) are compiled.                                          |
 |                  | `natives`     | Jars with `NativeModule` services: the natives of the project (see [native functions](writing_native_functions.md)).             |
 | `[dependencies]` | `<name>`      | `"1.2"` or `{ version = "1.2" }`: an installed package (`TSCRIPT_HOME/packages`, `TSCRIPT_PATH` or a builtin module). `{ path = "../mylib" }`: a project in a directory, compiled with this one. |
-| `[run]`          | `main`        | The module to run: the name declared with `module <name>;`, else the file name (`main.tscript` is module `main`). A library has none. |
+| `[run]`          | `main`        | The module to run: its path in `src` (`src/main.tscript` is `main`, `src/games/tetris.tscript` is `games.tetris`). A library has none. |
 |                  | `jit`         | Enables or disables the [JIT compiler](../docs/jit_compiler.md).                                                                  |
 | `[build]`        | `out`         | The directory of the compiled modules.                                                                                            |
 |                  | `inspection`  | The directory of the inspection files, the bytecode in a readable format.                                                          |
@@ -99,8 +99,17 @@ A dependency with a version must be installed: its module or package is looked u
 manager will install them (`tscript install`) and check the versions; it keeps the project files
 of the installed packages in `TSCRIPT_HOME/packages/.installed/<name>/tscript.toml`.
 
-Compiled files are stored flat in the output directory (named after the source file), so
-source files in different directories must have different file names.
+#### Module names
+
+A module is named after its path in a source directory, as in the
+[library roots](library_roots.md): `src/games/tetris.tscript` is `games.tetris`, and a folder with
+an `__init__.tscript` is a package (`src/games/__init__.tscript` is `games`). There is no
+`module` declaration (a `module x;` line is a compile error). The source directory of a
+dependency of a path is its `src` (or, for a package folder without `tscript.toml`, the folder
+itself). A file whose path is no module name (e.g. `src/my-folder/x.tscript`) is named after the file.
+
+Compiled files are stored flat in the output directory, named after their module
+(`out/games.tetris.tscriptc`).
 
 Compile errors are reported without Java stack traces, e.g.
 ```

@@ -130,8 +130,8 @@ print(sqrt(16) + sq(2) + s(3));</pre>
 
 <section id="Modules, imports and include">
 <h2>Modules, imports and include</h2>
-<pre>module utils;                      # optional: else the file name is the module name
-import utils;                      # utils.hello()
+<pre>import utils;                      # the module of utils.tscript (src/games/tetris.tscript is games.tetris)
+import games.tetris;                      # utils.hello()
 import utils.hello;                # hello()
 from utils import hello;
 include "lib/helpers.tscript";     # inserts the declarations of another file</pre>

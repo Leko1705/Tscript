@@ -35,9 +35,8 @@ public class TscriptCompiler implements Compiler {
             check(tree);
 
             CompiledFile lower = Generator.generate(tree);
-            String declaredModule = lower.getModuleName();
+            applyModuleName(lower, args);
             applySourceFile(lower, args);
-            applyLibraryModule(lower, declaredModule, args);
             Target target = new TscriptBytecode(out);
             target.write(lower);
         }
@@ -71,8 +70,8 @@ public class TscriptCompiler implements Compiler {
     }
 
     /**
-     * Stores the source file ({@code --source}) and, if the file has no {@code module}
-     * declaration, names the module after the file.
+     * Stores the source file ({@code --source}) and, if the module has no name yet (no
+     * {@code --module-name}), names it after the file.
      */
     static void applySourceFile(CompiledFile file, String[] args) {
         String source = sourceFile(args);
@@ -85,33 +84,29 @@ public class TscriptCompiler implements Compiler {
     }
 
     /**
-     * The name a module of a library root must have ({@code --library-module <name>}): its
-     * path in the root, e.g. {@code regex/foo.tscript} is module {@code regex.foo}.
+     * The name the location of a source file gives its module ({@code --module-name <name>}): its path in the source
+     * directory or library root, e.g. {@code src/games/tetris.tscript} is {@code games.tetris}.
+     * {@code --library-module <name>} is the same (the name of a module of a library root).
      */
-    static String libraryModule(String[] args) {
+    static String moduleNameArgument(String[] args) {
         if (args == null) return null;
         for (int i = 0; i + 1 < args.length; i++) {
-            if (args[i].equals("--library-module")) return args[i + 1];
+            if (args[i].equals("--module-name") || args[i].equals("--library-module")) return args[i + 1];
         }
         return null;
     }
 
     /**
-     * Names a module of a library root after its path, or checks that its {@code module}
-     * declaration agrees with the path.
+     * Names the module after its location ({@code --module-name}); without one, {@link #applySourceFile} names it after
+     * the file.
      */
-    static void applyLibraryModule(CompiledFile file, String declared, String[] args) {
-        String expected = libraryModule(args);
-        if (expected == null) return;
-        if (declared != null && !declared.isEmpty() && !declared.equals(expected)) {
-            throw new CompileException("the module is declared as '" + declared + "' but its location in the library makes it module '"
-                    + expected + "'; declare it as 'module " + expected + ";'", new Location(0, 0, 1), Phase.CHECKING, sourceFile(args));
-        }
-        file.setModuleName(expected);
+    static void applyModuleName(CompiledFile file, String[] args) {
+        String name = moduleNameArgument(args);
+        if (name != null && !name.isEmpty()) file.setModuleName(name);
     }
 
     /**
-     * The name of the module of a source file without a {@code module} declaration: the file
+     * The name of the module of a source file that is in no source directory: the file
      * name without its extension ({@code src/main.tscript} is module {@code main}), or
      * {@code null} if that is no valid identifier (letters and '_', no keyword).
      */

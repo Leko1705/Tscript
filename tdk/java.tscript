@@ -1,0 +1,15 @@
+
+# Loads the Java class with the given fully qualified name. Calling the
+# class creates a Java object; its public methods and fields can be used
+# like members of Tscript objects.
+native function loadClass(name);
+
+# Releases a class loaded by loadClass (the class itself or its name).
+native function dropClass(dropped);
+
+# Checks whether the value is a Java class loaded by loadClass.
+native function isJavaType(type);
+
+# Returns the Java String object of the string (values of other types are
+# converted to strings first), e.g. toJavaString("abc").matches("a.*").
+native function toJavaString(str);

@@ -91,7 +91,7 @@ public class ProjectTomlTest {
     public void allSettings() throws Exception {
         Path app = workspace.resolve("app");
         write(app, "code/a/main.tscript", "print(1);\n");
-        write(app, "more/b.tscript", "module b;\nfunction two() { return 2; }\n");
+        write(app, "more/b.tscript", "function two() { return 2; }\n");
         Path toml = write(app, "tscript.toml", """
                 [package]
                 src = ["code/a", "more"]
@@ -131,10 +131,10 @@ public class ProjectTomlTest {
     public void pathDependencies() throws Exception {
         // app -> mylib -> base (transitive); the [run] and [build] of mylib are ignored
         Path base = workspace.resolve("base");
-        write(base, "src/base.tscript", "module base;\nfunction one() { return 1; }\n");
+        write(base, "src/base.tscript", "function one() { return 1; }\n");
         write(base, "tscript.toml", "[package]\nname = \"base\"\n");
         Path mylib = workspace.resolve("mylib");
-        write(mylib, "src/mylib.tscript", "module mylib;\nimport base;\nfunction two() { return base.one() + 1; }\n");
+        write(mylib, "src/mylib.tscript", "import base;\nfunction two() { return base.one() + 1; }\n");
         write(mylib, "tscript.toml", """
                 [package]
                 name = "mylib"
@@ -179,7 +179,7 @@ public class ProjectTomlTest {
         Path b = workspace.resolve("b");
         write(a, "src/main.tscript", "import b;\nprint(b.x());\n");
         write(a, "tscript.toml", "[package]\nname = \"a\"\n[dependencies]\nb = { path = \"../b\" }\n[run]\nmain = \"main\"\n");
-        write(b, "src/b.tscript", "module b;\nfunction x() { return \"b\"; }\n");
+        write(b, "src/b.tscript", "function x() { return \"b\"; }\n");
         write(b, "tscript.toml", "[package]\nname = \"b\"\n[dependencies]\na = { path = \"../a\" }\n");
         Assertions.assertEquals("b\nexit code: 0\n", run(a));
     }
@@ -187,7 +187,7 @@ public class ProjectTomlTest {
     @Test
     public void pathDependencyWithoutProjectFile() throws Exception {
         Path folder = workspace.resolve("helpers");
-        write(folder, "helpers.tscript", "module helpers;\nfunction h() { return \"h\"; }\n");
+        write(folder, "helpers.tscript", "function h() { return \"h\"; }\n");
         Path app = workspace.resolve("app");
         write(app, "src/main.tscript", "import helpers;\nprint(helpers.h());\n");
         write(app, "tscript.toml", "[dependencies]\nhelpers = { path = \"../helpers\" }\n[run]\nmain = \"main\"\n");

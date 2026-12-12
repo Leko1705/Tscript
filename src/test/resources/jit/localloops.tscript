@@ -1,5 +1,3 @@
-module localloops;
-
 function countUp(n) {
     var i = 0;
     var acc = 0.0;

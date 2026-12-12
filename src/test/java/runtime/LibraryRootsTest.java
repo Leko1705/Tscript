@@ -70,8 +70,8 @@ public class LibraryRootsTest {
 
     @Test
     public void packagesAndTheirModules() throws Exception {
-        write(path, "regex/__init__.tscript", "module regex;\nfunction name() { return \"regex\"; }\n");
-        write(path, "regex/foo.tscript", "module regex.foo;\nfunction name() { return \"regex.foo\"; }\n");
+        write(path, "regex/__init__.tscript", "function name() { return \"regex\"; }\n");
+        write(path, "regex/foo.tscript", "function name() { return \"regex.foo\"; }\n");
         write(path, "regex/re/bar.tscript", "function name() { return \"regex.re.bar\"; }\n");
         Assertions.assertEquals("regex\nregex.foo\nregex.re.bar\nregex.foo\nexit code: 0\n", run("""
                 import regex;
@@ -192,10 +192,10 @@ public class LibraryRootsTest {
     }
 
     @Test
-    public void moduleDeclarationMustMatchTheLocation() throws Exception {
-        write(path, "regex/foo.tscript", "module foo;\nfunction a() {}\n");
+    public void moduleDeclarationIsACompileError() throws Exception {
+        write(path, "regex/foo.tscript", "module regex.foo;\nfunction a() {}\n");
         String output = run("import regex.foo;\n");
-        Assertions.assertTrue(output.contains("declared as 'foo'") && output.contains("module regex.foo;"), output);
+        Assertions.assertTrue(output.contains("module declarations were removed") && output.contains("foo.tscript"), output);
         Assertions.assertTrue(output.endsWith("exit code: 1\n"), output);
     }
 

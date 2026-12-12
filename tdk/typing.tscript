@@ -1,0 +1,8 @@
+
+
+# Throws an exception if the value got is not of the type expected.
+function requireType(got, expected) {
+    if Type(got) != expected then {
+        throw "type mismatch -> expected " + expected + " but got " + Type(got);
+    }
+}
