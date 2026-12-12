@@ -31,6 +31,12 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
         user.stackShrinks();
         Symbol sym = node.sym;
 
+        if (sym.kind == Symbol.Kind.CLOSURE){
+            // a captured value is a member of the lambda: assigned values persist between calls
+            func.getInstructions().add(new StoreInternal(sym.address));
+            return null;
+        }
+
         if (sym.owner == null || sym.owner.kind == Scope.Kind.GLOBAL){
             func.getInstructions().add(new StoreGlobal(sym.address));
             return null;

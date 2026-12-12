@@ -827,7 +827,13 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             return null;
         }
 
-        if (node.sym.kind == Symbol.Kind.UNKNOWN || node.sym.kind == Symbol.Kind.CLOSURE){
+        if (node.sym.kind == Symbol.Kind.CLOSURE){
+            // the captured values are the members of the lambda, which is its own owner (this)
+            func.getInstructions().add(new LoadInternal(addr));
+            return null;
+        }
+
+        if (node.sym.kind == Symbol.Kind.UNKNOWN){
             func.getInstructions().add(new LoadName(PoolPutter.putUtf8(context, node.name)));
             return null;
         }

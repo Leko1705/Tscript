@@ -1,0 +1,16 @@
+# captured values of lambdas are members of the lambda (LOAD_INTERNAL / STORE_INTERNAL)
+var step = 7;
+var sum = function[step, total = 0](n) {
+    for var i in 0:n do total += i % step;
+    return total;
+};
+for var r in 0:5 do print(sum(20000));
+var counter = function[count = 0, scale = 2]() { count += scale; return count; };
+var last = 0;
+for var i in 0:50000 do last = counter();
+print(last);
+var makers = [];
+for var k in 0:4 do makers.push(function[k, hits = 0](x) { hits += 1; return x * k + hits; });
+var acc = 0;
+for var i in 0:40000 do acc += makers[i % 4](i);
+print(acc);
