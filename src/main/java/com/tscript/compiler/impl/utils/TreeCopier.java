@@ -36,6 +36,12 @@ public class TreeCopier extends TCTreeScanner<Void, TCTree> {
 
     @Override
     public TCAssignTree visitAssign(TCAssignTree node, Void unused) {
+        if (node.operation != null)
+            return F.CompoundAssignTree(
+                    node.getLocation(),
+                    copy(node.left),
+                    copy(node.right),
+                    node.operation);
         return F.AssignTree(
                 node.getLocation(),
                 copy(node.left),

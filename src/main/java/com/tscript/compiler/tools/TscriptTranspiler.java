@@ -101,69 +101,87 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitAssign(AssignTree node, StringBuilder stringBuilder) {
+        Operation operation = node.getOperationType();
         scan(node.getLeftOperand(), stringBuilder);
-        stringBuilder.append(" = ");
-        scan(node.getRightOperand(), stringBuilder);
+        if (operation == null) {
+            stringBuilder.append(" = ");
+            scan(node.getRightOperand(), stringBuilder);
+        }
+        else if (webVersion && isShift(operation)) {
+            // the web version has no shift operators (and so no shift assignments): x = x << n
+            // (unlike in this implementation, the parts of the target are evaluated twice)
+            stringBuilder.append(" = ");
+            writeOperation(operation, node.getLeftOperand(), node.getRightOperand(), stringBuilder);
+        }
+        else {
+            stringBuilder.append(" ").append(operation.encoding).append("= ");
+            scan(node.getRightOperand(), stringBuilder);
+        }
         return null;
+    }
+
+    private static boolean isShift(Operation operation) {
+        return operation == Operation.SHIFT_AL || operation == Operation.SHIFT_AR || operation == Operation.SHIFT_LR;
     }
 
     @Override
     public Void visitBinaryOperation(BinaryOperationTree node, StringBuilder stringBuilder) {
+        writeOperation(node.getOperationType(), node.getLeftOperand(), node.getRightOperand(), stringBuilder);
+        return null;
+    }
 
+    private void writeOperation(Operation operation, ExpressionTree left, ExpressionTree right, StringBuilder stringBuilder) {
         stringBuilder.append("(");
 
-        switch (node.getOperationType()){
+        switch (operation){
             case SHIFT_AR -> {
                 if (webVersion) {
-                    scan(node.getLeftOperand(), stringBuilder);
+                    scan(left, stringBuilder);
                     stringBuilder.append(" // (2^");
-                    scan(node.getRightOperand(), stringBuilder);
+                    scan(right, stringBuilder);
                     stringBuilder.append(")");
                 }
                 else {
-                    scan(node.getLeftOperand(), stringBuilder);
-                    stringBuilder.append(" ").append(node.getOperationType().encoding).append(" ");
-                    scan(node.getRightOperand(), stringBuilder);
+                    scan(left, stringBuilder);
+                    stringBuilder.append(" ").append(operation.encoding).append(" ");
+                    scan(right, stringBuilder);
                 }
             }
             case SHIFT_LR -> {
                 if (webVersion) {
                     usesUnsignedShift = true;
                     stringBuilder.append(WEB_UNSIGNED_SHIFT).append("(");
-                    scan(node.getLeftOperand(), stringBuilder);
+                    scan(left, stringBuilder);
                     stringBuilder.append(", ");
-                    scan(node.getRightOperand(), stringBuilder);
+                    scan(right, stringBuilder);
                     stringBuilder.append(")");
                 }
                 else {
-                    scan(node.getLeftOperand(), stringBuilder);
-                    stringBuilder.append(" ").append(node.getOperationType().encoding).append(" ");
-                    scan(node.getRightOperand(), stringBuilder);
+                    scan(left, stringBuilder);
+                    stringBuilder.append(" ").append(operation.encoding).append(" ");
+                    scan(right, stringBuilder);
                 }
             }
             case SHIFT_AL -> {
                 if (webVersion) {
-                    scan(node.getLeftOperand(), stringBuilder);
+                    scan(left, stringBuilder);
                     stringBuilder.append(" * (2^");
-                    scan(node.getRightOperand(), stringBuilder);
+                    scan(right, stringBuilder);
                     stringBuilder.append(")");
                 }
                 else {
-                    scan(node.getLeftOperand(), stringBuilder);
-                    stringBuilder.append(" ").append(node.getOperationType().encoding).append(" ");
-                    scan(node.getRightOperand(), stringBuilder);
+                    scan(left, stringBuilder);
+                    stringBuilder.append(" ").append(operation.encoding).append(" ");
+                    scan(right, stringBuilder);
                 }
             }
             default -> {
-                scan(node.getLeftOperand(), stringBuilder);
-                stringBuilder.append(" ").append(node.getOperationType().encoding).append(" ");
-                scan(node.getRightOperand(), stringBuilder);
+                scan(left, stringBuilder);
+                stringBuilder.append(" ").append(operation.encoding).append(" ");
+                scan(right, stringBuilder);
             }
         }
-
-
         stringBuilder.append(")");
-        return null;
     }
 
     @Override

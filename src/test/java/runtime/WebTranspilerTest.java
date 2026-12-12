@@ -55,4 +55,18 @@ public class WebTranspilerTest {
                 }
                 """);
     }
+
+    @Test
+    public void compoundAssignmentsStayCompound() throws IOException {
+        String web = toWeb("var a = [1]; a[0] += 2; a[0] ^= 2;");
+        Assertions.assertTrue(web.contains("a[0] += 2") && web.contains("a[0] ^= 2"), web);
+        assertSameOutput("""
+                var a = [10, 20];
+                function f(x) { print(x); return x; }
+                a[f(1)] += f(5);
+                a[f(0)] //= 3;
+                print(a);
+                var x = 5; x <<= 2; print(x); x >>= 1; print(x); x >>>= 1; print(x);
+                """);
+    }
 }

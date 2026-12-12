@@ -9,8 +9,8 @@ import java.util.Map;
 /** Operands are evaluated from left to right, like in JavaScript (and so the web version). */
 public class EvaluationOrderTest {
 
-    private static void assertPrints(String expected, String program) throws IOException {
-        String output = TestProjects.run(Map.of("main.tscript", program));
+    private static void assertPrints(String expected, String program, String... toml) throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", program), toml);
         Assertions.assertEquals(expected + "exit code: 0\n", output);
     }
 
@@ -113,5 +113,136 @@ public class EvaluationOrderTest {
                 for var i in 0:100000 do { slots[i % 2] = i; sum += slots[(i + 1) % 2]; }
                 print([sum, slots]);
                 """);
+    }
+
+    @Test
+    public void theTargetOfACompoundAssignmentIsEvaluatedOnce() throws IOException {
+        assertPrints("""
+                1
+                5
+                [10,25]
+                obj
+                1
+                2
+                obj
+                0
+                [11,25]
+                obj
+                2
+                m
+                1
+                0
+                3
+                [[1,2],[6,4]]
+                obj
+                k
+                b
+                {k:ab}
+                5
+                0
+                [8,8]
+                """, """
+
+                var a = [10, 20];
+                function f(x) { print(x); return x; }
+                a[f(1)] += f(5);
+                print(a);
+                class O { public: var field = 1; var items = [10, 25]; }
+                var o = O();
+                function g(x) { print("obj"); return x; }
+                g(o).field += f(1);
+                print(o.field);
+                g(o).items[f(0)] += 1;
+                print(o.items);
+                g(o).field *= 3;
+                print(o.field // 3);
+                var m = [[1, 2], [3, 4]];
+                function h(x) { if x == m then print("m"); else print(x); return x; }
+                h(m)[h(1)][h(0)] += f(3);
+                print(m);
+                o.items = {"k": "a"};
+                g(o).items[f("k")] += f("b");
+                print(o.items);
+                var n = [3, 8];
+                for var i in 0:5 do n[0] += 1;
+                print(n[0] - 3);
+                n[f(0)] = n[1];
+                print(n);
+                """);
+    }
+
+    @Test
+    public void compoundAssignmentsToVariablesAndMembers() throws IOException {
+        assertPrints("""
+                2
+                8
+                2
+                4
+                3
+                24
+                3
+                8
+                ab
+                """, """
+
+                var x = 3;
+                x -= 1; print(x);
+                x ^= 3; print(x);
+                x //= 3; x %= 3; print(x);
+                x <<= 1; print(x);
+                x >>>= 1; x += 1; x >>= 0; print(x);
+                class P { public: var v = 1; }
+                class C : P { public: static var s = 2;
+                    function run() { v += 1; this.v += 10; super.v *= 2; return v; }
+                    function stat() { s += 1; return s; } }
+                var c = C();
+                print(c.run());
+                print(c.stat());
+                C.s += 5; print(C.s);
+                var str = "a"; str += "b"; print(str);
+                """);
+    }
+
+    @Test
+    public void compoundAssignmentErrorsReportTheTarget() throws IOException {
+        String output = TestProjects.run(Map.of("main.tscript", """
+                var a = [1];
+                a[0] += true;
+                """));
+        Assertions.assertTrue(output.contains("can not add Integer and Boolean"), output);
+        Assertions.assertTrue(output.contains("line: 2"), output);
+        output = TestProjects.run(Map.of("main.tscript", """
+                var a = [1];
+
+                a[5] += 1;
+                """));
+        Assertions.assertTrue(output.contains("line: 3"), output);
+        Assertions.assertFalse(output.endsWith("exit code: 0\n"), output);
+    }
+
+    @Test
+    public void compoundAssignmentsInHotLoops() throws IOException {
+        String program = """
+
+                var calls = 0;
+                function f(x) { calls += 1; return x; }
+                class Box { public: var value = 0; var slots = [0, 0, 0]; }
+                var box = Box();
+                var counts = [0, 0, 0];
+                var d = {"a": 0};
+                for var i in 0:200000 do {
+                    counts[f(i % 3)] += f(1);
+                    f(box).value += i % 7;
+                    f(box).slots[i % 3] -= 2;
+                    d["a"] += 1;
+                    var local = i; local *= 2; local //= 2;
+                    if local != i then print("wrong");
+                }
+                print(counts);
+                print([box.value, box.slots, d["a"], calls]);
+                """;
+        String expected = "[66667,66667,66666]\n[599994,[-133334,-133334,-133332],200000,800000]\n";
+        assertPrints(expected, program);
+        assertPrints(expected, program, "jit = true");
     }
 }

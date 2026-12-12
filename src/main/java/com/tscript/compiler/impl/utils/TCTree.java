@@ -118,8 +118,21 @@ public abstract class TCTree implements Tree {
 
     public static class TCAssignTree extends TCBinaryTree implements AssignTree {
 
+        /** The operation of a compound assignment, null for a plain assignment. */
+        public final Operation operation;
+
         public TCAssignTree(Location location, TCExpressionTree left, TCExpressionTree right) {
+            this(location, left, right, null);
+        }
+
+        public TCAssignTree(Location location, TCExpressionTree left, TCExpressionTree right, Operation operation) {
             super(location, left, right);
+            this.operation = operation;
+        }
+
+        @Override
+        public Operation getOperationType() {
+            return operation;
         }
 
         @Override
@@ -1344,6 +1357,11 @@ public abstract class TCTree implements Tree {
         TCAssignTree AssignTree(Location location,
                               TCExpressionTree assigned,
                               TCExpressionTree value);
+
+        TCAssignTree CompoundAssignTree(Location location,
+                                        TCExpressionTree assigned,
+                                        TCExpressionTree value,
+                                        Operation operation);
 
         TCBinaryOperationTree BinaryOperationTree(Location location,
                                                 TCExpressionTree left,

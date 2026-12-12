@@ -1,0 +1,28 @@
+# compound assignments evaluate the parts of their target once (DUP2 and SWAP in traces)
+var calls = 0;
+function f(x) { calls += 1; return x; }
+class Box { public: var value = 0; var slots = [0, 0, 0]; }
+function work(box, counts, n) {
+    for var i in 0:n do {
+        counts[f(i % 3)] += f(i);
+        f(box).value += i % 7;
+        f(box).slots[i % 3] -= i % 5;
+        var local = i;
+        local *= 3;
+        local //= 3;
+        if local != i then print("wrong at " + i);
+    }
+}
+var box = Box();
+var counts = [0, 0, 0];
+for var round in 0:20 do work(box, counts, 2000);
+print(counts);
+print(box.value);
+print(box.slots);
+print(calls);
+var d = {"a": 1.5};
+for var i in 0:30000 do d["a"] += 0.5;
+print(d);
+var s = [""];
+for var i in 0:300 do s[0] += "x";
+print(s[0].size());
