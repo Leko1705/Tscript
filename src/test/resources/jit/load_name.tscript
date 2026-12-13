@@ -1,0 +1,79 @@
+# names imported by use directives are looked up at runtime (LOAD_NAME)
+
+# a use on the top level: the names of the module (also seen by functions)
+function hyp(a, b) { return sqrt(a * a + b * b); }
+use namespace math;
+
+var total = 0;
+for var i in 0:20000 do total += floor(sqrt(i));
+print(total);
+
+var h = 0;
+for var i in 0:5000 do h += hyp(3, 4);
+print(h);
+
+# a use inside a function: the names of the frame
+namespace N {
+    function twice(x) { return 2 * x; }
+    function inc(x) { return x + 1; }
+}
+
+function local(n) {
+    use namespace N;
+    var s = 0;
+    for var i in 0:n do s += twice(i) + inc(i) + abs(-1);
+    return s;
+}
+print(local(10000));
+for var k in 0:30 do total += local(100);
+print(total);
+
+# a use of a value that is only known at runtime
+class Counter {
+public:
+    var count = 0;
+    function step(by) { count += by; return count; }
+}
+
+function useObject(c, n) {
+    use c.step;
+    var last = 0;
+    for var i in 0:n do last = step(2);
+    return last;
+}
+print(useObject(Counter(), 10000));
+print(useObject(Counter(), 7));
+
+# a member of the module and builtins in the same loops
+var g = 3;
+function mixed(n) {
+    var s = 0;
+    for var i in 0:n do s += g + pow(2, 3) + Integer(2.7);
+    return s;
+}
+print(mixed(5000));
+
+# the binding of a name changes between iterations: the first iterations find a builtin,
+# then a use imports a name that hides it
+function changing(n) {
+    var s = 0;
+    for var i in 0:n do {
+        if i == n // 2 then { use N.inc as Integer; }
+        s += Integer(3.5);
+    }
+    return s;
+}
+print(changing(4000));
+print(changing(10));
+
+# a name that can not be found is reported the same way
+function missing(n) {
+    use namespace N;
+    var s = 0;
+    for var i in 0:n do {
+        if i < n - 1 then s += twice(i);
+        else s += nowhere(i);
+    }
+    return s;
+}
+print(missing(3000));

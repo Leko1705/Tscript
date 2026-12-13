@@ -114,4 +114,8 @@ public interface IRValueVisitor<P, R> {
 
     R visitFunctionOwner(FunctionOwner node, P p);
 
+    R visitLoadName(LoadName node, P p);
+
+    R visitNameBindingsHold(NameBindingsHold node, P p);
+
 }

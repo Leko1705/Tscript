@@ -1450,6 +1450,27 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
     }
 
     @Override
+    public Void visitLoadName(LoadName node, Void unused) {
+        loadThreadAndFrame();
+        pushInt(siteOf(node));
+        load(node.getOwner(), Repr.OBJ);
+        mv.visitLdcInsn(node.name);
+        pushInt(node.moduleId);
+        mv.visitInsn(node.rootFrame ? ICONST_1 : ICONST_0);
+        callUtils("loadName", "(" + THREAD_DESC + FRAME_DESC + "I" + TOBJECT_DESC + "Ljava/lang/String;IZ)" + TOBJECT_DESC);
+        return null;
+    }
+
+    @Override
+    public Void visitNameBindingsHold(NameBindingsHold node, Void unused) {
+        mv.visitVarInsn(ALOAD, FRAME_SLOT);
+        pushInt(node.version);
+        mv.visitInsn(node.checkFrameNames ? ICONST_1 : ICONST_0);
+        callUtils("nameBindingsHold", "(" + FRAME_DESC + "IZ)Z");
+        return null;
+    }
+
+    @Override
     public Void visitNewObject(NewObject node, Void unused) {
         pushInt(node.typeId);
         callUtils("newInstance", "(I)" + TOBJECT_DESC);

@@ -348,6 +348,16 @@ public class Typing {
         public IRType visitIsIdentical(IsIdentical node, Void unused) {
             return BOOL;
         }
+
+        @Override
+        public IRType visitLoadName(LoadName node, Void unused) {
+            return UNKNOWN;
+        }
+
+        @Override
+        public IRType visitNameBindingsHold(NameBindingsHold node, Void unused) {
+            return BOOL;
+        }
     }
 
 }
