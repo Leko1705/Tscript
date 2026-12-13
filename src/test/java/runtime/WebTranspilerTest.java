@@ -69,4 +69,58 @@ public class WebTranspilerTest {
                 var x = 5; x <<= 2; print(x); x >>= 1; print(x); x >>>= 1; print(x);
                 """);
     }
+
+    @Test
+    public void shiftAssignmentsEvaluateTheirTargetOnce() throws IOException {
+        String program = """
+                var calls = [];
+                function f(x) { calls.push(x); return x; }
+                class O { public: var field = -64; var items = [256, -256]; }
+                var o = O();
+                var a = [40, -40, -9];
+                a[f(0)] <<= f(2);
+                a[f(1)] >>= 3;
+                a[f(2)] >>>= 28;
+                f(o).field >>>= 1;
+                f(o).items[f(1)] >>= 4;
+                f(f(o).items)[0] <<= 1;
+                print(a); print(o.field); print(o.items); print(calls);
+                var x = -1; x >>>= 31; print(x);
+                class C { public: var v = -2; function g() { v >>>= 30; this.v <<= 2; return v; } }
+                print(C().g());
+                if a[0] > 0 then a[f(0)] >>>= 1;
+                print(a[0]);
+                """;
+        String web = toWeb(program);
+        Assertions.assertFalse(web.contains("<<") || web.contains(">>"), web);
+        assertSameOutput(program);
+    }
+
+    @Test
+    public void membersKeepTheirVisibilityAndStatic() throws IOException {
+        assertSameOutput("""
+                class A {
+                public:
+                    var x = 1, y = 2;
+                    static var count = 0;
+                    static function make() { count += 1; return A(); }
+                    function sum() { return x + y + hidden(); }
+                private:
+                    var secret = 3;
+                    function hidden() { return secret; }
+                }
+                var a = A.make(); A.make();
+                print(a.sum()); print(A.count); print(a.x);
+                """);
+    }
+
+    @Test
+    public void namespacesKeepTheirStatements() throws IOException {
+        assertSameOutput("""
+                namespace N { var a = 1; for var i in 0:3 do a += i; print(a); function f() { return a; } }
+                print(N.f());
+                class A { public: class B { public: var v = 2; } namespace M { var w = 3; } }
+                print(A.B().v + A.M.w);
+                """);
+    }
 }

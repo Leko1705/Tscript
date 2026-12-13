@@ -6,7 +6,10 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.Map;
 
-/** Operands are evaluated from left to right, like in JavaScript (and so the web version). */
+/**
+ * Operands are evaluated from left to right, as in the reference implementation (the web version);
+ * an assignment evaluates its value before its target.
+ */
 public class EvaluationOrderTest {
 
     private static void assertPrints(String expected, String program, String... toml) throws IOException {
@@ -55,23 +58,24 @@ public class EvaluationOrderTest {
     }
 
     @Test
-    public void theContainerIsEvaluatedBeforeTheKeyAndTheValue() throws IOException {
+    public void theValueIsEvaluatedBeforeTheContainerAndTheKey() throws IOException {
+        // reading: the container before the key; assigning: the value first (as in the reference)
         assertPrints("""
                 a
                 1
                 20
+                7
                 a
                 0
-                7
                 [7,20]
+                9
                 m
                 1
                 0
-                9
                 [[1,2],[9,4]]
+                1
                 5
                 0
-                1
                 Integer is not writeable
                 """, """
 
@@ -118,25 +122,25 @@ public class EvaluationOrderTest {
     @Test
     public void theTargetOfACompoundAssignmentIsEvaluatedOnce() throws IOException {
         assertPrints("""
-                1
                 5
-                [10,25]
-                obj
                 1
+                [10,25]
+                1
+                obj
                 2
                 obj
                 0
                 [11,25]
                 obj
                 2
+                3
                 m
                 1
                 0
-                3
                 [[1,2],[6,4]]
+                b
                 obj
                 k
-                b
                 {k:ab}
                 5
                 0
@@ -242,6 +246,36 @@ public class EvaluationOrderTest {
                 print([box.value, box.slots, d["a"], calls]);
                 """;
         String expected = "[66667,66667,66666]\n[599994,[-133334,-133334,-133332],200000,800000]\n";
+        assertPrints(expected, program);
+        assertPrints(expected, program, "jit = true");
+    }
+
+    @Test
+    public void theCalledExpressionIsEvaluatedBeforeTheArguments() throws IOException {
+        // as in the reference implementation
+        String program = """
+                var log = [];
+                function t(x) { log.push(x); return x; }
+                function h(a, b) { log.push("h"); return a; }
+                function getH() { log.push("getH"); return h; }
+                class C { public: var arr; constructor() { arr = [h]; }
+                    function m(a, b) { log.push("m"); return a; } }
+                function obj() { log.push("obj"); return C(); }
+                h(t(1), t(2)); print(log); log = [];
+                getH()(t(1), t(2)); print(log); log = [];
+                obj().m(t(1), t(2)); print(log); log = [];
+                obj().arr[t(0)](t(1), b = t(2)); print(log); log = [];
+                var total = 0;
+                for var i in 0:20000 do total += obj().m(t(i), t(1));
+                print([total, log.size()]);
+                """;
+        String expected = """
+                [1,2,h]
+                [getH,1,2,h]
+                [obj,1,2,m]
+                [obj,0,1,2,h]
+                [199990000,80000]
+                """;
         assertPrints(expected, program);
         assertPrints(expected, program, "jit = true");
     }

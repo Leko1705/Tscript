@@ -1,0 +1,18 @@
+# this.m() is dispatched to the most derived class (DISPATCH_INTERNAL): monomorphic and
+# polymorphic call sites, private methods of subclasses are skipped, super calls stay fixed
+class A { public: var k = 2; function who(i) { return i; } function step(i) { return this.who(i) + k; } }
+class B : A { public: function who(i) { return i * 3 + super.who(i); } }
+class C : B { private: function who(i) { return -1; } }
+class D : B { public: function who(i) { return 7; } }
+var objs = [A(), B(), C(), D()];
+var s = 0;
+for var i in 0:40000 do s += objs[i % 4].step(i);
+print(s);
+var b = B(); var t = 0;
+for var i in 0:40000 do t += b.step(i);
+print(t);
+abstract class Shape { public: abstract function area; function twice() { return this.area() * 2 + area(); } }
+class Sq : Shape { public: var a; constructor(x) { a = x; } function area() { return a * a; } }
+var u = 0;
+for var i in 0:40000 do u += Sq(i % 10).twice();
+print(u);

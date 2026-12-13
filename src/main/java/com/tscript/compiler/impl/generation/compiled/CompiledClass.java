@@ -12,6 +12,11 @@ public interface CompiledClass extends CompiledUnit {
 
     int getSuperIndex();
 
+    /** @return the index of the class this class is declared in, or -1 */
+    default int getEnclosingIndex() {
+        return -1;
+    }
+
     boolean isAbstract();
 
     /** Whether the class is a native class (implemented by a {@code NativeClass} of the runtime). */

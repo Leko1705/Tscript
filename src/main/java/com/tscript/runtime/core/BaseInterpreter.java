@@ -255,11 +255,16 @@ public class BaseInterpreter implements Interpreter {
         String name = getUtf8Constant(b1, b2);
         TObject owner = thread.getFrame().getOwner();
 
-        Type type = owner.getType();
-        while (type != null) {
-            Member member = type.loadMember(name);
-            if (member != null) return member;
-            type = type.getSuperType();
+        // the class of the code, its superclasses, then the classes it is nested in
+        Type cls = owner instanceof Type t ? t : owner.getType();
+        while (cls != null) {
+            Type type = cls;
+            while (type != null) {
+                Member member = type.loadMember(name);
+                if (member != null) return member;
+                type = type.getSuperType();
+            }
+            cls = cls instanceof VirtualType v ? v.getEnclosingType() : null;
         }
 
         thread.reportRuntimeError(InternalRuntimeErrorMessages.canNotFindStaticMember(name));
@@ -296,12 +301,11 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void loadAbstract(byte b1, byte b2) {
+    public void dispatchInternal(byte b1, byte b2) {
         String methodName = getUtf8Constant(b1, b2);
         TObject owner = thread.getFrame().getOwner();
 
-        // the implementation of the most derived class: searched from the complete object upwards
-        Member member = TNIUtils.searchMember(completeObject(owner), methodName);
+        Member member = dispatchedMember(owner, methodName);
 
         if (member == null || member.get() == Null.INSTANCE){
             thread.reportRuntimeError(InternalRuntimeErrorMessages.noSuchAbstractImplementationFound(methodName));
@@ -314,6 +318,24 @@ public class BaseInterpreter implements Interpreter {
         }
 
         thread.push(member.get());
+    }
+
+    /**
+     * The member a method call through 'this' ({@code this.m()}, or {@code m()} for an abstract
+     * method) is dispatched to, like a virtual call in Java: the member of the most derived class,
+     * searched from the complete object upwards. Private members of other classes than the one
+     * of the running method are skipped.
+     * @param owner the owner of the running method (the part of the object of its class)
+     * @return the member or null if there is none
+     */
+    public static Member dispatchedMember(TObject owner, String name) {
+        Type caller = owner.getType();
+        for (TObject part = completeObject(owner); part != null; part = part.getSuper()) {
+            Member member = part.loadMember(name);
+            if (member != null && (member.getVisibility() != Visibility.PRIVATE || part.getType() == caller))
+                return member;
+        }
+        return null;
     }
 
     @Override
@@ -622,7 +644,7 @@ public class BaseInterpreter implements Interpreter {
             }
             TObject value = loadedModule;
             for (int i = length; i < chain.length; i++) {
-                Member member = requireMember(value, chain[i], TNIUtils.searchMember(value, chain[i]), Visibility.PUBLIC);
+                Member member = requireMember(value, chain[i], TNIUtils.searchMember(value, chain[i], Visibility.PUBLIC), Visibility.PUBLIC);
                 if (member == null) return;
                 value = member.get();
             }
@@ -704,7 +726,7 @@ public class BaseInterpreter implements Interpreter {
             }
             while (curr != null){
                 TObject superObj = curr.getSuper();
-                Member member = TNIUtils.searchMember(superObj, name);
+                Member member = TNIUtils.searchMember(superObj, name, Visibility.PROTECTED);
                 if (member != null && member.getVisibility().ordinal() <= Visibility.PROTECTED.ordinal()){
                     thread.push(member.get());
                     return;
@@ -779,11 +801,13 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void swap() {
-        TObject top = thread.pop();
-        TObject below = thread.pop();
-        thread.push(top);
-        thread.push(below);
+    public void rot(byte depth) {
+        VirtualFrame frame = thread.topVirtualFrame();
+        TObject[] stack = frame.stack;
+        int top = frame.sp - 1;
+        TObject moved = stack[top - depth];
+        System.arraycopy(stack, top - depth + 1, stack, top - depth, depth);
+        stack[top] = moved;
     }
 
     @Override
@@ -811,7 +835,7 @@ public class BaseInterpreter implements Interpreter {
 
     private Member loadMemberFromExternal(TObject lookedUp, byte b1, byte b2) {
         String memberName = getUtf8Constant(b1, b2);
-        Member member = TNIUtils.searchMember(lookedUp, memberName);
+        Member member = TNIUtils.searchMember(lookedUp, memberName, Visibility.PUBLIC);
         return requireMember(lookedUp, memberName, member, Visibility.PUBLIC);
     }
 
@@ -819,7 +843,7 @@ public class BaseInterpreter implements Interpreter {
     private Member loadMemberFromSuper(TObject subObject, byte b1, byte b2){
         TObject superObj = subObject.getSuper();
         String memberName = getUtf8Constant(b1, b2);
-        Member member = TNIUtils.searchMember(superObj, memberName);
+        Member member = TNIUtils.searchMember(superObj, memberName, Visibility.PROTECTED);
         return requireMember(superObj, memberName, member, Visibility.PROTECTED);
     }
 

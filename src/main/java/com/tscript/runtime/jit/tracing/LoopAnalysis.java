@@ -38,13 +38,13 @@ public class LoopAnalysis {
             Opcode.PUSH_NULL, Opcode.PUSH_INT, Opcode.PUSH_BOOL, Opcode.LOAD_CONST, Opcode.PUSH_THIS, Opcode.PUSH_OBJECT,
             Opcode.LOAD_BUILTIN, Opcode.POP, Opcode.NEW_LINE, Opcode.LOAD_GLOBAL, Opcode.STORE_GLOBAL,
             Opcode.LOAD_LOCAL, Opcode.STORE_LOCAL, Opcode.LOAD_EXTERNAL, Opcode.STORE_EXTERNAL,
-            Opcode.LOAD_INTERNAL, Opcode.STORE_INTERNAL, Opcode.LOAD_SUPER, Opcode.STORE_SUPER, Opcode.LOAD_VIRTUAL, Opcode.SET_OWNER, Opcode.CALL_SUPER, Opcode.CONTAINER_READ, Opcode.CONTAINER_WRITE,
+            Opcode.LOAD_INTERNAL, Opcode.STORE_INTERNAL, Opcode.LOAD_SUPER, Opcode.STORE_SUPER, Opcode.DISPATCH_INTERNAL, Opcode.LOAD_VIRTUAL, Opcode.SET_OWNER, Opcode.CALL_SUPER, Opcode.CONTAINER_READ, Opcode.CONTAINER_WRITE,
             Opcode.ADD, Opcode.SUB, Opcode.MUL, Opcode.DIV, Opcode.IDIV, Opcode.MOD, Opcode.POW,
             Opcode.AND, Opcode.OR, Opcode.XOR, Opcode.NOT, Opcode.LT, Opcode.GT, Opcode.LEQ, Opcode.GEQ,
             Opcode.SHL, Opcode.SHR, Opcode.USHR, Opcode.EQUALS, Opcode.NOT_EQUALS, Opcode.NEG, Opcode.POS,
             Opcode.GET_TYPE, Opcode.MAKE_ARRAY, Opcode.MAKE_DICT, Opcode.MAKE_RANGE, Opcode.GOTO,
             Opcode.BRANCH_IF_TRUE, Opcode.BRANCH_IF_FALSE, Opcode.CALL_INPLACE, Opcode.RETURN, Opcode.DUP,
-            Opcode.DUP2, Opcode.SWAP);
+            Opcode.DUP2, Opcode.ROT);
 
     /**
      * @return the number of instructions of the function if it may be inlined (it has no loops and

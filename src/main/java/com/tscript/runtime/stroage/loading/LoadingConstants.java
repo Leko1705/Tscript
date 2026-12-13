@@ -9,9 +9,10 @@ public interface LoadingConstants {
      * (natives declare their parameters in Tscript; LOAD_NATIVE indexes the table). Version 8
      * pushes arguments and the items of Array and Dictionary literals from left to right, version
      * 9 the container before the key (and the value) of a container access, version 10 adds
-     * DUP2 and SWAP (compound assignments evaluate their target once).
+     * DUP2 and SWAP (compound assignments evaluate their target once), version 11 replaces SWAP by
+     * ROT (assignments evaluate the value before the target, as in the reference implementation).
      */
-    int MIN_MAJOR_VERSION = 10;
+    int MIN_MAJOR_VERSION = 13;
 
     int
             POOL_TYPE_INT = 0,

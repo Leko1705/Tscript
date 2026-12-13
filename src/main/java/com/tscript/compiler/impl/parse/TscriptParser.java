@@ -166,8 +166,17 @@ public class TscriptParser implements Parser {
                     else if (token.hasTag(CONST)){
                         def = parseVarDec(Modifier.STATIC, Modifier.CONSTANT);
                     }
-                    else {
+                    else if (token.hasTag(CURVED_CLOSED) || token.hasTag(EOF)) {
                         break;
+                    }
+                    else {
+                        // as in the reference implementation, a namespace can contain statements;
+                        // they run (in order with the initializers) when the namespace is initialized
+                        def = parseStatement();
+                        if (def == null) {
+                            token = lexer.peek();
+                            continue;
+                        }
                     }
                 }
                 definitions.add(def);
@@ -268,12 +277,12 @@ public class TscriptParser implements Parser {
                     else defTree = parseFunctionDef(visibility);
                 }
                 else if (token.hasTag(CLASS)){
-                    if (isStatic) defTree = parseClass(visibility, Modifier.STATIC);
-                    else defTree = parseClass(visibility);
+                    // as in the reference implementation, a nested class belongs to the class
+                    // (A.B), not to its instances
+                    defTree = parseClass(visibility, Modifier.STATIC);
                 }
                 else if (token.hasTag(ENUM)){
-                    if (isStatic) defTree = parseEnum(visibility, Modifier.STATIC);
-                    else defTree = parseEnum(visibility);
+                    defTree = parseEnum(visibility, Modifier.STATIC);
                 }
                 else if (token.hasTag(NAMESPACE)){
                     defTree = parseNamespace(visibility, Modifier.STATIC);

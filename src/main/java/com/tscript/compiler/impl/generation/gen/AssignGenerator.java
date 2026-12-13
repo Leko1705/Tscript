@@ -31,6 +31,12 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
         user.stackShrinks();
         Symbol sym = node.sym;
 
+        if (sym.kind == Symbol.Kind.CLOSURE){
+            // a local variable of the call (assigned values are not kept for the next call)
+            func.getInstructions().add(new StoreLocal(sym.address));
+            return null;
+        }
+
         if (sym.owner == null || sym.owner.kind == Scope.Kind.GLOBAL){
             func.getInstructions().add(new StoreGlobal(sym.address));
             return null;
@@ -38,7 +44,11 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
 
         if (node.sym.owner.kind == Scope.Kind.CLASS){
 
-            if (node.sym.isStatic()){
+            if (node.inEnclosingClass) {
+                // found by the runtime in the enclosing classes of the current class
+                func.getInstructions().add(new StoreStatic(PoolPutter.putUtf8(context, node.name)));
+            }
+            else if (node.sym.isStatic()){
                 if (user.handled.modifiers.flags.contains(Modifier.STATIC)){
                     func.getInstructions().add(new StoreInternal(node.sym.address));
                 }

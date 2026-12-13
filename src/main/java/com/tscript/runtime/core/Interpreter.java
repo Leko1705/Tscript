@@ -67,7 +67,7 @@ public interface Interpreter extends Environment {
 
     void containerWrite();
 
-    void loadAbstract(byte b1, byte b2);
+    void dispatchInternal(byte b1, byte b2);
 
     void binaryOperation(Opcode opcode);
 
@@ -130,8 +130,11 @@ public interface Interpreter extends Environment {
     /** Duplicates the top two elements: {@code [a, b] -> [a, b, a, b]} (b on top). */
     void dup2();
 
-    /** Swaps the top two elements. */
-    void swap();
+    /**
+     * Moves the element at the given depth (0 is the top) to the top: {@code ROT 1} swaps the top
+     * two elements, {@code ROT 2} turns {@code [v, c, k]} (k on top) into {@code [c, k, v]}.
+     */
+    void rot(byte depth);
 
     void extend(byte b1, byte b2, byte flags);
 

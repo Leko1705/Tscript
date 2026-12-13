@@ -3,6 +3,7 @@ package com.tscript.compiler.impl.generation.gen;
 import com.tscript.compiler.impl.generation.compiled.CompiledFunction;
 import com.tscript.compiler.impl.generation.compiled.instruction.*;
 import com.tscript.compiler.impl.generation.gen.adapter.LambdaFunction;
+import com.tscript.compiler.impl.generation.gen.adapter.Method;
 import com.tscript.compiler.impl.generation.gen.adapter.NamespaceClass;
 import com.tscript.compiler.impl.generation.gen.adapter.TransformedWhileLoop;
 import com.tscript.compiler.impl.utils.Scope;
@@ -64,6 +65,20 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         this.handled = generated;
     }
 
+    /**
+     * @return the prefix for the names of the functions, lambdas and classes declared in the
+     * generated function: its qualified name, the class for a constructor or static block, and
+     * nothing for the code on the top level of a module
+     */
+    private String childPrefix() {
+        String name = handled.name;
+        if (name.equals("__main__")) return "";
+        for (String suffix : List.of("@constructor", "@static")) {
+            if (name.endsWith(suffix)) return name.substring(0, name.length() - suffix.length());
+        }
+        return name;
+    }
+
     /** A local variable whose scope is not yet closed: its end is not known yet. */
     private record OpenLocal(String name, int slot, int start) {}
 
@@ -102,6 +117,20 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         stackGrows(params.size());
         stackShrinks(params.size());
         scan(params, null);
+        if (handled instanceof LambdaFunction lambda) {
+            // as in the reference implementation, a captured value is a local variable of each
+            // call: it is copied from the lambda (its own owner) once, assignments are not kept
+            for (TCClosureTree closure : lambda.closures) {
+                int addr = closure.sym.address;
+                func.getInstructions().add(new LoadInternal(addr));
+                func.getInstructions().add(new StoreLocal(asLocalAddress(addr)));
+                declareLocal(closure.name, addr);
+            }
+            if (!lambda.closures.isEmpty()) {
+                stackGrows();
+                stackShrinks();
+            }
+        }
         return this;
     }
 
@@ -162,7 +191,10 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         }
         else {
             newLine(node);
-            FunctionGenerator generator = new FunctionGenerator(context, node);
+            // a function in a function is named after both, e.g. outer.inner
+            String prefix = childPrefix();
+            TCFunctionTree named = prefix.isEmpty() ? node : new Method(node, prefix);
+            FunctionGenerator generator = new FunctionGenerator(context, named);
             int index = generator.genParams().genBody().genReturn(null).complete();
             func.getInstructions().add(new LoadVirtual(index));
         }
@@ -189,7 +221,7 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitClass(TCClassTree node, Void unused) {
-        ClassGenerator generator = new ClassGenerator(context, node);
+        ClassGenerator generator = new ClassGenerator(context, node, childPrefix());
         int index = generator.generate();
         func.getInstructions().addAll(GenUtils.genTypeLoading(context, node, index));
         func.getInstructions().add(new StoreLocal(asLocalAddress(node.sym.address)));
@@ -385,7 +417,8 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitLambda(TCLambdaTree node, Void unused) {
 
-        LambdaFunction bridge = new LambdaFunction(node, "Lambda@" + context.getNextLambdaIndex());
+        // e.g. outer.anonymous:12 (the line of the lambda)
+        LambdaFunction bridge = new LambdaFunction(node, context.lambdaName(childPrefix(), node.getLocation().line()));
         FunctionGenerator generator = new FunctionGenerator(context, bridge);
         generator.genParams().genBody().genReturn(null).complete();
 
@@ -427,9 +460,18 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         GenUtils.genCall(context, node.arguments, () -> {
             node.called.accept(this, null);
             newLine(node);
-        }, this);
+        }, this, isConstantCallee(node.called));
 
         return null;
+    }
+
+    /** Whether the called expression is a name that always means the same function or class. */
+    private static boolean isConstantCallee(TCExpressionTree called) {
+        if (!(called instanceof TCVariableTree variable) || variable.sym == null) return false;
+        return switch (variable.sym.kind) {
+            case FUNCTION, CLASS, BUILTIN -> true;
+            default -> false;
+        };
     }
 
     @Override
@@ -469,8 +511,11 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             stackGrows();
             newLine(node);
             String name = node.getMemberName();
-            if (node.sym instanceof Symbol.FunctionSymbol funcSym && funcSym.isAbstract()) {
-                func.getInstructions().add(new LoadAbstract(PoolPutter.putUtf8(context, name)));
+            if (node.sym instanceof Symbol.FunctionSymbol funcSym && !funcSym.isStatic()
+                    && (funcSym.isAbstract() || !funcSym.isPrivate())) {
+                // this.m: the method of the most derived class (an override in a subclass), as in
+                // the reference implementation; a bare m() calls the method of this class
+                func.getInstructions().add(new DispatchInternal(PoolPutter.putUtf8(context, name)));
             }
             else if (node.sym.isStatic()) {
                 func.getInstructions().add(new LoadStatic(PoolPutter.putUtf8(context, name)));
@@ -827,7 +872,13 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             return null;
         }
 
-        if (node.sym.kind == Symbol.Kind.UNKNOWN || node.sym.kind == Symbol.Kind.CLOSURE){
+        if (node.sym.kind == Symbol.Kind.CLOSURE){
+            // copied into the local variable of the same address when the lambda is called
+            func.getInstructions().add(new LoadLocal(addr));
+            return null;
+        }
+
+        if (node.sym.kind == Symbol.Kind.UNKNOWN){
             func.getInstructions().add(new LoadName(PoolPutter.putUtf8(context, node.name)));
             return null;
         }
@@ -844,12 +895,17 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             if (node.sym.kind == Symbol.Kind.FUNCTION){
                 Symbol.FunctionSymbol funcSym = (Symbol.FunctionSymbol) node.sym;
                 if (funcSym.isAbstract()){
-                    func.getInstructions().add(new LoadAbstract(PoolPutter.putUtf8(context, node.name)));
+                    func.getInstructions().add(new DispatchInternal(PoolPutter.putUtf8(context, node.name)));
                     return null;
                 }
             }
 
             Scope.ClassScope clsScope = (Scope.ClassScope) node.sym.owner;
+            if (node.inEnclosingClass) {
+                // found by the runtime in the enclosing classes of the current class
+                func.getInstructions().add(new LoadStatic(PoolPutter.putUtf8(context, node.name)));
+                return null;
+            }
             if (!clsScope.sym.isNamespace) {
                 if (node.sym.isStatic()) {
                     if(handled.modifiers.flags.contains(Modifier.STATIC)){
@@ -906,24 +962,27 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitAssign(TCAssignTree node, Void unused) {
-        // the parts of the target are evaluated once, from left to right and before the value
+        // as in the reference implementation, the value is evaluated before the parts of the
+        // target (the container and the key, or the object of a member), which are evaluated once
+        scan(node.right, null);
+
         if (node.left instanceof TCContainerAccessTree access) {
-            // container[key] = value
             scan(access.container, null);
             scan(access.key, null);
+            newLine(access);
             if (node.operation != null) {
-                // container[key] op= value: [container, key] -> [container, key, container[key] op value]
-                newLine(access);
+                // [value, container, key] -> [container, key, container[key] op value]
                 func.getInstructions().add(new Dup2());
                 stackGrows(2);
                 func.getInstructions().add(new ContainerRead());
                 stackShrinks();
-                scan(node.right, null);
+                func.getInstructions().add(new Rot(3));
                 newLine(node);
                 operate(node.operation);
             }
             else {
-                scan(node.right, null);
+                // [value, container, key] -> [container, key, value]
+                func.getInstructions().add(new Rot(2));
             }
             newLine(access);
             func.getInstructions().add(new ContainerWrite());
@@ -933,17 +992,17 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
         if (node.operation != null && node.left instanceof TCMemberAccessTree access
                 && !(access.expression instanceof ThisTree && access.sym != null)) {
-            // object.member op= value: [object] -> [object.member op value, object]
+            // [value, object] -> [object.member op value, object]
             int name = PoolPutter.putUtf8(context, access.getMemberName());
             scan(access.expression, null);
             func.getInstructions().add(new Dup());
             stackGrows();
             newLine(access);
             func.getInstructions().add(new LoadExternal(name));
-            scan(node.right, null);
+            func.getInstructions().add(new Rot(2));
             newLine(node);
             operate(node.operation);
-            func.getInstructions().add(new Swap());
+            func.getInstructions().add(new Rot(1));
             newLine(access);
             func.getInstructions().add(new StoreExternal(name));
             stackShrinks(2);
@@ -952,13 +1011,11 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
         if (node.operation != null) {
             // variables, members of this and super: loading them has no side effects
+            // [value] -> [target op value]
             scan(node.left, null);
-            scan(node.right, null);
+            func.getInstructions().add(new Rot(1));
             newLine(node);
             operate(node.operation);
-        }
-        else {
-            scan(node.right, null);
         }
         node.left.accept(new AssignGenerator(this, context, func), null);
         return null;

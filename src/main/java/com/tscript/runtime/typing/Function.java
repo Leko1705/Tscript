@@ -40,12 +40,19 @@ public abstract class Function implements Callable {
         return eval0(thread, params);
     }
 
+    /**
+     * @return the name with its context: the namespaces, classes and functions the function is
+     * declared in, e.g. {@code math.sin}, {@code N.C.m}, {@code outer.inner} or
+     * {@code outer.anonymous:12} (a lambda in line 12)
+     */
+    public String getQualifiedName() {
+        return getName();
+    }
+
     @Override
     public  String getDisplayName() {
-        // as in the reference implementation: <Function name>
-        String name = getName();
-        if (name == null || name.startsWith("Lambda@")) return "<Function anonymous>";
-        return "<Function " + name + ">";
+        String name = getQualifiedName();
+        return "<Function " + (name == null ? "anonymous" : name) + ">";
     }
 
     @Override

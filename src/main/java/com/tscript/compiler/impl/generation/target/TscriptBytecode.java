@@ -323,8 +323,8 @@ public class TscriptBytecode
     }
 
     @Override
-    public void writeSwap(Swap inst) {
-        write(Opcode.SWAP);
+    public void writeRot(Rot inst) {
+        write(Opcode.ROT, (byte) inst.depth);
     }
 
     @Override
@@ -368,8 +368,8 @@ public class TscriptBytecode
     }
 
     @Override
-    public void writeLoadAbstract(LoadAbstract inst) {
-        write(Opcode.LOAD_ABSTRACT, Conversion.to2Bytes(inst.address));
+    public void writeDispatchInternal(DispatchInternal inst) {
+        write(Opcode.DISPATCH_INTERNAL, Conversion.to2Bytes(inst.address));
     }
 
     @Override
@@ -593,7 +593,10 @@ public class TscriptBytecode
             write(Conversion.to2Bytes(compiledClass.getSuperIndex()));
         }
 
-        write((compiledClass.isAbstract() ? 1 : 0) | (compiledClass.isNative() ? 2 : 0));
+        boolean nested = compiledClass.getEnclosingIndex() != -1;
+        write((compiledClass.isAbstract() ? 1 : 0) | (compiledClass.isNative() ? 2 : 0) | (nested ? 4 : 0));
+        if (nested)
+            write(Conversion.to2Bytes(compiledClass.getEnclosingIndex()));
 
         CompiledClass.Constructor constructor = compiledClass.getConstructor();
         if (constructor == null || constructor.index() == -1) {

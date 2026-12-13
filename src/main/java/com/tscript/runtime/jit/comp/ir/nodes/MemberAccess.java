@@ -27,5 +27,12 @@ public enum MemberAccess {
      * Access of a member of the super object by name ({@code super.x}, or an inherited member
      * inside of a method): like {@link #EXTERNAL}, but protected members are accessible.
      */
-    SUPER
+    SUPER,
+
+    /**
+     * A method of the owner of the running function, dispatched to the most derived class
+     * (DISPATCH_INTERNAL, {@code this.m}): the object is the owner, the method is looked up by
+     * name like the interpreter does and errors are reported the same way.
+     */
+    DISPATCH
 }

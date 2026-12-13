@@ -182,11 +182,48 @@ public class TNIUtils {
         return !(object instanceof TArray a) || !a.getValue().isEmpty();
     }
 
+    /**
+     * Searches a member of the object, its super objects and, as in the reference implementation,
+     * the static members of their classes ({@code a.s} for a static {@code A.s}).
+     */
+    /**
+     * Searches a member like {@link #searchMember(TObject, String)}, skipping members that are
+     * less visible than the given visibility, as in the reference implementation: if a subclass
+     * declares a private method {@code who} and its superclass a public one, {@code obj.who()}
+     * calls the public one.
+     * @return the first accessible member, otherwise the first member of the name (to report
+     * that it is not accessible), or null if there is none
+     */
+    public static Member searchMember(TObject object, String name, Visibility minimum) {
+        Member first = null;
+        boolean instance = !(object instanceof Type);
+        while (object != null){
+            Member member = object.loadMember(name);
+            if (member == null) {
+                Type type = instance ? object.getType() : null;
+                if (type != null) member = type.loadMember(name);
+            }
+            if (member != null) {
+                if (member.getVisibility().ordinal() <= minimum.ordinal()) return member;
+                if (first == null) first = member;
+            }
+            object = object.getSuper();
+        }
+        return first;
+    }
+
     public static Member searchMember(TObject object, String name) {
+        boolean instance = !(object instanceof Type);
         while (object != null){
             Member member = object.loadMember(name);
             if (member != null)
                 return member;
+            Type type = instance ? object.getType() : null;
+            if (type != null) {
+                member = type.loadMember(name);
+                if (member != null)
+                    return member;
+            }
             object = object.getSuper();
         }
         return null;

@@ -219,4 +219,40 @@ public class ReferenceCompatibilityTest {
                 print(Face(3).c);
                 """, "3\n4\n3");
     }
+
+    @Test
+    public void sortingUsesTheOrderOfTheLessOperator() throws IOException {
+        assertOutput("var s = [\"b\", \"a\", \"C\"]; s.sort(); print(s);", "[C,a,b]");
+        assertOutput("var n = [[2,1],[1,5],[1,2]]; n.sort(); print(n);", "[[1,2],[1,5],[2,1]]");
+        assertOutput("var r = [3, 1.5, 2]; r.sort(function(a, b) { return (a - b) * 0.5; }); print(r);", "[1.5,2,3]");
+    }
+
+    @Test
+    public void methodCallsThroughThisAreDispatchedToTheMostDerivedClass() throws IOException {
+        String classes = """
+                class A { public: function who() { return "A"; } function viaName() { return who(); }
+                    function viaThis() { return this.who(); } }
+                class B : A { public: function who() { return "B:" + super.who(); } }
+                class C : B { public: function who() { return "C:" + super.who(); } }
+                class D : A { private: function who() { return "D"; } }
+                """;
+        // a bare name calls the method of the class, this.m the one of the most derived class;
+        // private methods of other classes are not overrides
+        assertOutput(classes + "print([C().viaThis(), B().viaThis(), A().viaThis(), C().viaName(), D().viaThis()]);",
+                "[C:B:A,B:A,A,A,A]");
+    }
+
+    @Test
+    public void eachCallGetsItsOwnCopyOfAContainerDefault() throws IOException {
+        assertOutput("""
+                function f(a = [], d = {"k": [1]}) { a.push(1); d["k"].push(2); return [a, d]; }
+                print(f()); print(f()); print(f([5]));
+                """, "[[1],{k:[1,2]}]\n[[1],{k:[1,2]}]\n[[5,1],{k:[1,2]}]");
+    }
+
+    @Test
+    public void thisInALambdaIsTheLambda() throws IOException {
+        String cls = "class A { public: var x = 1; function get() { return function() { return this.x; }; } }\n";
+        Assertions.assertTrue(run(cls + "print(A().get()());").contains("Function has no member 'x'"));
+    }
 }

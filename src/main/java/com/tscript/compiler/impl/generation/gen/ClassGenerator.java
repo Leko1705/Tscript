@@ -40,9 +40,28 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
 
     private final boolean isNative;
 
+    /**
+     * The qualified name of the class for the names of its functions: the names of the enclosing
+     * classes and namespaces, and of the enclosing function (e.g. {@code f.N.C}).
+     */
+    private final String qualifiedName;
+
+    /** The qualified name of the function the class (or its outermost class) is declared in. */
+    private final String prefix;
+
     public ClassGenerator(Context context, TCClassTree generated) {
+        this(context, generated, "");
+    }
+
+    /**
+     * @param prefix the qualified name of the function the class is declared in (empty if it is
+     *               declared on the top level or in a class or namespace)
+     */
+    public ClassGenerator(Context context, TCClassTree generated, String prefix) {
         this.context = context;
         this.handled = generated;
+        this.prefix = prefix;
+        this.qualifiedName = Context.qualify(prefix, fullyQualifiedName(generated.sym));
         clazz = new CompClass(fullyQualifiedName(handled.sym), generated.sym.classIndex, generated.sym.isAbstract());
         isNative = generated.sym.isNative();
         clazz.isNative = isNative;
@@ -71,6 +90,8 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
         clazz.constructor = new CompiledClass.Constructor(Visibility.PUBLIC, -1);
         clazz.staticIndex = -1;
         clazz.superIndex = -1;
+        if (handled.sym.owner instanceof Scope.ClassScope enclosing && !enclosing.sym.isNamespace)
+            clazz.enclosingIndex = enclosing.sym.classIndex;
 
         if (handled.superName != null
                 && !handled.superName.isEmpty() && handled.sym.superClass != null
@@ -78,8 +99,14 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             clazz.superIndex = superSym.classIndex;
         }
 
-        for (TCTree member : handled.members)
-            member.accept(this);
+        for (TCTree member : handled.members) {
+            if (isNamespaceStatement(member)) {
+                // a statement of a namespace runs in its static block, in order with the initializers
+                FunctionGenerator staticBlock = staticBlock(member);
+                staticBlock.scan(member, null);
+            }
+            else member.accept(this);
+        }
 
         return complete();
     }
@@ -89,7 +116,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             completeNativeConstructor();
         }
         else if (constructorGenerator == null){
-            constructorGenerator = new FunctionGenerator(context, new EmptyConstructorFunction(handled.location, handled.sym.name));
+            constructorGenerator = new FunctionGenerator(context, new EmptyConstructorFunction(handled.location, qualifiedName));
 
             constructorGenerator.genParams();
 
@@ -162,7 +189,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
         Runnable superCall;
         if (constructorGenerator == null) {
             // no constructor: the native constructor without arguments
-            constructorGenerator = new FunctionGenerator(context, new EmptyConstructorFunction(handled.location, handled.sym.name));
+            constructorGenerator = new FunctionGenerator(context, new EmptyConstructorFunction(handled.location, qualifiedName));
             superCall = () -> constructorGenerator.addInstructions(List.of(new CallSuper(0)));
         }
         else if (nativeConstructor != null) {
@@ -206,10 +233,10 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             constructorVisibility = visibility(node.modifiers.flags);
             if (node.modifiers.flags.contains(Modifier.NATIVE)) {
                 nativeConstructor = node;
-                constructorGenerator = new FunctionGenerator(context, new ConstructorFunction(node, handled.name));
+                constructorGenerator = new FunctionGenerator(context, new ConstructorFunction(node, qualifiedName));
             }
             else {
-                constructorGenerator = new FunctionGenerator(context, new ConstructorFunction(node, handled.name));
+                constructorGenerator = new FunctionGenerator(context, new ConstructorFunction(node, qualifiedName));
                 explicitSuperCall = () -> {
                     GenUtils.genArgFetch(context, node.superArgs, constructorGenerator);
                     constructorGenerator.addInstructions(List.of(new CallSuper(node.superArgs.size())));
@@ -219,7 +246,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             return null;
         }
 
-        TCFunctionTree transformed = new ConstructorFunction(node, handled.name);
+        TCFunctionTree transformed = new ConstructorFunction(node, qualifiedName);
         constructorGenerator = new FunctionGenerator(context, transformed);
         constructorVisibility = visibility(node.modifiers.flags);
 
@@ -244,7 +271,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
                 nativeMethodIndices.put(node.name, GenUtils.registerNative(context, node));
                 return null;
             }
-            TCFunctionTree method = new Method(node, handled.name);
+            TCFunctionTree method = new Method(node, qualifiedName);
             FunctionGenerator gen = new FunctionGenerator(context, method);
             int refIndex = gen.genParams().genBody().genReturn(null).complete();
             Symbol sym = node.sym;
@@ -278,7 +305,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
             instructionAdder.accept(loadInstr, 1);
         }
         else {
-            TCFunctionTree method = new Method(node, handled.name);
+            TCFunctionTree method = new Method(node, qualifiedName);
             FunctionGenerator gen = new FunctionGenerator(context, method);
             int refIndex = gen.genParams().genBody().genReturn(null).complete();
             Instruction loadInstr = new LoadVirtual(refIndex);
@@ -295,7 +322,7 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitClass(TCClassTree node, Void unused) {
-        ClassGenerator generator = new ClassGenerator(context, node);
+        ClassGenerator generator = new ClassGenerator(context, node, prefix);
         int index = generator.generate();
         if (isNative && !node.sym.isStatic()) {
             nativeMemberGens.add(() -> {
@@ -393,9 +420,15 @@ public class ClassGenerator extends TCTreeScanner<Void, Void> {
         }
     }
 
+    private static boolean isNamespaceStatement(TCTree member) {
+        return member instanceof TCStatementTree
+                && !(member instanceof TCDefinitionTree)
+                && !(member instanceof TCVarDefsTree);
+    }
+
     private FunctionGenerator staticBlock(Tree tree){
         if (staticBlockGenerator == null){
-            staticBlockGenerator = new FunctionGenerator(context, new StaticBlock(tree.getLocation(), handled.name));
+            staticBlockGenerator = new FunctionGenerator(context, new StaticBlock(tree.getLocation(), qualifiedName));
         }
         return staticBlockGenerator;
     }

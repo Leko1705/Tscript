@@ -35,22 +35,36 @@ public class GenUtils {
                                List<? extends TCTree.TCArgumentTree> args,
                                Runnable genCalled,
                                FunctionGenerator gen){
+        genCall(context, args, genCalled, gen, false);
+    }
+
+    /**
+     * Generates a call. As in the reference implementation, the called expression is evaluated
+     * before the arguments; ROT then moves it above them, where CALL expects it.
+     * @param calledIsConstant whether the called value can not be changed by evaluating the
+     *                         arguments and loading it has no effect (a declared function, a class
+     *                         or a builtin): then it is loaded after the arguments, without ROT
+     */
+    public static void genCall(Context context,
+                               List<? extends TCTree.TCArgumentTree> args,
+                               Runnable genCalled,
+                               FunctionGenerator gen,
+                               boolean calledIsConstant){
 
         boolean isMapped = isMappedCall(args);
+        boolean calledFirst = !calledIsConstant && !args.isEmpty() && args.size() <= Rot.MAX_DEPTH;
 
-        if (isMapped) {
-            genMappedArgs(context, args, gen);
-            genCalled.run();
-            gen.func.getInstructions().add(new CallMapped(args.size()));
-            gen.stackShrinks(args.size());
-        }
-        else {
-            genInplaceArgs(args, gen);
-            genCalled.run();
-            gen.func.getInstructions().add(new CallInplace(args.size()));
-            gen.stackShrinks(args.size());
-        }
+        if (calledFirst) genCalled.run();
 
+        if (isMapped) genMappedArgs(context, args, gen);
+        else genInplaceArgs(args, gen);
+
+        if (calledFirst) gen.func.getInstructions().add(new Rot(args.size()));
+        else genCalled.run();
+
+        if (isMapped) gen.func.getInstructions().add(new CallMapped(args.size()));
+        else gen.func.getInstructions().add(new CallInplace(args.size()));
+        gen.stackShrinks(args.size());
     }
 
     public static void genArgFetch(Context context,

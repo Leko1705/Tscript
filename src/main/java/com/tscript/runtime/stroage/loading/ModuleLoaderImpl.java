@@ -259,6 +259,7 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         LoadedTypeArea area = new LoadedTypeArea(typeAmount);
 
         int[] inheritors = new int[typeAmount];
+        int[] enclosings = new int[typeAmount];
 
         for (int i = 0; i < typeAmount; i++) {
             int id = Conversion.from2Bytes(reader.read(), reader.read());
@@ -275,6 +276,9 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
             int classFlags = reader.read();
             boolean isAbstract = (classFlags & 1) != 0;
             boolean isNative = (classFlags & 2) != 0;
+            enclosings[id] = (classFlags & 4) != 0
+                    ? Conversion.from2Bytes(reader.read(), reader.read())
+                    : -1;
 
             Function constructor = null;
             Visibility constructorVisibility = Visibility.PUBLIC;
@@ -306,6 +310,11 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
                 area.virtualTypes[id] = new VirtualType(name, isAbstract, constructor, constructorVisibility, staticMembers, instanceMembers, moduleCanonicalPath);
             }
             area.unloadedStaticBlocks[id] = staticBlock;
+        }
+
+        for (int id = 0; id < typeAmount; id++) {
+            if (enclosings[id] != -1)
+                ((VirtualType) area.virtualTypes[id]).setEnclosingType(area.virtualTypes[enclosings[id]]);
         }
 
         for (int id = 0; id < typeAmount; id++) {

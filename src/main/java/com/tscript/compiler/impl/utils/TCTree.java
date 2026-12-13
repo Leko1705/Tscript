@@ -1298,6 +1298,9 @@ public abstract class TCTree implements Tree {
 
         public Symbol sym;
 
+        /** Whether the variable is a static member of a class enclosing the current (nested) class. */
+        public boolean inEnclosingClass;
+
         public TCVariableTree(Location location, String name) {
             super(location);
             this.name = name;

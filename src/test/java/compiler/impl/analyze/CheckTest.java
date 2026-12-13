@@ -25,7 +25,7 @@ public class CheckTest {
         check("{ var x; var x; }", false);
 
         check("var x; { var y; }", true);
-        check("var x; { var x; }", false);
+        check("var x; { var x; }", true); // a block can shadow a variable (as in the reference)
         check("{ var x; } var x;", true);
         check("{ var x; } var y;", true);
 

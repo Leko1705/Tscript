@@ -33,7 +33,8 @@ public class LoadMember extends UnaryOp {
 
     @Override
     protected String name() {
-        return "LoadMember[" + (access == MemberAccess.EXTERNAL ? name : access + " " + index) + "]";
+        return "LoadMember[" + (access == MemberAccess.EXTERNAL ? name
+                : access == MemberAccess.DISPATCH ? "DISPATCH " + name : access + " " + index) + "]";
     }
 
     @Override

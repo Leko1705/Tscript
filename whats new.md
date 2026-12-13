@@ -377,6 +377,15 @@ print(-8 >>> 1);  # prints: 2147483644 (fills with zeros)
 All of them also exist as assignments: `x <<= 1;`, `x >>= 1;`, `x >>>= 1;`.
 
 
+### Qualified Function Names
+
+A function is printed and shown in stack traces with the namespaces, classes and functions it is
+declared in, e.g. `<Function N.C.m>`, `<Function outer.inner>`, `<Function math.sin>` or
+`<Function Array.push>`. An anonymous function is named after its line: `anonymous:12` on the top
+level, `outer.anonymous:12` inside the function `outer` (a second one in the same line is
+`anonymous:12#2`). The reference implementation prints only the name (`<Function m>`).
+
+
 ### JIT Compiler
 
 The virtual machine now contains a tracing just-in-time compiler. Frequently executed
@@ -436,15 +445,46 @@ Apart from the extensions above, programs behave as in the
   numbers compare by value (`1 == 1.0`), strings and arrays are ordered lexicographically
 - values are printed in the same format (`[1,2]`, `{a:1}`, `1.5`, `<Function f>`, `<Type Integer>`)
 - `use a.b, c as d, namespace e;`, `from x use b;` and `include "file";`
+- a method called through `this` (`this.m()`) is the one of the most derived class (an override
+  in a subclass, like a virtual call in Java); a bare `m()` calls the method of the class it is
+  written in, unless it is abstract. Private methods of subclasses do not override. Fields are not
+  dispatched: `this.x` is the field of the class the code is written in (the reference implementation
+  reads a field of the same name of a subclass)
+- members that are not accessible are skipped when a member is looked up: `obj.who()` calls the
+  public `who` of a superclass if the class of `obj` declares a private `who`
+- static members can be used through an instance (`a.s`, `a.sf()`, `a.s = 5`)
+- a class declared in a class belongs to the class, not to its instances: `A.B()` creates an
+  instance of the nested class `B`, which uses the static members of `A` (also private ones)
+- a namespace can be declared more than once in the same scope; its members are merged
+- a block can declare a variable with the name of a variable outside of it (`var a = 1; { var a = 2; }`),
+  but not with the name of a parameter of its function
+- a namespace can contain statements (`namespace N { for var i in 0:3 do print(i); }`); they run
+  with the initializers when the namespace is initialized, which is before the statements of the
+  program (as the namespace itself)
+- a variable can not be used above its declaration (`print(a); var a = 3;` and `var a = a;` are
+  compile errors; in a block, such a use is the variable outside of the block); functions, classes
+  and namespaces can be used above their declaration, and a function called before a variable
+  is declared sees `null`
+- the values a lambda captures (`function[c]() {...}`) are local variables of each call: they can
+  be assigned, but every call starts again with the captured value
+- an Array or Dictionary default value of a parameter is a new copy in every call
+  (`function f(a = []) { a.push(1); return a; }` returns `[1]` every time)
+- in a lambda, `this` is the lambda itself: `this.x` in a lambda declared in a method is looked
+  up in the lambda (a runtime error), not in the object of the method
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and
   Dictionary literals (each key before its value), both sides of an operator, and the
-  container before the key (and the assigned value) in `a[k]` and `a[k] = v`; the target of a
-  compound assignment is evaluated once (`a[f()] += 1` calls `f` once)
+  container before the key in `a[k]`; a called expression is evaluated before the arguments
+  (`obj().m(f())` calls `obj` before `f`)
+- an assignment evaluates the value first, then the parts of the target: `a[f()] = g()` and
+  `f().x = g()` call `g` before `f`; the target of a compound assignment is evaluated once
+  (`a[f()] += 1` calls `f` once)
 - the builtin namespaces `math`, `turtle`, `canvas` (with `Bitmap` and the canvas events) and
   `audio`, and the builtins `terminate`, `load`, `save`, `exists`, `listKeys`, `Array.slice` and
   `Dictionary.merge`; `save`/`load` store values in `storage.json` of `TSCRIPT_HOME` (`~/.tscript`)
+- `Array.sort()` orders like the operator `<` (numbers, strings and arrays); a comparator may
+  return any number
 - the optional style checks (`checkstyle on` in the project file)
 
 `scripts/reference-tests/run.sh` runs the test programs of the reference implementation

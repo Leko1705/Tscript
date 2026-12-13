@@ -107,9 +107,20 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
             stringBuilder.append(" = ");
             scan(node.getRightOperand(), stringBuilder);
         }
-        else if (webVersion && isShift(operation)) {
-            // the web version has no shift operators (and so no shift assignments): x = x << n
-            // (unlike in this implementation, the parts of the target are evaluated twice)
+        else if (webVersion && operation == Operation.SHIFT_AL) {
+            // the web version has no shifts: x <<= n is x *= 2^n (the target is evaluated once)
+            stringBuilder.append(" *= (2^");
+            scan(node.getRightOperand(), stringBuilder);
+            stringBuilder.append(")");
+        }
+        else if (webVersion && operation == Operation.SHIFT_AR) {
+            // x >>= n is x //= 2^n
+            stringBuilder.append(" //= (2^");
+            scan(node.getRightOperand(), stringBuilder);
+            stringBuilder.append(")");
+        }
+        else if (webVersion && operation == Operation.SHIFT_LR) {
+            // only for targets without side effects, see visitExpressionStatement: x = shift(x, n)
             stringBuilder.append(" = ");
             writeOperation(operation, node.getLeftOperand(), node.getRightOperand(), stringBuilder);
         }
@@ -118,10 +129,6 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
             scan(node.getRightOperand(), stringBuilder);
         }
         return null;
-    }
-
-    private static boolean isShift(Operation operation) {
-        return operation == Operation.SHIFT_AL || operation == Operation.SHIFT_AR || operation == Operation.SHIFT_LR;
     }
 
     @Override
@@ -224,7 +231,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitClass(ClassTree node, StringBuilder stringBuilder) {
-        scan(node.getModifiers(), stringBuilder);
+        writeVisibilityAndAbstract(node.getModifiers(), stringBuilder);
         stringBuilder.append("class ").append(node.getName());
 
         if (node.getSuper() != null && !node.getSuper().isEmpty()) {
@@ -233,9 +240,12 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         }
         stringBuilder.append("{");
 
+        boolean outerNamespace = inNamespace;
+        inNamespace = false;
         for (Tree member : node.getMembers()) {
             scan(member, stringBuilder);
         }
+        inNamespace = outerNamespace;
 
         stringBuilder.append("} ");
         return null;
@@ -332,9 +342,64 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitExpressionStatement(ExpressionStatementTree node, StringBuilder stringBuilder) {
+        if (webVersion && node.getExpression() instanceof AssignTree assign
+                && assign.getOperationType() == Operation.SHIFT_LR) {
+            writeWebUnsignedShiftAssign(assign, stringBuilder);
+            return null;
+        }
         scan(node.getExpression(), stringBuilder);
         stringBuilder.append(";");
         return null;
+    }
+
+    /**
+     * The web version has neither {@code >>>} nor {@code >>>=}, and the replacing function needs
+     * the old value of the target. So the value and the parts of the target are stored in
+     * temporaries first, which evaluates them once and in the order of an assignment:
+     * {@code a[f()] >>>= n} becomes
+     * <pre>{ var t1 = n; var t2 = a; var t3 = f(); t2[t3] = tscript_unsignedShiftRight(t2[t3], t1); }</pre>
+     * An assignment is always a whole statement, so a block can take its place.
+     */
+    private void writeWebUnsignedShiftAssign(AssignTree assign, StringBuilder stringBuilder) {
+        ExpressionTree target = assign.getLeftOperand();
+        if (!(target instanceof ContainerAccessTree)
+                && !(target instanceof MemberAccessTree member && !(member.getExpression() instanceof ThisTree))) {
+            // variables and members of this and super: reading them has no side effects
+            scan(assign, stringBuilder);
+            stringBuilder.append(";");
+            return;
+        }
+        // the value is evaluated first, as in every assignment
+        StringBuilder declarations = new StringBuilder();
+        String value = temporary(assign.getRightOperand(), declarations);
+        String newTarget;
+        if (target instanceof ContainerAccessTree access) {
+            String container = temporary(access.getContainer(), declarations);
+            String key = temporary(access.getKey(), declarations);
+            newTarget = container + "[" + key + "]";
+        }
+        else {
+            MemberAccessTree access = (MemberAccessTree) target;
+            newTarget = temporary(access.getExpression(), declarations) + "." + access.getMemberName();
+        }
+        usesUnsignedShift = true;
+        stringBuilder.append("{").append(declarations)
+                .append(newTarget).append(" = ").append(WEB_UNSIGNED_SHIFT).append("(")
+                .append(newTarget).append(", ").append(value).append(");}");
+    }
+
+    /** The prefix of the temporaries of the web version (like {@link #WEB_UNSIGNED_SHIFT}). */
+    static final String WEB_TEMPORARY = "tscript_temporary";
+
+    private int temporaries;
+
+    /** Declares a new temporary holding the value of the expression and returns its name. */
+    private String temporary(ExpressionTree value, StringBuilder declarations) {
+        String name = WEB_TEMPORARY + (++temporaries);
+        declarations.append("var ").append(name).append(" = ");
+        scan(value, declarations);
+        declarations.append(";");
+        return name;
     }
 
     @Override
@@ -509,6 +574,18 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         return null;
     }
 
+    /** Whether the members written are the members of a namespace (they are static without the modifier). */
+    private boolean inNamespace;
+
+    /** The modifiers of classes and namespaces, which are static if nested but can not be declared static. */
+    private void writeVisibilityAndAbstract(ModifiersTree node, StringBuilder stringBuilder) {
+        for (Modifier modifier : node.getFlags()) {
+            if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
+        }
+        if (!webVersion && node.getFlags().contains(Modifier.ABSTRACT))
+            stringBuilder.append("abstract ");
+    }
+
     @Override
     public Void visitModifiers(ModifiersTree node, StringBuilder stringBuilder) {
         for (Modifier modifier : node.getFlags()) {
@@ -518,20 +595,20 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
         }
 
         if (!webVersion && node.getFlags().contains(Modifier.CONSTANT))
-            stringBuilder.append("const");
+            stringBuilder.append("const ");
 
-        if (node.getFlags().contains(Modifier.STATIC))
-            stringBuilder.append("static");
+        if (!inNamespace && node.getFlags().contains(Modifier.STATIC))
+            stringBuilder.append("static ");
 
         if (!webVersion) {
             if (node.getFlags().contains(Modifier.ABSTRACT))
-                stringBuilder.append("abstract");
+                stringBuilder.append("abstract ");
 
             if (node.getFlags().contains(Modifier.OVERRIDDEN))
-                stringBuilder.append("overridden");
+                stringBuilder.append("overridden ");
 
             if (node.getFlags().contains(Modifier.NATIVE))
-                stringBuilder.append("native");
+                stringBuilder.append("native ");
         }
 
         return null;
@@ -539,10 +616,14 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitNamespace(NamespaceTree node, StringBuilder stringBuilder) {
-        scan(node.getModifiers(), stringBuilder);
+        writeVisibilityAndAbstract(node.getModifiers(), stringBuilder);
         stringBuilder.append("namespace ").append(node.getName()).append("{");
+        boolean outerNamespace = inNamespace;
+        inNamespace = true;
         scan(node.getDefinitions(), stringBuilder);
         scan(node.getStatements(), stringBuilder);
+        inNamespace = outerNamespace;
+        stringBuilder.append("} ");
         return null;
     }
 
@@ -561,6 +642,14 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitParameter(ParameterTree node, StringBuilder stringBuilder) {
+        // the visibility and static of fields (const replaces var)
+        for (Modifier modifier : node.getModifiers().getFlags()) {
+            if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
+        }
+        // the members of namespaces are static without the modifier
+        if (!inNamespace && node.getModifiers().getFlags().contains(Modifier.STATIC)) {
+            stringBuilder.append("static ");
+        }
         if (!webVersion && node.getModifiers().getFlags().contains(Modifier.CONSTANT)){
             stringBuilder.append("const ");
         }
@@ -595,6 +684,7 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
     public Void visitRoot(RootTree node, StringBuilder stringBuilder) {
         int start = stringBuilder.length();
         usesUnsignedShift = false;
+        temporaries = 0;
         scan(node.getDefinitions(), stringBuilder);
         scan(node.getStatements(), stringBuilder);
         if (usesUnsignedShift) stringBuilder.insert(start, WEB_UNSIGNED_SHIFT_FUNCTION);
@@ -655,6 +745,14 @@ public class TscriptTranspiler extends TreeScanner<StringBuilder, Void> implemen
 
     @Override
     public Void visitVarDefs(VarDefsTree node, StringBuilder stringBuilder) {
+        // the visibility and static of fields (const replaces var)
+        for (Modifier modifier : node.getModifiers().getFlags()) {
+            if (modifier.isVisibility()) stringBuilder.append(modifier.name).append(": ");
+        }
+        // the members of namespaces are static without the modifier
+        if (!inNamespace && node.getModifiers().getFlags().contains(Modifier.STATIC)) {
+            stringBuilder.append("static ");
+        }
         if (!webVersion && node.getModifiers().getFlags().contains(Modifier.CONSTANT)){
             stringBuilder.append("const ");
         }

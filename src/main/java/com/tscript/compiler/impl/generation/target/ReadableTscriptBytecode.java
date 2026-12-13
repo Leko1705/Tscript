@@ -95,6 +95,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
 
         if (compiledClass.isAbstract())
             sb.append("(abstract) ");
+        if (compiledClass.getEnclosingIndex() != -1)
+            sb.append("(in ").append(compiledClass.getEnclosingIndex()).append(") ");
 
         sb.append("{\n\tconstructor:").append("[ref:")
                 .append(compiledClass.getConstructor().index())
@@ -213,8 +215,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     }
 
     @Override
-    public void writeSwap(Swap inst) {
-        writeInst("SWAP");
+    public void writeRot(Rot inst) {
+        writeInst("ROT " + inst.depth);
     }
 
     @Override
@@ -258,8 +260,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     }
 
     @Override
-    public void writeLoadAbstract(LoadAbstract inst) {
-        writeInst("LOAD_ABSTRACT " + inst.address);
+    public void writeDispatchInternal(DispatchInternal inst) {
+        writeInst("DISPATCH_INTERNAL " + inst.address);
     }
 
     @Override

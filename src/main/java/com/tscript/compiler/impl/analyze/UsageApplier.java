@@ -5,6 +5,9 @@ import com.tscript.compiler.source.tree.Modifier;
 import com.tscript.compiler.source.tree.ThisTree;
 import com.tscript.runtime.core.Builtins;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class UsageApplier {
 
     public static void apply(TCTree tree){
@@ -20,9 +23,22 @@ public class UsageApplier {
         private boolean globalUsePerformed = false;
         private boolean inGlobalScope;
 
+        /** The variables whose declaration was not reached yet (in the order of the source code). */
+        private final Set<Symbol> undeclared = new HashSet<>();
+
+        /** The variables whose initializer is checked. */
+        private final Set<Symbol> initializing = new HashSet<>();
+
         @Override
         public Void visitRoot(TCTree.TCRootTree node, Scope unused) {
             inGlobalScope = false; // avoid any miss-behaviour
+            node.accept(new TCTreeScanner<Void, Void>() {
+                @Override
+                public Void visitVarDef(TCTree.TCVarDefTree def, Void unused) {
+                    if (isCheckedForEarlyUse(def.sym)) undeclared.add(def.sym);
+                    return super.visitVarDef(def, unused);
+                }
+            }, null);
             // a use directive on the top level applies to the whole module, also to the
             // functions and classes declared before it (as in the reference implementation)
             for (TCTree.TCStatementTree statement : node.statements) {
@@ -179,6 +195,51 @@ public class UsageApplier {
         }
 
         @Override
+        public Void visitVarDef(TCTree.TCVarDefTree node, Scope scope) {
+            initializing.add(node.sym);
+            super.visitVarDef(node, scope);
+            initializing.remove(node.sym);
+            undeclared.remove(node.sym);
+            return null;
+        }
+
+        /**
+         * Whether a variable can be used above its declaration by mistake: the variables of the
+         * code of the global scope, of functions and of namespaces (not the fields of classes).
+         */
+        private static boolean isCheckedForEarlyUse(Symbol sym) {
+            if (sym == null || sym.kind != Symbol.Kind.VARIABLE || sym.owner == null) return false;
+            if (sym.owner instanceof Scope.ClassScope cls) return cls.sym.isNamespace;
+            return true;
+        }
+
+        /**
+         * Whether the code at the scope of a use runs with the code that declares the symbol
+         * (and not later, e.g. in a function or a lambda declared there).
+         */
+        private static boolean inDeclaringCode(Scope use, Scope owner) {
+            for (Scope s = use; s != null; s = s.enclosing) {
+                if (s == owner) return true;
+                if (s.kind == Scope.Kind.FUNCTION || s.kind == Scope.Kind.LAMBDA || s.kind == Scope.Kind.CLASS)
+                    return false;
+            }
+            return false;
+        }
+
+        /**
+         * A variable used above its declaration (in the same code) is the variable of the same
+         * name outside of the block, as in the reference implementation; without one it is an error.
+         */
+        private Void checkEarlyUse(TCTree.TCVariableTree node, Symbol sym) {
+            if (initializing.contains(sym))
+                throw Errors.canNotUseVariableInItsInitializer(node.name, node.location);
+            Scope outside = sym.owner.kind == Scope.Kind.LOCAL ? sym.owner.enclosing : null;
+            if (outside != null && outside.accept(new SimpleSymbolResolver(node.name)) != null)
+                return visitVariable(node, outside);
+            throw Errors.canNotUseVariableBeforeDeclaration(node.name, node.location);
+        }
+
+        @Override
         public Void visitVariable(TCTree.TCVariableTree node, Scope scope) {
             
             if (globalUsePerformed || localUsePerformed){
@@ -201,8 +262,15 @@ public class UsageApplier {
                     Symbol.ClassSymbol superSym = (Symbol.ClassSymbol) scope.owner.sym.superClass;
                     sym = superSym.subScope.accept(new SuperSymbolResolver(node.getName()));
                     if (sym != null){
-                        if (sym.modifiers.contains(Modifier.PRIVATE))
-                            throw Errors.memberIsNotVisible(node.location, Modifier.PRIVATE, node.name);
+                        if (sym.modifiers.contains(Modifier.PRIVATE)) {
+                            // a class nested in its superclass sees the private static members
+                            Symbol outer = findInEnclosingClasses(scope.owner, node.name);
+                            if (outer == null || !outer.isStatic())
+                                throw Errors.memberIsNotVisible(node.location, Modifier.PRIVATE, node.name);
+                            node.sym = outer;
+                            node.inEnclosingClass = true;
+                            return null;
+                        }
                         if (inSuperConstructorParams)
                             throw Errors.canNotUseBeforeConstructorCalled(node.location, node.name);
                         sym = sym.clone();
@@ -210,6 +278,18 @@ public class UsageApplier {
                     }
                 }
 
+            }
+
+            if (sym == null || sym.owner == null || sym.owner.kind == Scope.Kind.GLOBAL) {
+                // the static members of the enclosing classes of a nested class
+                Symbol outer = findInEnclosingClasses(scope.owner, node.name);
+                if (outer != null) {
+                    if (!outer.isStatic())
+                        throw Errors.canNotAccessInstanceMemberOfEnclosingClass(node.name, node.location);
+                    node.sym = outer;
+                    node.inEnclosingClass = true;
+                    return null;
+                }
             }
 
             if (sym == null && hasSuperClass && superClassIsImported) {
@@ -234,6 +314,9 @@ public class UsageApplier {
                     throw Errors.canNotFindSymbol(node.getName(), node.location);
                 }
             }
+
+            if (undeclared.contains(sym) && inDeclaringCode(scope, sym.owner))
+                return checkEarlyUse(node, sym);
 
             node.sym = sym;
 
@@ -286,6 +369,21 @@ public class UsageApplier {
             return null;
         }
 
+        /**
+         * Searches the classes (not namespaces) a nested class is declared in, from the inside out.
+         */
+        private static Symbol findInEnclosingClasses(Scope.ClassScope cls, String name) {
+            while (cls != null && cls.enclosing != null && cls.enclosing.kind == Scope.Kind.CLASS) {
+                Scope.ClassScope enclosing = (Scope.ClassScope) cls.enclosing;
+                if (!enclosing.sym.isNamespace) {
+                    Symbol sym = enclosing.symbols.get(name);
+                    if (sym != null) return sym;
+                }
+                cls = enclosing;
+            }
+            return null;
+        }
+
         private static boolean hasSuperClass(Scope scope){
             if (scope.owner == null || scope.owner.kind != Scope.Kind.CLASS)
                 return false;
@@ -307,6 +405,10 @@ public class UsageApplier {
             super.visitMemberAccess(node, scope);
             if (node.expression instanceof ThisTree){
                 Scope.ClassScope clsScope = scope.owner;
+                // in a lambda 'this' is the lambda itself (as in the reference
+                // implementation): the member is looked up at runtime
+                if (clsScope == null)
+                    return null;
                 node.sym = clsScope.symbols.get(node.memberName);
                 if (node.sym == null && hasSuperClass(scope)) {
                     // like in the reference implementation, 'this.x' also finds the

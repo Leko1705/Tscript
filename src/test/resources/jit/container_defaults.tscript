@@ -1,0 +1,27 @@
+# each call gets its own copy of an array or dictionary default
+function count(a = [], d = {"n": [0]}) {
+    a.push(1);
+    d["n"].push(1);
+    return a.size() + d["n"].size();
+}
+
+class Bag {
+public:
+    var items;
+    constructor(items = []) { this.items = items; }
+}
+
+var total = 0;
+for var i in 0:5000 do total += count();
+print(total);
+
+var bags = [];
+for var i in 0:3000 do { var b = Bag(); b.items.push(i); bags.push(b); }
+print(bags[0].items.size() + bags[2999].items.size());
+
+var mixed = 0;
+for var i in 0:4000 do {
+    if i % 2 == 0 then mixed += count([i]);
+    else mixed += count();
+}
+print(mixed);
