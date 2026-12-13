@@ -63,7 +63,7 @@ public class Exit extends IRControl implements StateCarrier {
     }
 
     @Override
-    public void addVirtualObject(NewObject object, int[] members, List<IRValue> values) {
+    public void addVirtualObject(IRValue object, int[] members, List<IRValue> values) {
         virtualObjects.add(new VirtualObjectState(object, members, getInputs().size()));
         addInput(object);
         for (IRValue value : values) addInput(value);

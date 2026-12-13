@@ -74,7 +74,10 @@ A trace only covers the path that was recorded. Everything the trace relies on i
 
 - the type of a value (`Integer`, `Real`, `Boolean`, `String`, a class, ...),
 - the direction a branch took,
-- the function that is called.
+- the function that is called,
+- where a name looked up at runtime (`LOAD_NAME`, e.g. a name imported by `use`) is found: a name
+  of the module, a member of `this` (guarded by the types of the object and its super objects), a
+  global or a builtin. The guard checks that no names were imported since the trace was recorded.
 
 Because types are guarded, numbers, booleans and strings can be kept unboxed as
 JVM primitives. Every guard remembers the interpreter state at that point (local variables,
@@ -91,7 +94,9 @@ Every level runs the following passes until nothing changes any more:
 - **Global promotion**: global variables used in loops are kept in local variables (phis) and
   written back when the loop exits
 - **Scalar replacement**: reads of arrays and objects that do not escape the trace are replaced
-  by the values written before
+  by the values written before. Arrays and dictionaries that are changed in the trace (`push`,
+  `pop`, `size()`, writes at constant indices or keys, ...) are never allocated if they do not
+  escape; if a guard fails, they are created with their content at that point.
 - **Allocation removal**: objects that do not escape the trace are never allocated. If a guard
   fails, the object is created from the recorded member values.
 - **Object phi splitting**: objects that are carried from one loop iteration to the

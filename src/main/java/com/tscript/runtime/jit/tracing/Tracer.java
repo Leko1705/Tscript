@@ -1369,6 +1369,153 @@ public class Tracer extends InterpreterDecorator {
 
 
     /* ------------------------------------------------------------------ */
+    /*  names looked up at runtime                                        */
+    /* ------------------------------------------------------------------ */
+
+    @Override
+    public void loadName(byte b1, byte b2) {
+        rec(() -> recordLoadName(frame.getModule().getPool().loadName(b1, b2)));
+        super.loadName(b1, b2);
+    }
+
+    /**
+     * Records LOAD_NAME. The lookup of the interpreter (see {@link BaseInterpreter#lookupName}) is
+     * done while tracing; the place the name is found at (its binding) is speculated on, and the
+     * compiled code loads the value directly from there:
+     * <ul>
+     *     <li>a name imported by a use directive on the top level of the module: a constant, such
+     *     names can not be rebound</li>
+     *     <li>a member of the owner or of one of its super objects: read at a fixed index, guarded
+     *     by the exact types of the owner and the super objects walked</li>
+     *     <li>a member of the module: a global</li>
+     *     <li>a builtin</li>
+     * </ul>
+     * The binding only changes when names are added by use directives, so a guard checks that the
+     * frame has no names (only the frame the compiled code runs on can have names, a traced or
+     * inlined function never executes a use directive) and that no names were added to the names
+     * of a module since the trace was recorded. If the frame has names while tracing, or the owner
+     * is not an instance of a class, the name is looked up at runtime ({@link LoadName}).
+     */
+    private void recordLoadName(String name) {
+        VirtualFrame current = frame;
+        boolean rootFrame = callers.isEmpty();
+        int moduleId = ObjectCache.putId(current.getModule());
+        TObject runtimeOwner = current.getOwner();
+        IRValue ownerValue = ownerValue();
+
+        if (!current.names.isEmpty()) {
+            // names imported in the function: looked up at runtime
+            push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+            return;
+        }
+
+        State state = state();
+        GuardBool bindings = guard(builder.nameBindingsHold(BaseInterpreter.nameBindingsVersion(), rootFrame), state);
+        bindings.setSideTraceable(false);
+
+        TObject moduleName = BaseInterpreter.loadModuleName(current.getModule(), name);
+        if (moduleName != null) {
+            push(constant(moduleName));
+            return;
+        }
+
+        if (runtimeOwner instanceof VirtualFunction function && function.getMetadata() == current.getMetadata()
+                && function.getSuper() == null) {
+            // a function that is its own owner (the code of a module, a free function or a
+            // lambda): its members are the captured variables of a lambda, the same for every
+            // function of this code
+            if (function.loadMember(name) != null) {
+                push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+                return;
+            }
+            guard(builder.isCallee(ownerValue, ObjectCache.putId(current.getMetadata())), state).setSideTraceable(false);
+        }
+        else if (runtimeOwner != null) {
+            int[] path = ownerPath(runtimeOwner, name);
+            if (path == null) {
+                // not an instance of a class (e.g. a lambda or a native object)
+                push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+                return;
+            }
+            int depth = path.length - 1;
+            IRValue holder = holderOf(ownerValue, runtimeOwner, depth, state);
+            int index = path[depth];
+            if (index >= 0) {
+                push(builder.loadMember(holder, MemberAccess.FIELD, index, name));
+                return;
+            }
+            // not a member of the owner: the types guarded by holderOf ensure that it is not
+            // found there when the trace runs either
+        }
+
+        com.tscript.runtime.stroage.Module module = current.getModule();
+        Member member = module.loadMember(name);
+        if (member != null) {
+            int index = 0;
+            for (Member m : module.getMembers()) {
+                if (m == member) break;
+                index++;
+            }
+            if (module.loadMember(index) == member) {
+                push(builder.loadGlobal(new GlobalRef(moduleId, index)));
+            }
+            else {
+                push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+            }
+            return;
+        }
+
+        int builtin = Builtins.indexOf(name);
+        if (builtin != -1) {
+            push(builder.builtin(builtin));
+            return;
+        }
+
+        // the name can not be found: the interpreter reports the error, the generic lookup
+        // reports it the same way
+        push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+    }
+
+    /**
+     * Resolves step 3 of the name lookup (the members of the owner and of its super objects, see
+     * {@link BaseInterpreter#lookupName}) for an owner that is an instance of a class.
+     * @return null if the lookup can not be specialized (an object of the hierarchy is not an
+     * instance of a class, or the name is a static member of a super class), otherwise an array
+     * whose length - 1 is the number of super objects walked (whose types decide the lookup) and
+     * whose last element is the index of the member, or -1 if no object of the hierarchy has it
+     */
+    private static int[] ownerPath(TObject owner, String name) {
+        if (!(owner instanceof VirtualObject instance)) return null;
+        // the owner itself: all of its members (the members of its type are not searched)
+        Integer own = instance.getType().getInstanceFields().get(name);
+        if (own != null) return new int[]{own};
+
+        int depth = 0;
+        TObject object = owner.getSuper();
+        while (object != null) {
+            if (!(object instanceof VirtualObject part)) return null;
+            depth++;
+            Integer index = part.getType().getInstanceFields().get(name);
+            if (index != null) {
+                Member member = part.member(index);
+                if (member.getVisibility().ordinal() <= Visibility.PROTECTED.ordinal()) {
+                    int[] path = new int[depth + 1];
+                    path[depth] = index;
+                    return path;
+                }
+            }
+            else if (part.getType().loadMember(name) != null) {
+                // a static member of a super class
+                return null;
+            }
+            object = object.getSuper();
+        }
+        int[] path = new int[depth + 1];
+        path[depth] = -1;
+        return path;
+    }
+
+    /* ------------------------------------------------------------------ */
     /*  instructions that are not supported in traces                     */
     /* ------------------------------------------------------------------ */
 
@@ -1493,11 +1640,6 @@ public class Tracer extends InterpreterDecorator {
         super.use(b1, b2);
     }
 
-    @Override
-    public void loadName(byte b1, byte b2) {
-        unsupported("LOAD_NAME");
-        super.loadName(b1, b2);
-    }
 
 
     @Override

@@ -44,7 +44,7 @@ public class LoopAnalysis {
             Opcode.SHL, Opcode.SHR, Opcode.USHR, Opcode.EQUALS, Opcode.NOT_EQUALS, Opcode.NEG, Opcode.POS,
             Opcode.GET_TYPE, Opcode.MAKE_ARRAY, Opcode.MAKE_DICT, Opcode.MAKE_RANGE, Opcode.GOTO,
             Opcode.BRANCH_IF_TRUE, Opcode.BRANCH_IF_FALSE, Opcode.CALL_INPLACE, Opcode.RETURN, Opcode.DUP,
-            Opcode.DUP2, Opcode.ROT);
+            Opcode.DUP2, Opcode.ROT, Opcode.LOAD_NAME);
 
     /**
      * @return the number of instructions of the function if it may be inlined (it has no loops and
@@ -87,8 +87,9 @@ public class LoopAnalysis {
         int n = instructions.length;
         for (byte[] ins : instructions) {
             Opcode opcode = Opcode.of(ins[0]);
-            // exception handlers and name lookups may observe locals in ways not visible here
-            if (opcode == Opcode.ENTER_TRY || opcode == Opcode.LOAD_NAME) return null;
+            // exception handlers may observe locals in ways not visible here (name lookups do
+            // not read locals: the names of a frame are kept apart from its local variables)
+            if (opcode == Opcode.ENTER_TRY) return null;
         }
 
         BitSet[] live = new BitSet[n];

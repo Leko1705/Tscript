@@ -29,7 +29,7 @@ public interface StateCarrier {
      */
     List<VirtualObjectState> getVirtualObjects();
 
-    void addVirtualObject(NewObject object, int[] members, List<IRValue> values);
+    void addVirtualObject(IRValue object, int[] members, List<IRValue> values);
 
     /**
      * @return the values of the members of the given virtual object

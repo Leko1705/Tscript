@@ -13,8 +13,8 @@
  *     (the IR contains {@code IfElse}/{@code MergeControl} for that purpose).</li>
  *     <li><b>Optimization</b> ({@link com.tscript.runtime.jit.comp.levels}): every level runs the optimizer
  *     passes until a fixpoint is reached: global promotion (globals used in loops live in phis and are
- *     written back on loop exits), scalar replacement (reads of non escaping arrays, allocations of
- *     non escaping objects), the
+ *     written back on loop exits), scalar replacement (allocations of non escaping arrays,
+ *     dictionaries and objects), the
  *     {@link com.tscript.runtime.jit.comp.optim.Canonicalizer} (with global value numbering), guard
  *     hoisting, guard elimination (duplicate and range implied guards) and dead code elimination
  *     (including dead phis). L1 compiles the recorded trace; L2 and L3 recompile the same graph

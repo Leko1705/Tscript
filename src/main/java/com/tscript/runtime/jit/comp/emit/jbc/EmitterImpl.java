@@ -685,7 +685,7 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
         List<VirtualObjectState> objects = carrier.getVirtualObjects();
         if (objects.isEmpty()) return;
         for (VirtualObjectState state : objects) {
-            NewObject object = state.object();
+            if (!(state.object() instanceof NewObject object)) continue;
             pushInt(object.typeId);
             callUtils("newInstance", "(I)" + TOBJECT_DESC);
             store(object);
@@ -696,6 +696,14 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
         for (IRValue value : referenced) materializePart(value);
         for (VirtualObjectState state : objects) {
             List<IRValue> values = carrier.getVirtualObjectValues(state);
+            if (state.object() instanceof Array || state.object() instanceof Dict) {
+                // a container: created with its current content
+                loadObjectArray(values);
+                if (state.object() instanceof Array) callUtils("newArray", "([" + TOBJECT_DESC + ")" + TOBJECT_DESC);
+                else callUtils("newDict", "([" + TOBJECT_DESC + ")" + TOBJECT_DESC);
+                store(state.object());
+                continue;
+            }
             for (int i = 0; i < values.size(); i++) {
                 int key = state.members()[i];
                 mv.visitVarInsn(ALOAD, THREAD_SLOT);
@@ -1446,6 +1454,27 @@ public class EmitterImpl implements IRValueVisitor<Void, Void>, IREffectVisitor<
                 callUtils("dispatchInternal", "(" + THREAD_DESC + FRAME_DESC + "I" + TOBJECT_DESC + "Ljava/lang/String;)" + TOBJECT_DESC);
             }
         }
+        return null;
+    }
+
+    @Override
+    public Void visitLoadName(LoadName node, Void unused) {
+        loadThreadAndFrame();
+        pushInt(siteOf(node));
+        load(node.getOwner(), Repr.OBJ);
+        mv.visitLdcInsn(node.name);
+        pushInt(node.moduleId);
+        mv.visitInsn(node.rootFrame ? ICONST_1 : ICONST_0);
+        callUtils("loadName", "(" + THREAD_DESC + FRAME_DESC + "I" + TOBJECT_DESC + "Ljava/lang/String;IZ)" + TOBJECT_DESC);
+        return null;
+    }
+
+    @Override
+    public Void visitNameBindingsHold(NameBindingsHold node, Void unused) {
+        mv.visitVarInsn(ALOAD, FRAME_SLOT);
+        pushInt(node.version);
+        mv.visitInsn(node.checkFrameNames ? ICONST_1 : ICONST_0);
+        callUtils("nameBindingsHold", "(" + FRAME_DESC + "IZ)Z");
         return null;
     }
 

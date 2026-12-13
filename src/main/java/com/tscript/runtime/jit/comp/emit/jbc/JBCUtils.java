@@ -368,6 +368,34 @@ public final class JBCUtils {
     }
 
     /**
+     * Looks a name up like LOAD_NAME (see {@link BaseInterpreter#lookupName}), reporting the same
+     * error as the interpreter if it can not be found.
+     * @param owner the owner of the function the name is looked up in (Java null if it has none)
+     * @param rootFrame true if the function is the one of the frame the compiled code runs on,
+     * false for an inlined function (whose frame has no names)
+     */
+    @JITSensitive
+    public static TObject loadName(TThread thread, ImageFrame frame, int site, TObject owner, String name,
+                                   int moduleId, boolean rootFrame) {
+        Map<String, TObject> frameNames = rootFrame && frame.frame != null ? frame.frame.names : null;
+        TObject value = BaseInterpreter.lookupName(frameNames, (Module) ObjectCache.getObject(moduleId), owner, name);
+        if (value == null) {
+            reportError(thread, frame, site, InternalRuntimeErrorMessages.canNotFind(name));
+        }
+        return value;
+    }
+
+    /**
+     * Checks that a name lookup resolved while tracing still finds the same place: no names were
+     * added to the names of a module and (if checkFrameNames) the frame has no names.
+     */
+    @JITSensitive
+    public static boolean nameBindingsHold(ImageFrame frame, int version, boolean checkFrameNames) {
+        if (BaseInterpreter.nameBindingsVersion() != version) return false;
+        return !checkFrameNames || frame.frame == null || frame.frame.names.isEmpty();
+    }
+
+    /**
      * Reports a runtime error at the given site and leaves compiled code.
      */
     private static void reportError(TThread thread, ImageFrame frame, int site, String message) {

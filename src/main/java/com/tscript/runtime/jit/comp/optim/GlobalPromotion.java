@@ -130,7 +130,9 @@ public class GlobalPromotion implements IROptimizer {
     private static boolean isBarrier(Graph graph, IRValue value) {
         return value instanceof Call
                 || value instanceof ContainerRead read && !isBuiltinContainer(graph, read.getContainer())
-                || value instanceof GetIterator;
+                || value instanceof GetIterator
+                // may read a global (a member of the module) by name
+                || value instanceof LoadName;
     }
 
     private static boolean isBuiltinContainer(Graph graph, IRValue container) {
