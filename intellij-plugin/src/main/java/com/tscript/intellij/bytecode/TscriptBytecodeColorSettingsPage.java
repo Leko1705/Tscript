@@ -41,11 +41,12 @@ public class TscriptBytecodeColorSettingsPage implements ColorSettingsPage {
             module-name: main
             source: src/main.tscript
             minor: 0
-            major: 4
+            major: 14
             entrypoint: 1
 
             globals:
-            \tconst square
+            \tconst square PUBLIC
+            \tvar use#0 PRIVATE
 
             constant-pool:
             \t0 STRING "squares: "

@@ -137,8 +137,10 @@ public class ModuleLoaderImpl implements ModuleLoader, LoadingConstants {
         Member[] members = new Member[globalAmount];
         for (int i = 0; i < globalAmount; i++) {
             String name = reader.readString();
-            byte mutableByte = reader.read();
-            members[i] = Member.of(Visibility.PUBLIC, mutableByte == 1, name, Null.INSTANCE);
+            // the specs as for class members: the visibility (for accesses from other modules)
+            // and whether the global is mutable
+            byte specs = reader.read();
+            members[i] = Member.of(getVisibility(specs), isMutable(specs), name, Null.INSTANCE);
         }
         return members;
     }

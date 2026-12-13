@@ -218,7 +218,8 @@ public class TscriptBytecodeLexer extends LexerBase {
         int i = pos;
         while (i < end) {
             char c = buffer.charAt(i);
-            if (Character.isLetterOrDigit(c) || c == '_' || c == '$' || c == '@'
+            // '#' for the compiler's own globals (the flags of use directives: use#0)
+            if (Character.isLetterOrDigit(c) || c == '_' || c == '$' || c == '@' || c == '#'
                     || (c == '.' && i + 1 < end && isWordStart(buffer.charAt(i + 1)))) i++;
             else break;
         }

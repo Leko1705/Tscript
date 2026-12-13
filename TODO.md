@@ -24,3 +24,16 @@ names have to be imported one by one (`use lib.N.f;`).
   the super class are not known at compile time).
 - The debugger does not show the names imported by use directives, and expressions evaluated by
   the debugger can not use them.
+
+## `export` (visibility of globals)
+
+Since bytecode version 14 every global has specs like a class member: a visibility (public,
+protected, private) and whether it is mutable. The visibility applies to accesses from other
+modules (`LOAD_EXTERNAL`, `STORE_EXTERNAL`, `import a.b`). So far only the compiler's own globals,
+the flags of use directives (`use#N`), are private; all other globals are public.
+
+- An `export` keyword could make the globals that are not exported private, so that a module only
+  shows its exported names to the modules that import it.
+- The export list of stage 2 (`use namespace` of imported modules, above) would then be the
+  public globals.
+- The debugger shows all globals of a module, also the private ones (including the `use#N` flags).

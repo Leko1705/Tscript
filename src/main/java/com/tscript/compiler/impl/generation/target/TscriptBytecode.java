@@ -78,7 +78,8 @@ public class TscriptBytecode
         write(Conversion.to2Bytes(vars.size()));
         for (GlobalVariable var : vars) {
             write(var.name);
-            write(var.isMutable ? 1 : 0);
+            // the specs as for class members: the visibility and whether it is mutable (8)
+            write(visibility(var.visibility) | (var.isMutable ? 8 : 0));
         }
 
         writePool(file.getConstantPool());

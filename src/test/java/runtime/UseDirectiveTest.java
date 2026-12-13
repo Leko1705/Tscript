@@ -1,11 +1,18 @@
 package runtime;
 
 import com.tscript.compiler.tools.TscriptBytecodeInspector;
+import com.tscript.compiler.tools.TscriptCompiler;
+import com.tscript.runtime.stroage.Module;
+import com.tscript.runtime.stroage.loading.ModuleLoaderImpl;
+import com.tscript.runtime.typing.Member;
+import com.tscript.runtime.typing.Visibility;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.nio.file.Files;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -206,5 +213,34 @@ public class UseDirectiveTest {
         // all names of a directive in a namespace belong to the namespace
         assertOutput("namespace N { function g() { return 5; } } "
                 + "namespace M { function h() { return g() + gg(); } use N.g, N.g as gg; } print(M.h());", "10");
+    }
+
+    @Test
+    public void flagsArePrivateGlobals() throws Exception {
+        String program = AB + "var v = 1; function f() { return q(); } use A.q; print(f());";
+        String code = bytecode(program);
+        Assertions.assertTrue(code.contains("\tvar use#0 PRIVATE"), code);
+        Assertions.assertTrue(code.contains("\tvar v PUBLIC"), code);
+        Assertions.assertTrue(code.contains("\tconst A PUBLIC"), code);
+
+        ByteArrayOutputStream bytecode = new ByteArrayOutputStream();
+        new TscriptCompiler().run(new ByteArrayInputStream(program.getBytes(StandardCharsets.UTF_8)), bytecode, null);
+        File file = File.createTempFile("use-flags", ".tscriptc");
+        try {
+            Files.write(file.toPath(), bytecode.toByteArray());
+            Module module = new ModuleLoaderImpl(null).loadModule(file);
+            Member flag = module.loadMember("use#0");
+            Assertions.assertEquals(Visibility.PRIVATE, flag.getVisibility());
+            Assertions.assertTrue(flag.isMutable());
+            Member v = module.loadMember("v");
+            Assertions.assertEquals(Visibility.PUBLIC, v.getVisibility());
+            Assertions.assertTrue(v.isMutable());
+            Member a = module.loadMember("A");
+            Assertions.assertEquals(Visibility.PUBLIC, a.getVisibility());
+            Assertions.assertFalse(a.isMutable());
+        }
+        finally {
+            Files.deleteIfExists(file.toPath());
+        }
     }
 }

@@ -5,6 +5,7 @@ import com.tscript.compiler.impl.generation.compiled.instruction.*;
 import com.tscript.compiler.impl.generation.gen.adapter.NamespaceClass;
 import com.tscript.compiler.impl.generation.gen.adapter.ScriptMainFunc;
 import com.tscript.compiler.impl.utils.TCTree;
+import com.tscript.compiler.impl.utils.Visibility;
 import com.tscript.compiler.impl.utils.TCTreeScanner;
 import com.tscript.compiler.source.tree.DefinitionTree;
 import com.tscript.compiler.source.tree.Modifier;
@@ -81,7 +82,7 @@ public class FileGenerator extends TCTreeScanner<Void, Void> {
         if (globals.size() != node.useFlagBase)
             throw new IllegalStateException("the flags of the use directives do not follow the globals");
         for (int i = 0; i < node.useFlagCount; i++)
-            globals.add(new GlobalVariable("use#" + i, true));
+            globals.add(new GlobalVariable("use#" + i, true, Visibility.PRIVATE));
     }
 
     @Override
