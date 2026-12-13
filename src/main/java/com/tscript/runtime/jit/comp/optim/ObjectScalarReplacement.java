@@ -325,7 +325,8 @@ public class ObjectScalarReplacement implements IROptimizer {
      */
     public static boolean containsRemovedAllocation(List<IRValue> values) {
         for (IRValue value : values) {
-            if ((value instanceof NewObject || value instanceof NewFunction || value instanceof GetSuper)
+            if ((value instanceof NewObject || value instanceof NewFunction || value instanceof GetSuper
+                    || value instanceof Array || value instanceof Dict)
                     && Canonicalizer.anchorsOf(value).isEmpty()) {
                 return true;
             }
