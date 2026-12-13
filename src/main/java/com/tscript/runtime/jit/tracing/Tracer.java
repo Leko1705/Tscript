@@ -1033,9 +1033,6 @@ public class Tracer extends InterpreterDecorator {
         // missing arguments are filled with the default values of the parameters (see Callable.call)
         Parameters parameters = function.getParameters(getCurrentThread());
         if (argCount > parameters.count() || argCount <= parameters.getLastNonDefinedParameterIndex()) return false;
-        // each call gets its own copy of an array or dictionary default,
-        // a constant in the trace would be shared by all calls
-        if (argCount < parameters.count() && parameters.hasMutableDefault()) return false;
 
         VirtualFunction.VirtualMetadata target = function.getMetadata();
         if (target == metadata) return false;
@@ -1070,7 +1067,7 @@ public class Tracer extends InterpreterDecorator {
         List<TObject> defaults = function.getParameters(getCurrentThread()).getTail(args.size());
         if (!defaults.isEmpty()) {
             args = new ArrayList<>(args);
-            for (TObject value : defaults) args.add(constant(value));
+            for (TObject value : defaults) args.add(defaultValue(value));
         }
 
         callers.push(new CallerFrame(frame, metadata, loopHeaders, locals, stack, line, ip + 1, owner, discardResult));
@@ -1086,7 +1083,31 @@ public class Tracer extends InterpreterDecorator {
         setLine(-1);
     }
 
-    private void leaveInlined() {
+    /**
+     * The value of a missing argument. Each call gets its own copy of an Array or
+     * Dictionary default (see Parameters.getTail), so these are allocated by the trace
+     * (as an Array or Dictionary literal would be) instead of being a constant, which
+     * would be shared by all executions of the trace.
+     */
+    private IRValue defaultValue(TObject value) {
+        if (value instanceof TArray array) {
+            List<IRValue> items = new ArrayList<>();
+            for (TObject item : array.getValue()) items.add(defaultValue(item));
+            return builder.array(items);
+        }
+        if (value instanceof TDictionary dictionary) {
+            List<IRValue> keys = new ArrayList<>();
+            List<IRValue> values = new ArrayList<>();
+            for (Map.Entry<TObject, TObject> entry : dictionary.getValue().entrySet()) {
+                keys.add(defaultValue(entry.getKey()));
+                values.add(defaultValue(entry.getValue()));
+            }
+            return builder.dict(keys, values);
+        }
+        return constant(value);
+    }
+
+        private void leaveInlined() {
         CallerFrame caller = callers.pop();
         frame = caller.frame;
         metadata = caller.metadata;

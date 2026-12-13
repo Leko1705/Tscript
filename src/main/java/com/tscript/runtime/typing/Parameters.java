@@ -76,13 +76,6 @@ public class Parameters {
         return copy;
     }
 
-    /**
-     * @return true if one of the default values is an array or a dictionary
-     */
-    public boolean hasMutableDefault() {
-        return hasMutableDefault;
-    }
-
     public static boolean isMutable(TObject value) {
         return value instanceof TArray || value instanceof TDictionary;
     }
