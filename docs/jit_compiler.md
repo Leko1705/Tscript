@@ -75,9 +75,13 @@ A trace only covers the path that was recorded. Everything the trace relies on i
 - the type of a value (`Integer`, `Real`, `Boolean`, `String`, a class, ...),
 - the direction a branch took,
 - the function that is called,
-- where a name looked up at runtime (`LOAD_NAME`, e.g. a name imported by `use`) is found: a name
-  of the module, a member of `this` (guarded by the types of the object and its super objects), a
-  global or a builtin. The guard checks that no names were imported since the trace was recorded.
+- where a name looked up at runtime (`LOAD_NAME`, a member inherited from a super class imported
+  from another module) is found: a member of `this` (guarded by the types of the object and its
+  super objects), a global or a builtin.
+
+Names imported by `use` need no guard: the compiler resolves them to the loads of their paths. The
+check that a `use` on the top level was executed (`CHECK_USED`) is not recorded at all, since the
+flag of the directive only changes once, from null to set.
 
 Because types are guarded, numbers, booleans and strings can be kept unboxed as
 JVM primitives. Every guard remembers the interpreter state at that point (local variables,

@@ -3,6 +3,22 @@
 
 This section shows all new features this tscript implementation provides.
 
+### Use directives resolved by the compiler
+As in the reference implementation, the names imported by `use` are resolved when the program is
+compiled: a name imported by `use a.b.c;` is an alias of `a.b.c` (reading and assigning), names that
+can not be found and conflicting imports are compile errors, and a `use` in a block or function
+applies to the code after it there. In addition to the reference implementation, a path may go
+through imported modules and variables, and a `use` on the top level of a module (or in a namespace)
+applies to the whole module, also to the functions declared before it, once it was executed:
+```javascript
+import geometry;
+use geometry.area;              # a member of an imported module
+function f(x) { return cos(x); }
+use namespace math;             # f can use cos once this line was executed
+var p = Point(1, 2);
+use p.x as px;                  # follows p: px is p.x
+```
+
 ### Library roots (TSCRIPT_HOME, TSCRIPT_PATH)
 Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.tscript`), in its
 folders `lib/` (builtins) and `packages/` (installed packages), and in the optional directories of

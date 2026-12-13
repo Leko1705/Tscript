@@ -3,6 +3,7 @@ package com.tscript.compiler.impl.analyze;
 import com.tscript.compiler.impl.utils.*;
 import com.tscript.compiler.source.tree.Modifier;
 import com.tscript.compiler.source.tree.ThisTree;
+import com.tscript.compiler.source.utils.Location;
 import com.tscript.runtime.core.Builtins;
 
 import java.util.HashSet;
@@ -19,9 +20,23 @@ public class UsageApplier {
         private boolean inStaticContext = false;
         private boolean inSuperConstructorParams = false;
         
-        private boolean localUsePerformed = false;
-        private boolean globalUsePerformed = false;
-        private boolean inGlobalScope;
+        /** The use directives in blocks, functions and lambdas that were passed (in source order). */
+        private final Set<Symbol.AliasSymbol> passedAliases = new HashSet<>();
+
+        /**
+         * The use directives on the top level or in a namespace that are executed before the code
+         * that is checked (code of the same function, after the directive).
+         */
+        private Set<TCTree.TCUseTree> executedDirectives = new HashSet<>();
+
+        /** While the root of the path of an alias is resolved: the alias. */
+        private Symbol.AliasSymbol resolvingRootOf = null;
+
+        /**
+         * Whether the root of the path of an alias is resolved where the alias is used (the check
+         * for variables used before their declaration was done where the directive is).
+         */
+        private boolean skipEarlyUseCheck = false;
 
         /** The variables whose declaration was not reached yet (in the order of the source code). */
         private final Set<Symbol> undeclared = new HashSet<>();
@@ -31,7 +46,6 @@ public class UsageApplier {
 
         @Override
         public Void visitRoot(TCTree.TCRootTree node, Scope unused) {
-            inGlobalScope = false; // avoid any miss-behaviour
             node.accept(new TCTreeScanner<Void, Void>() {
                 @Override
                 public Void visitVarDef(TCTree.TCVarDefTree def, Void unused) {
@@ -39,158 +53,111 @@ public class UsageApplier {
                     return super.visitVarDef(def, unused);
                 }
             }, null);
-            // a use directive on the top level applies to the whole module, also to the
-            // functions and classes declared before it (as in the reference implementation)
-            for (TCTree.TCStatementTree statement : node.statements) {
-                if (statement instanceof TCTree.TCUseTree) {
-                    globalUsePerformed = true;
-                    break;
-                }
-            }
             scan(node.imports, node.scope);
             scan(node.definitions, node.scope);
-            inGlobalScope = true;
             scan(node.statements, node.scope);
             return null;
         }
 
         @Override
         public Void visitClass(TCTree.TCClassTree node, Scope scope) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
+            Set<TCTree.TCUseTree> prevExecuted = executedDirectives;
+            executedDirectives = new HashSet<>();
             super.visitClass(node, node.sym.subScope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
+            executedDirectives = prevExecuted;
             return null;
         }
 
         @Override
         public Void visitFunction(TCTree.TCFunctionTree node, Scope unused) {
+            Set<TCTree.TCUseTree> prevExecuted = executedDirectives;
+            executedDirectives = new HashSet<>();
             boolean prev = inStaticContext;
             inStaticContext = node.modifiers.flags.contains(Modifier.STATIC);
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             super.visitFunction(node, node.sym.subScope);
             inStaticContext = prev;
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
+            executedDirectives = prevExecuted;
             return null;
         }
 
         @Override
         public Void visitConstructor(TCTree.TCConstructorTree node, Scope scope) {
+            Set<TCTree.TCUseTree> prevExecuted = executedDirectives;
+            executedDirectives = new HashSet<>();
             scan(node.modifiers, node.scope);
             scan(node.parameters, node.scope);
             boolean prevStat = inStaticContext;
             inStaticContext = false;
             inSuperConstructorParams = true;
-            boolean prevLocalUsePerformed = localUsePerformed;
             scan(node.superArgs, node.scope);
             inStaticContext = prevStat;
             inSuperConstructorParams = false;
             scan(node.body, scope);
-            localUsePerformed = prevLocalUsePerformed;
+            executedDirectives = prevExecuted;
             return null;
         }
 
         @Override
         public Void visitLambda(TCTree.TCLambdaTree node, Scope scope) {
+            Set<TCTree.TCUseTree> prevExecuted = executedDirectives;
+            executedDirectives = new HashSet<>();
             // the initializers of the closures are evaluated where the lambda is created
             for (TCTree.TCClosureTree closure : node.closures)
                 scan(closure.initializer, scope);
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             scan(node.parameters, node.scope);
             scan(node.body, node.scope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
+            executedDirectives = prevExecuted;
             return null;
         }
 
         @Override
         public Void visitNamespace(TCTree.TCNamespaceTree node, Scope unused) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
+            Set<TCTree.TCUseTree> prevExecuted = executedDirectives;
+            executedDirectives = new HashSet<>();
             super.visitNamespace(node, node.sym.subScope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
+            executedDirectives = prevExecuted;
             return null;
         }
 
         @Override
         public Void visitBlock(TCTree.TCBlockTree node, Scope unused) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             super.visitBlock(node, node.scope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
             return null;
         }
 
         @Override
         public Void visitIfElse(TCTree.TCIfElseTree node, Scope scope) {
             scan(node.condition, scope);
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             scan(node.thenStatement, node.thenScope);
             scan(node.elseStatement, node.elseScope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
             return null;
         }
 
         @Override
         public Void visitWhileDoLoop(TCTree.TCWhileDoTree node, Scope scope) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             scan(node.condition, scope);
             scan(node.statement, node.scope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
             return null;
         }
 
         @Override
         public Void visitDoWhileLoop(TCTree.TCDoWhileTree node, Scope scope) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             scan(node.statement, node.scope);
             scan(node.condition, scope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
             return null;
         }
 
         @Override
         public Void visitForLoop(TCTree.TCForLoopTree node, Scope scope) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             super.visitForLoop(node, node.scope);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
             return null;
         }
 
         @Override
         public Void visitTryCatch(TCTree.TCTryCatchTree node, Scope scope) {
-            boolean prevInGlobalScope = inGlobalScope;
-            inGlobalScope = false;
-            boolean prevLocalUsePerformed = localUsePerformed;
             scan(node.tryStatement, node.tryScope);
-            localUsePerformed = prevLocalUsePerformed;
             scan(node.exceptionVar, node.exceptionVar.sym.owner);
             scan(node.catchStatement, node.exceptionVar.sym.owner);
-            inGlobalScope = prevInGlobalScope;
-            localUsePerformed = prevLocalUsePerformed;
             return null;
         }
 
@@ -242,15 +209,15 @@ public class UsageApplier {
         @Override
         public Void visitVariable(TCTree.TCVariableTree node, Scope scope) {
             
-            if (globalUsePerformed || localUsePerformed){
-                // names imported by a use directive are only known at runtime; names that are
-                // declared (e.g. local variables) are resolved statically, since a use directive
-                // must not import a name that is already declared (as in the reference implementation)
-                Symbol declared = scope.accept(new SimpleSymbolResolver(node.getName()));
-                if (declared == null) {
-                    node.sym = new Symbol.UnknownSymbol(node.name, node.location);
-                    return null;
-                }
+            Symbol.AliasSymbol alias = findAlias(scope, node.name);
+            if (alias != null) {
+                if (UseResolver.isLocal(alias.scope) && !passedAliases.contains(alias))
+                    throw Errors.usedBeforeUseDirective(node.name, node.location);
+                node.sym = alias;
+                node.alias = resolveAlias(alias, scope, node.location, true);
+                if (alias.isChecked() && !executedDirectives.contains(alias.directive))
+                    node.useCheck = alias.directive.flagAddress;
+                return null;
             }
 
             boolean hasSuperClass = hasSuperClass(scope);
@@ -315,7 +282,7 @@ public class UsageApplier {
                 }
             }
 
-            if (undeclared.contains(sym) && inDeclaringCode(scope, sym.owner))
+            if (!skipEarlyUseCheck && undeclared.contains(sym) && inDeclaringCode(scope, sym.owner))
                 return checkEarlyUse(node, sym);
 
             node.sym = sym;
@@ -434,9 +401,14 @@ public class UsageApplier {
         @Override
         public Void visitAssign(TCTree.TCAssignTree node, Scope scope) {
             super.visitAssign(node, scope);
-            if (node.left instanceof TCTree.TCVariableTree variable
-                    && variable.sym != null && variable.sym.kind == Symbol.Kind.BUILTIN) {
-                throw Errors.canNotAssignToBuiltin(variable.name, variable.location);
+            if (node.left instanceof TCTree.TCVariableTree variable) {
+                // a name imported by a use directive is assigned like its path
+                TCTree.TCExpressionTree target = variable;
+                while (target instanceof TCTree.TCVariableTree v && v.alias != null) target = v.alias;
+                if (target instanceof TCTree.TCVariableTree v
+                        && v.sym != null && v.sym.kind == Symbol.Kind.BUILTIN) {
+                    throw Errors.canNotAssignToBuiltin(variable.name, variable.location);
+                }
             }
             return null;
         }
@@ -450,11 +422,86 @@ public class UsageApplier {
 
         @Override
         public Void visitUse(TCTree.TCUseTree node, Scope scope) {
-            super.visitUse(node, scope);
-            localUsePerformed = true;
-            if (inGlobalScope)
-                globalUsePerformed = true;
+            // the paths are resolved where the directive is (reports names that can not be found
+            // also if the imported names are not used)
+            for (Symbol.AliasSymbol alias : node.aliases)
+                resolveAlias(alias, scope, node.location, false);
+            for (Symbol.AliasSymbol alias : node.aliases)
+                passedAliases.add(alias);
+            if (node.flagAddress != Symbol.NO_ADDRESS)
+                executedDirectives.add(node);
             return null;
+        }
+
+        /**
+         * Finds the alias (a name imported by a use directive) the name refers to in the scope:
+         * the innermost scope that declares or imports the name wins.
+         */
+        private Symbol.AliasSymbol findAlias(Scope scope, String name) {
+            Symbol declared = scope.accept(new SimpleSymbolResolver(name));
+            for (Scope s = scope; s != null; s = s.enclosing) {
+                if (declared != null && declared.owner == s) return null;
+                Symbol.AliasSymbol alias = s.aliases.get(name);
+                if (alias != null && (resolvingRootOf == null
+                        || UseResolver.visibleForRoot(alias, s, resolvingRootOf.scope, resolvingRootOf.order)))
+                    return alias;
+                if (s instanceof Scope.ClassScope cls && !cls.sym.isNamespace
+                        && cls.sym.superClass instanceof Symbol.ClassSymbol superSym
+                        && superSym.subScope.accept(new SuperSymbolResolver(name)) != null)
+                    return null; // an inherited member (the class is the inner scope)
+            }
+            return null;
+        }
+
+        /**
+         * The expression an alias stands for: its path, whose root is resolved in the scope of the
+         * directive (among the names declared and imported before the directive).
+         * @param occurrence true where the alias is used, false where the directive is
+         */
+        private TCTree.TCExpressionTree resolveAlias(Symbol.AliasSymbol alias, Scope scope, Location location,
+                                                    boolean occurrence) {
+            TCTree.TCVariableTree root = new TCTree.TCVariableTree(location, alias.path.get(0));
+            Symbol.AliasSymbol prevResolving = resolvingRootOf;
+            boolean prevSkip = skipEarlyUseCheck;
+            resolvingRootOf = alias;
+            skipEarlyUseCheck = occurrence;
+            try {
+                visitVariable(root, alias.scope);
+            }
+            finally {
+                resolvingRootOf = prevResolving;
+                skipEarlyUseCheck = prevSkip;
+            }
+
+            if (dependsOnLocal(root) && functionOf(alias.scope) != functionOf(scope))
+                throw Errors.canNotAccessOuterLocal(alias.name, location);
+
+            TCTree.TCExpressionTree expression = root;
+            for (int i = 1; i < alias.path.size(); i++)
+                expression = new TCTree.TCMemberAccessTree(location, expression, alias.path.get(i));
+            return expression;
+        }
+
+        /** Whether the root of the (resolved) variable is a local variable (also through aliases). */
+        private static boolean dependsOnLocal(TCTree.TCVariableTree variable) {
+            if (variable.alias != null) return dependsOnLocal(rootOf(variable.alias));
+            Symbol sym = variable.sym;
+            if (sym == null) return false;
+            if (sym.kind == Symbol.Kind.CLOSURE) return true;
+            return sym.owner != null && UseResolver.isLocal(sym.owner)
+                    && sym.kind != Symbol.Kind.ALIAS && sym.kind != Symbol.Kind.BUILTIN;
+        }
+
+        private static TCTree.TCVariableTree rootOf(TCTree.TCExpressionTree expression) {
+            while (expression instanceof TCTree.TCMemberAccessTree access) expression = access.expression;
+            return (TCTree.TCVariableTree) expression;
+        }
+
+        /** The function, lambda, class (namespace) or top level the code of the scope belongs to. */
+        private static Scope functionOf(Scope scope) {
+            Scope s = scope;
+            while (s.kind == Scope.Kind.LOCAL) s = s.enclosing;
+            return s;
         }
 
     }

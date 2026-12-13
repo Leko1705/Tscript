@@ -456,10 +456,6 @@ public final class DebugController implements DebugSession {
                     return value(result);
                 }
             }
-            if (vframe.names.containsKey(name)) {
-                vframe.names.put(name, result);
-                return value(result);
-            }
             if (vframe.getOwner() instanceof Function function && setMember(function, name, result))
                 return value(result);
             if (setMember(vframe.getModule(), name, result))
@@ -592,14 +588,13 @@ public final class DebugController implements DebugSession {
         return true;
     }
 
-    /** the local variables visible at the frame's current instruction, and its used names */
+    /** the local variables visible at the frame's current instruction */
     private static Map<String, TObject> locals(VirtualFrame frame) {
         Map<String, TObject> locals = new LinkedHashMap<>();
         for (LocalVariable local : frame.getMetadata().localVariablesAt(frame.ip)) {
             TObject value = frame.locals[local.slot()];
             if (value != null) locals.put(local.name(), value);
         }
-        locals.putAll(frame.names);
         return locals;
     }
 

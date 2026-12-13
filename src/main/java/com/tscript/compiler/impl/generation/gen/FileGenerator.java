@@ -35,6 +35,7 @@ public class FileGenerator extends TCTreeScanner<Void, Void> {
 
 
         registerGlobalVariables(node, file.getGlobalVariables());
+        registerUseFlags(node, file.getGlobalVariables());
 
         for (TCTree.TCDefinitionTree def : node.definitions)
             def.accept(this, null);
@@ -73,6 +74,15 @@ public class FileGenerator extends TCTreeScanner<Void, Void> {
             statement.accept(reg, globals);
     }
 
+
+    /** The flags of the use directives on the top level and in namespaces (see TCUseTree#flagAddress). */
+    private void registerUseFlags(TCTree.TCRootTree node, List<GlobalVariable> globals) {
+        if (node.useFlagCount == 0) return;
+        if (globals.size() != node.useFlagBase)
+            throw new IllegalStateException("the flags of the use directives do not follow the globals");
+        for (int i = 0; i < node.useFlagCount; i++)
+            globals.add(new GlobalVariable("use#" + i, true));
+    }
 
     @Override
     public Void visitFunction(TCTree.TCFunctionTree node, Void unused) {

@@ -4,8 +4,6 @@ import com.tscript.runtime.stroage.Module;
 import com.tscript.runtime.typing.TObject;
 
 import java.util.ArrayDeque;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 
 public class VirtualFrame implements Frame {
@@ -28,8 +26,6 @@ public class VirtualFrame implements Frame {
     public final ArrayDeque<Integer> safeSpots = new ArrayDeque<>();
     /** operand stack height at each ENTER_TRY (a surrounding for loop keeps its iterator there) */
     private final ArrayDeque<Integer> safeSpotHeights = new ArrayDeque<>();
-
-    public final Map<String, TObject> names = new HashMap<>();
 
 
     public VirtualFrame(VirtualFunction f){
@@ -97,17 +93,6 @@ public class VirtualFrame implements Frame {
 
     public TObject load(int index) {
         return locals[index];
-    }
-
-    public TObject loadName(String name) {
-        return names.get(name);
-    }
-
-    public boolean storeName(String name, TObject data) {
-        if (names.containsKey(name))
-            return false;
-        names.put(name, data);
-        return true;
     }
 
     public Module getModule() {

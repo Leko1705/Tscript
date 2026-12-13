@@ -69,8 +69,7 @@ public enum Opcode {
 
     IMPORT(2),
 
-    USE(2),
-    USE_MEMBERS(0),
+    CHECK_USED(3),
     LOAD_NAME(2),
     DUP(0),
     PUSH_OBJECT(0),

@@ -1,6 +1,8 @@
-# names imported by use directives are looked up at runtime (LOAD_NAME)
+# names imported by use directives are aliases resolved by the compiler: they compile to the
+# loads of their paths, a name imported on the top level is checked (CHECK_USED) in functions
 
-# a use on the top level: the names of the module (also seen by functions)
+# a use on the top level: the names are visible in the whole module, also in functions declared
+# before the directive, once it was executed
 function hyp(a, b) { return sqrt(a * a + b * b); }
 use namespace math;
 
@@ -12,10 +14,11 @@ var h = 0;
 for var i in 0:5000 do h += hyp(3, 4);
 print(h);
 
-# a use inside a function: the names of the frame
+# a use inside a function: names of a namespace of the program
 namespace N {
     function twice(x) { return 2 * x; }
     function inc(x) { return x + 1; }
+    var count = 0;
 }
 
 function local(n) {
@@ -28,7 +31,16 @@ print(local(10000));
 for var k in 0:30 do total += local(100);
 print(total);
 
-# a use of a value that is only known at runtime
+# a namespace variable assigned through its alias
+use N.count as counted;
+function countTo(n) {
+    for var i in 0:n do counted += 1;
+    return N.count;
+}
+print(countTo(10000));
+print(countTo(3));
+
+# a use of a value that is only known at runtime: the alias follows the variable
 class Counter {
 public:
     var count = 0;
@@ -53,27 +65,16 @@ function mixed(n) {
 }
 print(mixed(5000));
 
-# the binding of a name changes between iterations: the first iterations find a builtin,
-# then a use imports a name that hides it
-function changing(n) {
+# the path of an alias fails in the last iteration: reported the same way
+class Box { public: var v = 1; }
+function failing(n) {
+    var b = Box();
+    use b.v as value;
     var s = 0;
     for var i in 0:n do {
-        if i == n // 2 then { use N.inc as Integer; }
-        s += Integer(3.5);
+        if i == n - 1 then b = null;
+        s += value;
     }
     return s;
 }
-print(changing(4000));
-print(changing(10));
-
-# a name that can not be found is reported the same way
-function missing(n) {
-    use namespace N;
-    var s = 0;
-    for var i in 0:n do {
-        if i < n - 1 then s += twice(i);
-        else s += nowhere(i);
-    }
-    return s;
-}
-print(missing(3000));
+print(failing(3000));

@@ -28,6 +28,13 @@ public class AssignGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitVariable(TCTree.TCVariableTree node, Void unused) {
+        if (node.alias != null) {
+            // a name imported by a use directive: assigned like its path
+            user.genUseCheck(node);
+            node.alias.accept(this, null);
+            return null;
+        }
+
         user.stackShrinks();
         Symbol sym = node.sym;
 

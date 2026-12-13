@@ -1,0 +1,157 @@
+package runtime;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.util.Map;
+
+/**
+ * Use directives are resolved by the compiler: a name imported by {@code use a.b.c;} is an alias of
+ * the path {@code a.b.c} in the scope of the directive (see TODO.md / docs).
+ */
+public class UseDirectiveTest {
+
+    private static String run(String code) throws IOException {
+        return TestProjects.run(Map.of("main.tscript", code));
+    }
+
+    private static void assertOutput(String code, String expected) throws IOException {
+        Assertions.assertEquals(expected + "\nexit code: 0\n", run(code), code);
+    }
+
+    private static void assertCompileError(String code, String message) throws IOException {
+        String output = run(code);
+        Assertions.assertTrue(output.contains("compile error") && output.contains(message),
+                "expected compile error '" + message + "' for:\n" + code + "\nbut got:\n" + output);
+    }
+
+    private static void assertRuntimeError(String code, String message) throws IOException {
+        String output = run(code);
+        Assertions.assertTrue(!output.contains("compile error") && output.contains(message)
+                        && output.contains("exit code: 1"),
+                "expected runtime error '" + message + "' for:\n" + code + "\nbut got:\n" + output);
+    }
+
+    private static final String AB = "namespace A { var x = 1; function q() { return 1; } } "
+            + "namespace B { var x = 2; function y() { return 2; } } ";
+
+    @Test
+    public void variants() throws IOException {
+        assertOutput("""
+                namespace a { namespace b { var y = "hello"; function f() { return "f"; } } }
+                { use namespace a; print(b.y); }
+                { use namespace a.b; print(y); }
+                { use a.b.y; print(y); }
+                { from a use namespace b; print(y); }
+                { from a use b.y; print(y); }
+                { from a.b use y; print(y); }
+                { from a.b use y as z, f; print(z + f()); }
+                """, "hello\nhello\nhello\nhello\nhello\nhello\nhellof");
+    }
+
+    @Test
+    public void namesOfFunctionsAreVisibleInNestedFunctionsAndLambdas() throws IOException {
+        assertOutput("function f() { use namespace math; var g = function() { return cos(0); }; return g(); } print(f());", "1");
+        assertOutput("function f() { use namespace math; function g() { return cos(0); } return g(); } print(f());", "1");
+    }
+
+    @Test
+    public void namesBelongToTheirBlock() throws IOException {
+        assertOutput(AB + "function f() { { use A.x; print(x); } { use B.x; print(x); } } f();", "1\n2");
+        assertCompileError(AB + "function f() { use namespace A; { use B.y; } return y(); } print(f());",
+                "can not find symbol 'y'");
+        assertOutput(AB + "for var i in 0:2 do { use A.x; print(x); }", "1\n1");
+    }
+
+    @Test
+    public void namesThatCanNotBeFoundAreCompileErrors() throws IOException {
+        assertCompileError("use namespace math; function f() { return coss(0); } print(1);", "can not find symbol 'coss'");
+        assertCompileError(AB + "use A.nothing;", "nothing");
+        assertCompileError("use nowhere.x;", "can not find symbol 'nowhere'");
+    }
+
+    @Test
+    public void namesInFunctionsAreAvailableAfterTheDirective() throws IOException {
+        assertCompileError(AB + "function f() { var r = q(); use A.q; return r; }", "used before the use directive");
+    }
+
+    @Test
+    public void namesOnTheTopLevelAreAvailableInTheWholeModuleOnceExecuted() throws IOException {
+        assertOutput("""
+                function f(x) { return cos(x) + max(1, 2); }
+                use namespace math;
+                print(f(0));
+                """, "3");
+        assertRuntimeError("function f() { return cos(0); } print(f()); use namespace math;", "can not find 'cos'");
+        assertRuntimeError("print(cos(0)); use namespace math;", "can not find 'cos'");
+        // in a namespace
+        assertOutput("namespace N { use namespace math; function f() { return cos(0); } } print(N.f());", "1");
+    }
+
+    @Test
+    public void conflicts() throws IOException {
+        assertCompileError(AB + "function f() { use A.x; var x = 2; }", "conflicts with a declaration");
+        assertCompileError(AB + "function f() { var x = 2; use A.x; }", "conflicts with a declaration");
+        assertCompileError(AB + "var x = 3; use namespace A;", "conflicts with a declaration");
+        assertCompileError(AB + "use namespace A; use namespace B;", "conflicts with another use directive");
+        assertCompileError("namespace N { function print(x) { } } use namespace N; print(5);", "conflicts with the builtin 'print'");
+        // inside a function, an imported name hides the builtin
+        assertOutput("namespace N { function print(x) { } } function f() { use namespace N; print(5); } f(); print(6);", "6");
+        // the same entity twice is tolerated
+        assertOutput(AB + "use A.x; use A.x; use namespace A; print(x);", "1");
+        // use x; reserves the name x
+        assertCompileError("function g() { return 1; } function f() { use g; var g = 2; return g; }", "conflicts with a declaration");
+        assertOutput("function g() { return 1; } function f() { var g = 2; use g; return g; } print(f()); var x = 1; use x; print(x);", "2\n1");
+    }
+
+    @Test
+    public void importedNamesAreAliases() throws IOException {
+        assertOutput("var n = 5; use n as m; n = 6; print(m); m = 7; print(n);", "6\n7");
+        assertOutput("namespace N { var v = 1; } use N.v; v = 3; print(N.v); N.v += 1; print(v); v += 2; print(N.v);", "3\n4\n6");
+        assertOutput("""
+                class P { public: var x; constructor(x) { this.x = x; } }
+                var o = P(1);
+                use o.x as y;
+                o = P(2);
+                print(y);
+                y = 5;
+                print(o.x);
+                """, "2\n5");
+        assertOutput("class C { public: static var s = 4; static function q() { return 2; } } use C.s, C.q; print(s + q());", "6");
+    }
+
+    @Test
+    public void localsCanNotBeUsedInNestedFunctions() throws IOException {
+        assertCompileError("function f() { var n = 1; use n as m; var g = function() { return m; }; return g(); }",
+                "can not access");
+        assertOutput("function f() { var n = 1; use n as m; n = 2; return m; } print(f());", "2");
+    }
+
+    @Test
+    public void useNamespaceNeedsANamespace() throws IOException {
+        assertCompileError("class C { private: static function p() { return 1; } public: static function q() { return 2; } } use namespace C;",
+                "'C' is not a namespace");
+        assertCompileError("namespace A { function a() { return 1; } } use namespace A.a;", "'A.a' is not a namespace");
+        assertCompileError("var d = {\"k\": 1}; use namespace d;", "'d' is not a namespace");
+        assertCompileError("namespace N { function f() { return 1; } } use N.g;", "g");
+    }
+
+    @Test
+    public void namesOfImportedModules() throws IOException {
+        Map<String, String> sources = Map.of(
+                "lib.tscript", "function f() { return 3; } namespace N { function g() { return 4; } }",
+                "main.tscript", "import lib; use lib.f; use lib.N.g as gg; function h() { return f() + gg(); } print(f()); print(gg()); print(h());");
+        Assertions.assertEquals("3\n4\n7\nexit code: 0\n", TestProjects.run(sources));
+
+        String output = TestProjects.run(Map.of(
+                "lib.tscript", "namespace N { function g() { return 4; } }",
+                "main.tscript", "import lib; use namespace lib.N; print(g());"));
+        Assertions.assertTrue(output.contains("compile error") && output.contains("not known at compile time"), output);
+    }
+
+    @Test
+    public void builtinsCanNotBeAssignedThroughAliases() throws IOException {
+        assertCompileError("function f() { use print; print = 3; }", "print");
+    }
+}

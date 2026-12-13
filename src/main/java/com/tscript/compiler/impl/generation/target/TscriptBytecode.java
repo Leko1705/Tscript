@@ -569,13 +569,9 @@ public class TscriptBytecode
     }
 
     @Override
-    public void writeUse(Use inst) {
-        write(Opcode.USE, Conversion.to2Bytes(inst.address));
-    }
-
-    @Override
-    public void writeUseMembers(UseMembers inst) {
-        write(Opcode.USE_MEMBERS);
+    public void writeCheckUsed(CheckUsed inst) {
+        byte[] name = Conversion.to2Bytes(inst.address);
+        write(Opcode.CHECK_USED, (byte) inst.flagAddress, name[0], name[1]);
     }
 
 

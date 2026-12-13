@@ -1012,6 +1012,12 @@ public abstract class TCTree implements Tree {
 
         public GlobalScope scope;
 
+        /**
+         * The first global address of the flags of the use directives on the top level and in
+         * namespaces (see {@link TCUseTree#flagAddress}), and their number.
+         */
+        public int useFlagBase, useFlagCount;
+
         /** The files included with {@code include "file";}, in the order of the directives. */
         public List<Include> includes = List.of();
 
@@ -1225,6 +1231,15 @@ public abstract class TCTree implements Tree {
         public final TCExpressionTree used;
         public final String name;
 
+        /** The names the directive imports (set by the UseResolver). */
+        public List<AliasSymbol> aliases = List.of();
+
+        /**
+         * The global that is set when the directive is executed, for a directive on the top level
+         * of a module or in a namespace that imports names (else {@link Symbol#NO_ADDRESS}).
+         */
+        public int flagAddress = Symbol.NO_ADDRESS;
+
         public TCUseTree(Location location, TCExpressionTree used, String name) {
             super(location);
             this.used = used;
@@ -1300,6 +1315,19 @@ public abstract class TCTree implements Tree {
 
         /** Whether the variable is a static member of a class enclosing the current (nested) class. */
         public boolean inEnclosingClass;
+
+        /**
+         * For a name imported by a use directive: the expression the name stands for (its path,
+         * resolved where the directive is); reads and writes of the name compile like it.
+         */
+        public TCExpressionTree alias;
+
+        /**
+         * For a name imported by a use directive on the top level of a module or in a namespace:
+         * the flag of the directive if it must be checked that the directive was executed, else
+         * {@link Symbol#NO_ADDRESS}.
+         */
+        public int useCheck = Symbol.NO_ADDRESS;
 
         public TCVariableTree(Location location, String name) {
             super(location);

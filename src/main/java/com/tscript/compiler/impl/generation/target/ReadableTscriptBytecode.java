@@ -462,13 +462,8 @@ public class ReadableTscriptBytecode implements Target, PoolWriter, PoolEntryWri
     }
 
     @Override
-    public void writeUse(Use inst) {
-        writeInst("USE " + inst.address);
-    }
-
-    @Override
-    public void writeUseMembers(UseMembers inst) {
-        writeInst("USE_MEMBERS");
+    public void writeCheckUsed(CheckUsed inst) {
+        writeInst("CHECK_USED " + inst.flagAddress + " " + inst.address);
     }
 
 

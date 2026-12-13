@@ -545,18 +545,30 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
         return null;
     }
 
+    /**
+     * A use directive is resolved by the compiler: only a directive on the top level of a module or
+     * in a namespace sets its flag, the names it imports are available from then on.
+     */
     @Override
     public Void visitUse(TCUseTree node, Void unused) {
-        scan(node.used, null);
-        newLine(node);
-        if (node.name == null) {
-            func.getInstructions().add(new UseMembers());
+        if (node.flagAddress != Symbol.NO_ADDRESS) {
+            newLine(node);
+            func.getInstructions().add(new PushBool(true));
+            stackGrows();
+            func.getInstructions().add(new StoreGlobal(node.flagAddress));
+            stackShrinks();
         }
-        else {
-            func.getInstructions().add(new Use(PoolPutter.putUtf8(context, node.name)));
-        }
-        stackShrinks();
         return null;
+    }
+
+    /**
+     * For a name imported by a use directive on the top level or in a namespace that may not have
+     * been executed yet: checks that it was executed.
+     */
+    void genUseCheck(TCVariableTree node) {
+        if (node.useCheck == Symbol.NO_ADDRESS) return;
+        newLine(node);
+        func.getInstructions().add(new CheckUsed(node.useCheck, PoolPutter.putUtf8(context, node.name)));
     }
 
     @Override
@@ -863,6 +875,13 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     @Override
     public Void visitVariable(TCVariableTree node, Void unused) {
+        if (node.alias != null) {
+            // a name imported by a use directive: loaded like its path
+            genUseCheck(node);
+            scan(node.alias, null);
+            return null;
+        }
+
         stackGrows();
 
         int addr = node.sym.address;

@@ -294,13 +294,8 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void useMembers() {
-        interpreter.useMembers();
-    }
-
-    @Override
-    public void use(byte b1, byte b2) {
-        interpreter.use(b1, b2);
+    public void checkUsed(byte address, byte b1, byte b2) {
+        interpreter.checkUsed(address, b1, b2);
     }
 
     @Override

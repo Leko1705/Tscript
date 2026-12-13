@@ -1379,45 +1379,25 @@ public class Tracer extends InterpreterDecorator {
     }
 
     /**
-     * Records LOAD_NAME. The lookup of the interpreter (see {@link BaseInterpreter#lookupName}) is
-     * done while tracing; the place the name is found at (its binding) is speculated on, and the
-     * compiled code loads the value directly from there:
+     * Records LOAD_NAME (a member inherited from a super class imported from another module). The
+     * lookup of the interpreter (see {@link BaseInterpreter#lookupName}) is done while tracing; the
+     * place the name is found at (its binding) is speculated on, and the compiled code loads the
+     * value directly from there:
      * <ul>
-     *     <li>a name imported by a use directive on the top level of the module: a constant, such
-     *     names can not be rebound</li>
      *     <li>a member of the owner or of one of its super objects: read at a fixed index, guarded
      *     by the exact types of the owner and the super objects walked</li>
      *     <li>a member of the module: a global</li>
      *     <li>a builtin</li>
      * </ul>
-     * The binding only changes when names are added by use directives, so a guard checks that the
-     * frame has no names (only the frame the compiled code runs on can have names, a traced or
-     * inlined function never executes a use directive) and that no names were added to the names
-     * of a module since the trace was recorded. If the frame has names while tracing, or the owner
-     * is not an instance of a class, the name is looked up at runtime ({@link LoadName}).
+     * If the owner is not an instance of a class, the name is looked up at runtime
+     * ({@link LoadName}).
      */
     private void recordLoadName(String name) {
         VirtualFrame current = frame;
-        boolean rootFrame = callers.isEmpty();
         int moduleId = ObjectCache.putId(current.getModule());
         TObject runtimeOwner = current.getOwner();
         IRValue ownerValue = ownerValue();
-
-        if (!current.names.isEmpty()) {
-            // names imported in the function: looked up at runtime
-            push(builder.loadName(ownerValue, name, moduleId, rootFrame));
-            return;
-        }
-
         State state = state();
-        GuardBool bindings = guard(builder.nameBindingsHold(BaseInterpreter.nameBindingsVersion(), rootFrame), state);
-        bindings.setSideTraceable(false);
-
-        TObject moduleName = BaseInterpreter.loadModuleName(current.getModule(), name);
-        if (moduleName != null) {
-            push(constant(moduleName));
-            return;
-        }
 
         if (runtimeOwner instanceof VirtualFunction function && function.getMetadata() == current.getMetadata()
                 && function.getSuper() == null) {
@@ -1425,7 +1405,7 @@ public class Tracer extends InterpreterDecorator {
             // lambda): its members are the captured variables of a lambda, the same for every
             // function of this code
             if (function.loadMember(name) != null) {
-                push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+                push(builder.loadName(ownerValue, name, moduleId));
                 return;
             }
             guard(builder.isCallee(ownerValue, ObjectCache.putId(current.getMetadata())), state).setSideTraceable(false);
@@ -1434,7 +1414,7 @@ public class Tracer extends InterpreterDecorator {
             int[] path = ownerPath(runtimeOwner, name);
             if (path == null) {
                 // not an instance of a class (e.g. a lambda or a native object)
-                push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+                push(builder.loadName(ownerValue, name, moduleId));
                 return;
             }
             int depth = path.length - 1;
@@ -1460,7 +1440,7 @@ public class Tracer extends InterpreterDecorator {
                 push(builder.loadGlobal(new GlobalRef(moduleId, index)));
             }
             else {
-                push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+                push(builder.loadName(ownerValue, name, moduleId));
             }
             return;
         }
@@ -1473,7 +1453,7 @@ public class Tracer extends InterpreterDecorator {
 
         // the name can not be found: the interpreter reports the error, the generic lookup
         // reports it the same way
-        push(builder.loadName(ownerValue, name, moduleId, rootFrame));
+        push(builder.loadName(ownerValue, name, moduleId));
     }
 
     /**
@@ -1628,16 +1608,15 @@ public class Tracer extends InterpreterDecorator {
         super.importModule(b1, b2);
     }
 
+    /**
+     * Records CHECK_USED: nothing. The flag of a use directive is a global that is only ever set
+     * (from null to true, by the directive itself), so the check that succeeds while tracing
+     * succeeds whenever the trace runs.
+     */
     @Override
-    public void useMembers() {
-        unsupported("USE_MEMBERS");
-        super.useMembers();
-    }
-
-    @Override
-    public void use(byte b1, byte b2) {
-        unsupported("USE");
-        super.use(b1, b2);
+    public void checkUsed(byte address, byte b1, byte b2) {
+        rec(() -> {});
+        super.checkUsed(address, b1, b2);
     }
 
 

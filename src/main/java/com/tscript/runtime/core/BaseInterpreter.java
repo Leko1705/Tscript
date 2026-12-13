@@ -655,70 +655,10 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void useMembers() {
-        TObject used = thread.pop();
-
-        for (Member member : used.getMembers()){
-            storeMember(member.getName(), member.get());
-        }
-    }
-
-    @Override
-    public void use(byte b1, byte b2) {
-        String name = getUtf8Constant(b1, b2);
-        TObject value = thread.pop();
-        storeMember(name, value);
-    }
-
-    /**
-     * The names imported by use directives on the top level of a module: they are visible
-     * in the whole module, also in its functions (as in the reference implementation).
-     */
-    private static final Map<com.tscript.runtime.stroage.Module, Map<String, TObject>> moduleNames =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
-
-    /**
-     * Incremented whenever a name is added to the names of a module (a use directive on the top
-     * level of a module). Compiled code that resolved a name lookup (LOAD_NAME) while tracing
-     * checks that this did not change: the lookup might find another entity otherwise. Names
-     * added to the names of a frame are checked by the compiled code itself (see
-     * {@link com.tscript.runtime.jit.comp.emit.jbc.JBCUtils#nameBindingsHold}).
-     */
-    private static volatile int nameBindingsVersion = 0;
-
-    public static int nameBindingsVersion() {
-        return nameBindingsVersion;
-    }
-
-    public static TObject loadModuleName(com.tscript.runtime.stroage.Module module, String name) {
-        Map<String, TObject> names = moduleNames.get(module);
-        if (names == null) return null;
-        synchronized (names) {
-            return names.get(name);
-        }
-    }
-
-    private void storeMember(String name, TObject value){
-        VirtualFrame frame = thread.topVirtualFrame();
-        if ("__main__".equals(frame.getName())) {
-            Map<String, TObject> names = moduleNames.computeIfAbsent(frame.getModule(), m -> new HashMap<>());
-            synchronized (names) {
-                TObject existing = names.get(name);
-                if (existing != null && existing != value) {
-                    thread.reportRuntimeError(InternalRuntimeErrorMessages.nameAlreadyExists(name));
-                    return;
-                }
-                if (existing == null) {
-                    names.put(name, value);
-                    nameBindingsVersion++;
-                }
-            }
-            return;
-        }
-        boolean success = frame.storeName(name, value);
-        if (!success && frame.loadName(name) != value){
-            // using the same entity twice is tolerated, as in the reference implementation
-            thread.reportRuntimeError(InternalRuntimeErrorMessages.nameAlreadyExists(name));
+    public void checkUsed(byte address, byte b1, byte b2) {
+        Module module = thread.topVirtualFrame().getModule();
+        if (module.loadMember(address).get() == Null.INSTANCE) {
+            thread.reportRuntimeError(InternalRuntimeErrorMessages.canNotFind(getUtf8Constant(b1, b2)));
         }
     }
 
@@ -726,7 +666,7 @@ public class BaseInterpreter implements Interpreter {
     public void loadName(byte b1, byte b2) {
         String name = getUtf8Constant(b1, b2);
         VirtualFrame frame = thread.topVirtualFrame();
-        TObject value = lookupName(frame.names, frame.getModule(), frame.getOwner(), name);
+        TObject value = lookupName(frame.getModule(), frame.getOwner(), name);
         if (value == null) {
             thread.reportRuntimeError(InternalRuntimeErrorMessages.canNotFind(name));
             return;
@@ -735,24 +675,18 @@ public class BaseInterpreter implements Interpreter {
     }
 
     /**
-     * Resolves a name that is looked up at runtime (LOAD_NAME). The first hit wins:
+     * Resolves a name that is looked up at runtime (LOAD_NAME): the members inherited from a super
+     * class that is imported from another module, whose members the compiler does not know (the
+     * names imported by use directives are resolved by the compiler). The first hit wins:
      * <ol>
-     *     <li>the names of the frame (imported by use directives in the function)</li>
-     *     <li>the names of the module (imported by use directives on the top level)</li>
      *     <li>the members of the owner of the function, then the (protected or public) members of
      *     its super objects</li>
      *     <li>the members of the module</li>
      *     <li>the builtins</li>
      * </ol>
-     * @param frameNames the names of the frame, null if it has none
      * @return the value or null if the name can not be found
      */
-    public static TObject lookupName(Map<String, TObject> frameNames, com.tscript.runtime.stroage.Module module,
-                                     TObject owner, String name) {
-        TObject value = frameNames != null ? frameNames.get(name) : null;
-        if (value == null) value = loadModuleName(module, name);
-        if (value != null) return value;
-
+    public static TObject lookupName(com.tscript.runtime.stroage.Module module, TObject owner, String name) {
         if (owner != null){
             TObject curr = owner;
             Member found = curr.loadMember(name);

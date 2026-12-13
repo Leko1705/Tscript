@@ -25,6 +25,9 @@ public abstract class Scope {
 
     public final Map<String, Symbol> symbols = new HashMap<>();
 
+    /** The names imported into this scope by use directives (see {@link Symbol.AliasSymbol}). */
+    public final Map<String, Symbol.AliasSymbol> aliases = new HashMap<>();
+
 
     public Scope(Kind kind, Scope enclosing, ClassScope owner, GlobalScope topLevel) {
         this.kind = kind;
