@@ -241,4 +241,18 @@ public class ReferenceCompatibilityTest {
         assertOutput(classes + "print([C().viaThis(), B().viaThis(), A().viaThis(), C().viaName(), D().viaThis()]);",
                 "[C:B:A,B:A,A,A,A]");
     }
+
+    @Test
+    public void eachCallGetsItsOwnCopyOfAContainerDefault() throws IOException {
+        assertOutput("""
+                function f(a = [], d = {"k": [1]}) { a.push(1); d["k"].push(2); return [a, d]; }
+                print(f()); print(f()); print(f([5]));
+                """, "[[1],{k:[1,2]}]\n[[1],{k:[1,2]}]\n[[5,1],{k:[1,2]}]");
+    }
+
+    @Test
+    public void thisInALambdaIsTheLambda() throws IOException {
+        String cls = "class A { public: var x = 1; function get() { return function() { return this.x; }; } }\n";
+        Assertions.assertTrue(run(cls + "print(A().get()());").contains("Function has no member 'x'"));
+    }
 }

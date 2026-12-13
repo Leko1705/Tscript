@@ -1033,6 +1033,9 @@ public class Tracer extends InterpreterDecorator {
         // missing arguments are filled with the default values of the parameters (see Callable.call)
         Parameters parameters = function.getParameters(getCurrentThread());
         if (argCount > parameters.count() || argCount <= parameters.getLastNonDefinedParameterIndex()) return false;
+        // each call gets its own copy of an array or dictionary default,
+        // a constant in the trace would be shared by all calls
+        if (argCount < parameters.count() && parameters.hasMutableDefault()) return false;
 
         VirtualFunction.VirtualMetadata target = function.getMetadata();
         if (target == metadata) return false;

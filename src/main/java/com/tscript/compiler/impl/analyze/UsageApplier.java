@@ -405,6 +405,10 @@ public class UsageApplier {
             super.visitMemberAccess(node, scope);
             if (node.expression instanceof ThisTree){
                 Scope.ClassScope clsScope = scope.owner;
+                // in a lambda 'this' is the lambda itself (as in the reference
+                // implementation): the member is looked up at runtime
+                if (clsScope == null)
+                    return null;
                 node.sym = clsScope.symbols.get(node.memberName);
                 if (node.sym == null && hasSuperClass(scope)) {
                     // like in the reference implementation, 'this.x' also finds the

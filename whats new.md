@@ -467,6 +467,10 @@ Apart from the extensions above, programs behave as in the
   is declared sees `null`
 - the values a lambda captures (`function[c]() {...}`) are local variables of each call: they can
   be assigned, but every call starts again with the captured value
+- an Array or Dictionary default value of a parameter is a new copy in every call
+  (`function f(a = []) { a.push(1); return a; }` returns `[1]` every time)
+- in a lambda, `this` is the lambda itself: `this.x` in a lambda declared in a method is looked
+  up in the lambda (a runtime error), not in the object of the method
 - `for x in ...` assigns to an existing variable `x` (`for var x in ...` declares it)
 - an assignment is a statement: it can not be chained (`x = y = 1;`) or used as a value
 - operands are evaluated from left to right: the arguments of a call, the items of Array and
