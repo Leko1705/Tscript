@@ -7,6 +7,7 @@ import com.tscript.compiler.source.utils.Location;
 import com.tscript.runtime.core.Builtins;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
 public class UsageApplier {
@@ -28,6 +29,9 @@ public class UsageApplier {
          * that is checked (code of the same function, after the directive).
          */
         private Set<TCTree.TCUseTree> executedDirectives = new HashSet<>();
+
+        /** The directive statements (their first trees) that are checked somewhere, in source order. */
+        private final Set<TCTree.TCUseTree> checkedDirectives = new LinkedHashSet<>();
 
         /** While the root of the path of an alias is resolved: the alias. */
         private Symbol.AliasSymbol resolvingRootOf = null;
@@ -56,6 +60,12 @@ public class UsageApplier {
             scan(node.imports, node.scope);
             scan(node.definitions, node.scope);
             scan(node.statements, node.scope);
+
+            // only the directives that are checked somewhere need a flag
+            int flag = node.useFlagBase;
+            for (TCTree.TCUseTree directive : checkedDirectives)
+                directive.flagAddress = flag++;
+            node.useFlagCount = flag - node.useFlagBase;
             return null;
         }
 
@@ -215,8 +225,10 @@ public class UsageApplier {
                     throw Errors.usedBeforeUseDirective(node.name, node.location);
                 node.sym = alias;
                 node.alias = resolveAlias(alias, scope, node.location, true);
-                if (alias.isChecked() && !executedDirectives.contains(alias.directive))
-                    node.useCheck = alias.directive.flagAddress;
+                if (alias.isChecked() && !executedDirectives.contains(alias.directive.group)) {
+                    node.useCheck = alias.directive.group;
+                    checkedDirectives.add(node.useCheck);
+                }
                 return null;
             }
 
@@ -428,8 +440,8 @@ public class UsageApplier {
                 resolveAlias(alias, scope, node.location, false);
             for (Symbol.AliasSymbol alias : node.aliases)
                 passedAliases.add(alias);
-            if (node.flagAddress != Symbol.NO_ADDRESS)
-                executedDirectives.add(node);
+            if (node.moduleLevel)
+                executedDirectives.add(node.group);
             return null;
         }
 

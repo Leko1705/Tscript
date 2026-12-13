@@ -1,9 +1,13 @@
 package runtime;
 
+import com.tscript.compiler.tools.TscriptBytecodeInspector;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 /**
@@ -153,5 +157,54 @@ public class UseDirectiveTest {
     @Test
     public void builtinsCanNotBeAssignedThroughAliases() throws IOException {
         assertCompileError("function f() { use print; print = 3; }", "print");
+    }
+
+    private static String bytecode(String code) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        new TscriptBytecodeInspector().run(
+                new ByteArrayInputStream(code.getBytes(StandardCharsets.UTF_8)), out, new String[0]);
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
+    private static int count(String text, String part) {
+        return text.split(java.util.regex.Pattern.quote(part), -1).length - 1;
+    }
+
+    @Test
+    public void onlyCheckedDirectivesHaveFlags() {
+        // no code may run before the directive: no flag, nothing set
+        String code = bytecode(AB + "use A.q; from B use y; print(q() + y());");
+        Assertions.assertEquals(0, count(code, "use#"), code);
+        Assertions.assertEquals(0, count(code, "CHECK_USED"), code);
+
+        // only the directive that is checked gets a flag
+        code = bytecode(AB + "function f() { return q(); } use A.q; from B use y; print(f() + y());");
+        Assertions.assertEquals(1, count(code, "var use#"), code);
+        Assertions.assertEquals(1, count(code, "CHECK_USED"), code);
+        Assertions.assertEquals(1, count(code, "PUSH_BOOL true"), code);
+    }
+
+    @Test
+    public void namesOfOneDirectiveShareTheFlag() throws IOException {
+        String program = AB + "function f() { return q() + y(); } use A.q, B.y; print(f());";
+        String code = bytecode(program);
+        Assertions.assertEquals(1, count(code, "var use#"), code);
+        Assertions.assertEquals(2, count(code, "CHECK_USED"), code);
+        Assertions.assertEquals(1, count(code, "PUSH_BOOL true"), code);
+        assertOutput(program, "3");
+
+        program = AB + "function f() { return x + y(); } from B use x, y; print(f());";
+        code = bytecode(program);
+        Assertions.assertEquals(1, count(code, "var use#"), code);
+        assertOutput(program, "4");
+
+        // the second name of the directive is checked with the shared flag
+        assertRuntimeError(AB + "function f() { return y(); } print(f()); use A.q, B.y;", "can not find 'y'");
+        assertRuntimeError("namespace N { function g() { return 5; } } "
+                + "namespace M { function h() { return gg(); } var r = h(); use N.g, N.g as gg; }", "can not find 'gg'");
+
+        // all names of a directive in a namespace belong to the namespace
+        assertOutput("namespace N { function g() { return 5; } } "
+                + "namespace M { function h() { return g() + gg(); } use N.g, N.g as gg; } print(M.h());", "10");
     }
 }

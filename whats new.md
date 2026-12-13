@@ -18,6 +18,9 @@ use namespace math;             # f can use cos once this line was executed
 var p = Point(1, 2);
 use p.x as px;                  # follows p: px is p.x
 ```
+Only where a name may be used before its directive was executed (as `cos` in `f`) the compiler emits
+a check (`CHECK_USED`) of a flag that the directive sets; all names of one directive
+(`use a, b;`) share that flag, and a directive that is never checked has none.
 
 ### Library roots (TSCRIPT_HOME, TSCRIPT_PATH)
 Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.tscript`), in its

@@ -193,7 +193,7 @@ public abstract class Symbol implements Cloneable {
          * blocks, functions and lambdas are available after the directive in the source order.
          */
         public boolean isChecked() {
-            return directive.flagAddress != NO_ADDRESS;
+            return directive.moduleLevel;
         }
 
     }

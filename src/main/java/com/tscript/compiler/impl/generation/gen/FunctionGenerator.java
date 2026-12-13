@@ -547,11 +547,12 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
 
     /**
      * A use directive is resolved by the compiler: only a directive on the top level of a module or
-     * in a namespace sets its flag, the names it imports are available from then on.
+     * in a namespace that is checked somewhere sets its flag (once per directive statement), the
+     * names it imports are available from then on.
      */
     @Override
     public Void visitUse(TCUseTree node, Void unused) {
-        if (node.flagAddress != Symbol.NO_ADDRESS) {
+        if (node.group == node && node.flagAddress != Symbol.NO_ADDRESS) {
             newLine(node);
             func.getInstructions().add(new PushBool(true));
             stackGrows();
@@ -566,9 +567,9 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
      * been executed yet: checks that it was executed.
      */
     void genUseCheck(TCVariableTree node) {
-        if (node.useCheck == Symbol.NO_ADDRESS) return;
+        if (node.useCheck == null) return;
         newLine(node);
-        func.getInstructions().add(new CheckUsed(node.useCheck, PoolPutter.putUtf8(context, node.name)));
+        func.getInstructions().add(new CheckUsed(node.useCheck.flagAddress, PoolPutter.putUtf8(context, node.name)));
     }
 
     @Override

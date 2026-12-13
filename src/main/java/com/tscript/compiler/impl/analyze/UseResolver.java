@@ -21,8 +21,10 @@ import java.util.TreeSet;
  * into a scope from different paths, and (on the top level) a name of a builtin. The names
  * themselves are resolved by the {@link UsageApplier}.
  * <p>
- * A directive on the top level of a module or in a namespace gets a flag (a global, see
- * {@link TCUseTree#flagAddress}) that is set when it is executed.
+ * A directive on the top level of a module or in a namespace is marked
+ * ({@link TCUseTree#moduleLevel}): where its names are used in code that may run before it, the
+ * UsageApplier gives the directive statement a flag (a global, see {@link TCUseTree#flagAddress})
+ * that is set when it is executed and checked where the names are used.
  */
 public class UseResolver {
 
@@ -44,8 +46,6 @@ public class UseResolver {
         /** the number of directives visited (in the source order) */
         private int order = 0;
 
-        private int nextFlag;
-
         @Override
         public Void visitRoot(TCRootTree node, Scope unused) {
             int base = 0;
@@ -53,10 +53,7 @@ public class UseResolver {
                 if (sym.address != Symbol.NO_ADDRESS) base = Math.max(base, sym.address + 1);
             }
             node.useFlagBase = base;
-            nextFlag = base;
-            super.visitRoot(node, node.scope);
-            node.useFlagCount = nextFlag - base;
-            return null;
+            return super.visitRoot(node, node.scope);
         }
 
         @Override
@@ -152,8 +149,7 @@ public class UseResolver {
             for (AliasSymbol alias : aliases) {
                 if (!isSelfAlias(alias.name, alias.path)) importsNames = true;
             }
-            if (importsNames && isModuleLevel(scope))
-                node.flagAddress = nextFlag++;
+            node.moduleLevel = importsNames && isModuleLevel(scope);
             return null;
         }
 

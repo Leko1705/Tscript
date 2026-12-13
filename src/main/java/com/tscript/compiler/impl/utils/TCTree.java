@@ -1014,7 +1014,8 @@ public abstract class TCTree implements Tree {
 
         /**
          * The first global address of the flags of the use directives on the top level and in
-         * namespaces (see {@link TCUseTree#flagAddress}), and their number.
+         * namespaces (see {@link TCUseTree#flagAddress}; set by the UseResolver), and their number
+         * (set by the UsageApplier: only directives that are checked somewhere get a flag).
          */
         public int useFlagBase, useFlagCount;
 
@@ -1235,8 +1236,22 @@ public abstract class TCTree implements Tree {
         public List<AliasSymbol> aliases = List.of();
 
         /**
-         * The global that is set when the directive is executed, for a directive on the top level
-         * of a module or in a namespace that imports names (else {@link Symbol#NO_ADDRESS}).
+         * Whether the directive is on the top level of a module or in a namespace and imports names
+         * (set by the UseResolver): where it is not known at compile time whether such a directive
+         * was executed, that is checked at runtime.
+         */
+        public boolean moduleLevel = false;
+
+        /**
+         * The first tree of the directive statement: {@code use a, b;} becomes a tree for each
+         * name, they share the flag of the first one.
+         */
+        public TCUseTree group = this;
+
+        /**
+         * For the first tree of a directive statement on the top level of a module or in a
+         * namespace: the global that is set when the directive is executed, if some code checks it
+         * (set by the UsageApplier, else {@link Symbol#NO_ADDRESS}).
          */
         public int flagAddress = Symbol.NO_ADDRESS;
 
@@ -1324,10 +1339,10 @@ public abstract class TCTree implements Tree {
 
         /**
          * For a name imported by a use directive on the top level of a module or in a namespace:
-         * the flag of the directive if it must be checked that the directive was executed, else
-         * {@link Symbol#NO_ADDRESS}.
+         * the directive (the first tree of its statement, which has the flag) if it must be
+         * checked that it was executed, else null.
          */
-        public int useCheck = Symbol.NO_ADDRESS;
+        public TCUseTree useCheck = null;
 
         public TCVariableTree(Location location, String name) {
             super(location);

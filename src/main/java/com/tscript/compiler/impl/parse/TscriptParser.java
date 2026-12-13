@@ -172,11 +172,17 @@ public class TscriptParser implements Parser {
                     else {
                         // as in the reference implementation, a namespace can contain statements;
                         // they run (in order with the initializers) when the namespace is initialized
-                        def = parseStatement();
+                        // (the further names of 'use a, b;' belong to the namespace, not to a block)
+                        def = parseStatementOfList();
                         if (def == null) {
                             token = lexer.peek();
                             continue;
                         }
+                        definitions.add(def);
+                        definitions.addAll(pendingStatements);
+                        pendingStatements.clear();
+                        token = lexer.peek();
+                        continue;
                     }
                 }
                 definitions.add(def);
@@ -1132,8 +1138,10 @@ public class TscriptParser implements Parser {
             break;
         }
 
-        for (int i = 1; i < uses.size(); i++)
+        for (int i = 1; i < uses.size(); i++) {
+            uses.get(i).group = uses.get(0);
             pendingStatements.add(uses.get(i));
+        }
         return uses.get(0);
     }
 
