@@ -72,7 +72,9 @@ public class CompFile implements CompiledFile {
         // major version 11: ROT replaces SWAP, assignments evaluate the value before the target
         // major version 12: classes name their enclosing class (LOAD_STATIC/STORE_STATIC search it)
         // major version 13: DISPATCH_INTERNAL (formerly LOAD_ABSTRACT) also for this.m of methods
-        return new Version(0, 13);
+        // major version 14: CHECK_USED replaces USE and USE_MEMBERS (use directives are resolved
+        // by the compiler), globals have specs (visibility and mutability) as class members
+        return new Version(0, 14);
     }
 
     @Override

@@ -490,12 +490,8 @@ public class Graph {
             return unique(new LoadMember(object, access, index, name));
         }
 
-        public IRValue loadName(IRValue owner, String name, int moduleId, boolean rootFrame) {
-            return unique(new LoadName(owner, name, moduleId, rootFrame));
-        }
-
-        public IRValue nameBindingsHold(int version, boolean checkFrameNames) {
-            return unique(new NameBindingsHold(version, checkFrameNames));
+        public IRValue loadName(IRValue owner, String name, int moduleId) {
+            return unique(new LoadName(owner, name, moduleId));
         }
 
         /* ---------------- effects ---------------- */

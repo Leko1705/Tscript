@@ -20,6 +20,7 @@ public class Builtins {
 
     private static final Map<String, Integer> indexMap = new HashMap<>();
     private static final List<TObject> builtins = new ArrayList<>();
+    private static final Set<String> namespaces = new HashSet<>();
 
     /** The Java implementations of the builtins declared in the prelude. */
     private static Map<String, TObject> implementations() {
@@ -55,8 +56,10 @@ public class Builtins {
             map.put(function.getName(), function);
 
         // the builtin namespaces
-        for (Type namespace : List.of(MathLib.create(), TurtleLib.create(), CanvasLib.create(), AudioLib.create()))
+        for (Type namespace : List.of(MathLib.create(), TurtleLib.create(), CanvasLib.create(), AudioLib.create())) {
             map.put(namespace.getName(), namespace);
+            namespaces.add(namespace.getName());
+        }
 
         return map;
     }
@@ -73,6 +76,24 @@ public class Builtins {
 
     public static int indexOf(String name){
         return indexMap.getOrDefault(name, -1);
+    }
+
+    /** Whether the builtin of the given name is a namespace (e.g. {@code math}). */
+    public static boolean isNamespace(String name) {
+        return namespaces.contains(name);
+    }
+
+    /**
+     * The names of the public members of the builtin namespace of the given name (see
+     * {@link #isNamespace(String)}), in their order.
+     */
+    public static List<String> namespaceMembers(String name) {
+        List<String> names = new ArrayList<>();
+        if (!isNamespace(name)) return names;
+        for (Member member : load(indexOf(name)).getMembers()) {
+            if (member.getVisibility() == Visibility.PUBLIC) names.add(member.getName());
+        }
+        return names;
     }
 
     public static boolean hasBuiltin(TObject o) {

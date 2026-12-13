@@ -1012,6 +1012,13 @@ public abstract class TCTree implements Tree {
 
         public GlobalScope scope;
 
+        /**
+         * The first global address of the flags of the use directives on the top level and in
+         * namespaces (see {@link TCUseTree#flagAddress}; set by the UseResolver), and their number
+         * (set by the UsageApplier: only directives that are checked somewhere get a flag).
+         */
+        public int useFlagBase, useFlagCount;
+
         /** The files included with {@code include "file";}, in the order of the directives. */
         public List<Include> includes = List.of();
 
@@ -1225,6 +1232,29 @@ public abstract class TCTree implements Tree {
         public final TCExpressionTree used;
         public final String name;
 
+        /** The names the directive imports (set by the UseResolver). */
+        public List<AliasSymbol> aliases = List.of();
+
+        /**
+         * Whether the directive is on the top level of a module or in a namespace and imports names
+         * (set by the UseResolver): where it is not known at compile time whether such a directive
+         * was executed, that is checked at runtime.
+         */
+        public boolean moduleLevel = false;
+
+        /**
+         * The first tree of the directive statement: {@code use a, b;} becomes a tree for each
+         * name, they share the flag of the first one.
+         */
+        public TCUseTree group = this;
+
+        /**
+         * For the first tree of a directive statement on the top level of a module or in a
+         * namespace: the global that is set when the directive is executed, if some code checks it
+         * (set by the UsageApplier, else {@link Symbol#NO_ADDRESS}).
+         */
+        public int flagAddress = Symbol.NO_ADDRESS;
+
         public TCUseTree(Location location, TCExpressionTree used, String name) {
             super(location);
             this.used = used;
@@ -1300,6 +1330,19 @@ public abstract class TCTree implements Tree {
 
         /** Whether the variable is a static member of a class enclosing the current (nested) class. */
         public boolean inEnclosingClass;
+
+        /**
+         * For a name imported by a use directive: the expression the name stands for (its path,
+         * resolved where the directive is); reads and writes of the name compile like it.
+         */
+        public TCExpressionTree alias;
+
+        /**
+         * For a name imported by a use directive on the top level of a module or in a namespace:
+         * the directive (the first tree of its statement, which has the flag) if it must be
+         * checked that it was executed, else null.
+         */
+        public TCUseTree useCheck = null;
 
         public TCVariableTree(Location location, String name) {
             super(location);

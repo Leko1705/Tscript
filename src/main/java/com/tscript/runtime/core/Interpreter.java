@@ -117,9 +117,11 @@ public interface Interpreter extends Environment {
 
     void importModule(byte b1, byte b2);
 
-    void useMembers();
-
-    void use(byte b1, byte b2);
+    /**
+     * Checks that the use directive whose flag is the global at the given address was executed
+     * (the global is not null), reports that the name (2 byte constant) can not be found otherwise.
+     */
+    void checkUsed(byte address, byte b1, byte b2);
 
     void loadName(byte b1, byte b2);
 

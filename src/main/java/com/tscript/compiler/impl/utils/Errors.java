@@ -138,6 +138,31 @@ public class Errors {
         return new CompileException("can not find symbol '" + name + "'", location, Phase.CHECKING);
     }
 
+    public static CompileException useConflictsWithDeclaration(String name, Location location){
+        return new CompileException("use of '" + name + "' conflicts with a declaration of the same name in this scope", location, Phase.CHECKING);
+    }
+
+    public static CompileException useConflictsWithUse(String name, Location location){
+        return new CompileException("use of '" + name + "' conflicts with another use directive importing '" + name + "' in this scope", location, Phase.CHECKING);
+    }
+
+    public static CompileException useConflictsWithBuiltin(String name, Location location){
+        return new CompileException("use of '" + name + "' conflicts with the builtin '" + name + "'", location, Phase.CHECKING);
+    }
+
+    public static CompileException notANamespace(String name, Location location){
+        return new CompileException("'" + name + "' is not a namespace", location, Phase.CHECKING);
+    }
+
+    public static CompileException canNotUseNamespaceOfImport(String name, Location location){
+        return new CompileException("can not use all names of '" + name + "': its members are not known at compile time"
+                + " (it belongs to an imported module), use the names individually (e.g. 'use " + name + ".f;')", location, Phase.CHECKING);
+    }
+
+    public static CompileException usedBeforeUseDirective(String name, Location location){
+        return new CompileException("'" + name + "' is used before the use directive that imports it", location, Phase.CHECKING);
+    }
+
     public static CompileException canNotFindClass(String name, Location location) {
         return new CompileException("can not find class '" + name + "'", location, Phase.CHECKING);
     }

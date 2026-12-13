@@ -117,8 +117,12 @@ A compiled file begins with the following header:
 - <b>Major version:</b> the major version this bytecode supports (1 byte)
 - <b>Entry point:</b> a 2 byte function index of the first function to execute (main function)
 - <b>Global variables:</b> a list of names for the global registers, that are important
-  for external accesses. Each name is followed by one byte determining whether this register is
-  mutable or not. If mutable the byte is 1. The amount of names is determined by a leading 2 byte number.
+  for external accesses. Each name is followed by a 1 byte SPECS, encoded as for the members of
+  a class (see below): the visibility (bit 0 public, bit 1 protected, bit 2 private) and whether
+  the register is mutable (bit 3). The visibility applies to accesses from other modules
+  (`LOAD_EXTERNAL`, `STORE_EXTERNAL`, `import a.b`); the code of the module itself accesses its
+  globals by index. The compiler makes the flags of use directives (`use#N`) private, all other
+  globals are public. The amount of names is determined by a leading 2 byte number.
 
 ### Constant Pool
 The Constant Pool holds arbitrary constants and information that are

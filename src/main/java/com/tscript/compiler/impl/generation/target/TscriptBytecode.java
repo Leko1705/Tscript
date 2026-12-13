@@ -78,7 +78,8 @@ public class TscriptBytecode
         write(Conversion.to2Bytes(vars.size()));
         for (GlobalVariable var : vars) {
             write(var.name);
-            write(var.isMutable ? 1 : 0);
+            // the specs as for class members: the visibility and whether it is mutable (8)
+            write(visibility(var.visibility) | (var.isMutable ? 8 : 0));
         }
 
         writePool(file.getConstantPool());
@@ -569,13 +570,9 @@ public class TscriptBytecode
     }
 
     @Override
-    public void writeUse(Use inst) {
-        write(Opcode.USE, Conversion.to2Bytes(inst.address));
-    }
-
-    @Override
-    public void writeUseMembers(UseMembers inst) {
-        write(Opcode.USE_MEMBERS);
+    public void writeCheckUsed(CheckUsed inst) {
+        byte[] name = Conversion.to2Bytes(inst.address);
+        write(Opcode.CHECK_USED, (byte) inst.flagAddress, name[0], name[1]);
     }
 
 

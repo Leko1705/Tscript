@@ -4,6 +4,7 @@ import com.tscript.compiler.source.tree.Modifier;
 import com.tscript.compiler.source.utils.Location;
 import com.tscript.runtime.core.Builtins;
 
+import java.util.List;
 import java.util.Set;
 
 public abstract class Symbol implements Cloneable {
@@ -17,6 +18,7 @@ public abstract class Symbol implements Cloneable {
         IMPORTED,
         BUILTIN,
         CLOSURE,
+        ALIAS,
         UNKNOWN
     }
 
@@ -151,6 +153,49 @@ public abstract class Symbol implements Cloneable {
         public ImportedSymbol(String name, int addr, Location location) {
             super(Kind.IMPORTED, name, Set.of(), null, addr, location);
         }
+    }
+
+    /**
+     * A name imported by a use directive: an alias of the path {@code a.b.c} it was imported from.
+     * Every read and write of the name compiles like the expression {@code a.b.c} written at the
+     * place of the directive (the root of the path is looked up in the scope of the directive).
+     */
+    public static final class AliasSymbol extends Symbol {
+
+        /** The path the name was imported from, e.g. {@code [a, b, c]}. */
+        public final List<String> path;
+
+        /** The use directive that declares the alias. */
+        public final TCTree.TCUseTree directive;
+
+        /** The scope of the directive. */
+        public final Scope scope;
+
+        /**
+         * The position of the directive in the source order of all directives: the root of the
+         * path of an alias is looked up among the aliases of directives before it (in the same
+         * scope and in enclosing blocks and functions).
+         */
+        public final int order;
+
+        public AliasSymbol(String name, List<String> path, TCTree.TCUseTree directive, Scope scope, int order) {
+            super(Kind.ALIAS, name, Set.of(), scope, NO_ADDRESS, directive.location);
+            this.path = List.copyOf(path);
+            this.directive = directive;
+            this.scope = scope;
+            this.order = order;
+        }
+
+        /**
+         * Whether the directive is on the top level of a module or in a namespace: the name is
+         * visible in the whole module or namespace, but only available once the directive was
+         * executed (checked at runtime where that is not known at compile time). Names imported in
+         * blocks, functions and lambdas are available after the directive in the source order.
+         */
+        public boolean isChecked() {
+            return directive.moduleLevel;
+        }
+
     }
 
     public static final class UnknownSymbol extends Symbol {

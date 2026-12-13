@@ -49,6 +49,7 @@ public class TscriptBytecodeInspector implements Compiler {
         TypeChecker.check(tree);
         SymbolResolver.resolve(tree);
         HierarchyResolver.resolve(tree, new DottetClassNameFormatter());
+        UseResolver.resolve(tree);
         UsageApplier.apply(tree);
     }
 

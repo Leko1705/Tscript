@@ -124,7 +124,5 @@ public interface InstructionWriter {
 
     void writeToMapArg(ToMapArg inst);
 
-    void writeUseMembers(UseMembers inst);
-
-    void writeUse(Use inst);
+    void writeCheckUsed(CheckUsed inst);
 }

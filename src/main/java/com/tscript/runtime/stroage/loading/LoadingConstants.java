@@ -11,8 +11,10 @@ public interface LoadingConstants {
      * 9 the container before the key (and the value) of a container access, version 10 adds
      * DUP2 and SWAP (compound assignments evaluate their target once), version 11 replaces SWAP by
      * ROT (assignments evaluate the value before the target, as in the reference implementation).
+     * Version 14 replaces USE and USE_MEMBERS by CHECK_USED and gives the globals specs
+     * (visibility and mutability, as class members).
      */
-    int MIN_MAJOR_VERSION = 13;
+    int MIN_MAJOR_VERSION = 14;
 
     int
             POOL_TYPE_INT = 0,

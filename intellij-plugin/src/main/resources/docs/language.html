@@ -125,7 +125,15 @@ use geometry.square as sq;         # ... or under another name
 use namespace math;                # makes all members of math accessible
 from geometry use square as s;
 print(sqrt(16) + sq(2) + s(3));</pre>
-<p>A <code>use</code> directive on the top level of a file applies to the whole file.</p>
+<p>A name imported by <code>use</code> is an alias of its path: <code>use a.b.c;</code> makes
+<code>c</code> stand for <code>a.b.c</code>, for reading and for assigning. The path may go through
+namespaces, classes, imported modules and variables (<code>use obj.x;</code> follows the current
+value of <code>obj</code>). <code>use namespace</code> needs a namespace of the program or a builtin
+namespace like <code>math</code>.</p>
+<p>A <code>use</code> directive in a block or function applies to the code after it in that block or
+function. A <code>use</code> directive on the top level of a file (or in a namespace) applies to the
+whole file (namespace), also to functions declared before it, but its names are only available once
+the directive was executed.</p>
 </section>
 
 <section id="Modules, imports and include">

@@ -40,7 +40,8 @@ public class TscriptBytecodeHighlightingTest extends BasePlatformTestCase {
                 source: /home/me/src/main.tscript
 
                 globals:
-                \tconst square
+                \tconst square PUBLIC
+                \tvar use#0 PRIVATE
 
                 constant-pool:
                 \t0 STRING "a "quoted"
@@ -68,6 +69,9 @@ public class TscriptBytecodeHighlightingTest extends BasePlatformTestCase {
         assertEquals(HEADER_VALUE, typeOf(tokens, "/home/me/src/main.tscript"));
         assertEquals(SECTION, typeOf(tokens, "constant-pool:"));
         assertEquals(MODIFIER, typeOf(tokens, "const"));
+        assertEquals(MODIFIER, typeOf(tokens, "var"));
+        assertEquals(IDENTIFIER, typeOf(tokens, "use#0"));
+        assertEquals(MODIFIER, typeOf(tokens, "PRIVATE"));
         assertEquals(POOL_TAG, typeOf(tokens, "STRING"));
         assertEquals(STRING, typeOf(tokens, "\"a \"quoted\"\ntext\""));
         assertEquals(POOL_TAG, typeOf(tokens, "UTF8"));
