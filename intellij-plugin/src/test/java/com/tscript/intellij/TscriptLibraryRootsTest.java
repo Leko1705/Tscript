@@ -107,6 +107,41 @@ public class TscriptLibraryRootsTest extends BasePlatformTestCase {
         assertEquals("colors.tscript", ((TscriptFile) resolved).getName());
     }
 
+    /** The include string proposes the files next to the including file, of the library roots and of the tdk. */
+    public void testIncludesOfLibrariesAndTheTdkAreCompleted() throws Exception {
+        write(path, "snippets/colors.tscript", "var red = 1;\n");
+        write(home, "regex/__init__.tscript", "function match() {}\n");
+        write(path, ".hidden/secret.tscript", "var x;\n");
+        indexRoots();
+        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(TscriptTdk.getDirectory());
+        myFixture.addFileToProject("local.tscript", "var y;\n");
+        myFixture.configureByText("main.tscript", "include \"<caret>\";\n");
+        myFixture.completeBasic();
+        List<String> variants = myFixture.getLookupElementStrings();
+        assertNotNull(variants);
+        assertContainsElements(variants, "local.tscript", "snippets/colors.tscript", "regex", "regex/__init__.tscript",
+                TscriptTdk.MARKER_FILE);
+        assertDoesntContain(variants, "main.tscript", ".hidden/secret.tscript");
+        // the files of the project first
+        assertEquals("local.tscript", variants.get(0));
+
+        myFixture.configureByText("other.tscript", "include \"snip<caret>\";\n");
+        myFixture.completeBasic();
+        myFixture.checkResult("include \"snippets/colors.tscript<caret>\";\n");
+    }
+
+    /** A module of the standard library (the tdk) can be included, as by the compiler. */
+    public void testIncludesOfTheTdkResolve() {
+        com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess.allowRootAccess(getTestRootDisposable(), TscriptTdk.getDirectory().toString());
+        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(TscriptTdk.getDirectory());
+        myFixture.configureByText("main.tscript", "include \"thread<caret>ing\";\n");
+        PsiReference reference = myFixture.getFile().findReferenceAt(myFixture.getCaretOffset());
+        assertNotNull(reference);
+        PsiElement resolved = reference.resolve();
+        assertInstanceOf(resolved, TscriptFile.class);
+        assertEquals(TscriptTdk.MARKER_FILE, ((TscriptFile) resolved).getName());
+    }
+
     public void testStdInHomeReplacesTheBundledTdk() throws Exception {
         myFixture.addFileToProject("tscript.toml", "[run]\nmain = \"main\"\n");
         assertFalse(TscriptLibraryRoots.providesTdk());

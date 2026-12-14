@@ -49,7 +49,7 @@ public class TscriptIncludeStatement extends TscriptPsiElement {
             included = file.getParent().findFileByRelativePath(path + ".tscript");
         }
         if (included == null || included.isDirectory()) {
-            // as the compiler: else in the library roots (TSCRIPT_HOME, TSCRIPT_PATH)
+            // as the compiler: else in the library roots (TSCRIPT_HOME, TSCRIPT_PATH) and the tdk
             included = com.tscript.intellij.tdk.TscriptLibraryRoots.findInclude(path);
         }
         if (included == null || included.isDirectory()) return null;

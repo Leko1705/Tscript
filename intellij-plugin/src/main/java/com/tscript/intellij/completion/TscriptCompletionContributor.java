@@ -23,6 +23,12 @@ import com.tscript.intellij.psi.*;
 import com.tscript.intellij.resolve.TscriptBuiltins;
 import com.tscript.intellij.resolve.TscriptCallUtil;
 import com.tscript.intellij.resolve.TscriptResolveUtil;
+import com.tscript.intellij.tdk.TscriptLibraryRoots;
+import com.tscript.intellij.tdk.TscriptTdkLibraryProvider;
+import com.tscript.library.TscriptLibraries;
+import com.intellij.openapi.vfs.VfsUtilCore;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.vfs.VirtualFileVisitor;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
@@ -170,22 +176,52 @@ public class TscriptCompletionContributor extends CompletionContributor {
         int caret = parameters.getOffset();
         if (caret < start) return;
         String prefix = string.getText().substring(1, Math.min(string.getTextLength(), caret - string.getTextRange().getStartOffset()));
-        var original = parameters.getOriginalFile().getVirtualFile();
+        VirtualFile original = parameters.getOriginalFile().getVirtualFile();
         if (original == null || original.getParent() == null) return;
-        var directory = original.getParent();
+        VirtualFile directory = original.getParent();
         CompletionResultSet files = result.withPrefixMatcher(prefix);
-        com.intellij.openapi.vfs.VfsUtilCore.visitChildrenRecursively(directory, new com.intellij.openapi.vfs.VirtualFileVisitor<Void>(
-                com.intellij.openapi.vfs.VirtualFileVisitor.limit(4)) {
+        Set<String> proposed = new HashSet<>();
+        visitIncludableFiles(directory, 4, original, path -> {
+            if (proposed.add(path)) files.addElement(PrioritizedLookupElement.withPriority(
+                    LookupElementBuilder.create(path).withIcon(TscriptIcons.FILE), 1));
+        });
+        // as the compiler, files that are not next to the including file are searched in the
+        // library roots (TSCRIPT_HOME, TSCRIPT_PATH) and the standard library (the tdk)
+        List<VirtualFile> libraryRoots = TscriptLibraryRoots.virtualRoots();
+        for (VirtualFile root : TscriptLibraryRoots.includeRoots()) {
+            String library = libraryName(root, libraryRoots);
+            visitIncludableFiles(root, 6, original, path -> {
+                // a package can be included by its directory: 'regex' for regex/__init__.tscript
+                String init = "/" + TscriptLibraries.INIT + TscriptLibraries.EXTENSION;
+                List<String> names = path.endsWith(init) ? List.of(path, path.substring(0, path.length() - init.length())) : List.of(path);
+                for (String name : names) {
+                    if (proposed.add(name)) files.addElement(PrioritizedLookupElement.withPriority(
+                            LookupElementBuilder.create(name).withIcon(TscriptIcons.FILE).withTypeText(library, true), 0));
+                }
+            });
+        }
+        result.stopHere();
+    }
+
+    /** The '.tscript' files under a directory (without hidden directories and 'out'), relative to it. */
+    private static void visitIncludableFiles(VirtualFile directory, int depth, VirtualFile including,
+                                             java.util.function.Consumer<String> consumer) {
+        VfsUtilCore.visitChildrenRecursively(directory, new VirtualFileVisitor<Void>(VirtualFileVisitor.limit(depth)) {
             @Override
-            public boolean visitFile(@NotNull com.intellij.openapi.vfs.VirtualFile file) {
-                if (file.isDirectory()) return !file.getName().startsWith(".") && !file.getName().equals("out");
-                if (!"tscript".equalsIgnoreCase(file.getExtension()) || file.equals(original)) return true;
-                String path = com.intellij.openapi.vfs.VfsUtilCore.getRelativePath(file, directory, '/');
-                if (path != null) files.addElement(LookupElementBuilder.create(path).withIcon(TscriptIcons.FILE));
+            public boolean visitFile(@NotNull VirtualFile file) {
+                if (file.isDirectory()) return file.equals(directory)
+                        || (!file.getName().startsWith(".") && !file.getName().equals("out"));
+                if (!"tscript".equalsIgnoreCase(file.getExtension()) || file.equals(including)) return true;
+                String path = VfsUtilCore.getRelativePath(file, directory, '/');
+                if (path != null) consumer.accept(path);
                 return true;
             }
         });
-        result.stopHere();
+    }
+
+    /** The name of a root of {@link TscriptLibraryRoots#includeRoots()} as shown under External Libraries. */
+    private static String libraryName(VirtualFile root, List<VirtualFile> libraryRoots) {
+        return libraryRoots.contains(root) ? TscriptTdkLibraryProvider.LIBRARY_ROOTS_NAME : TscriptTdkLibraryProvider.LIBRARY_NAME;
     }
 
     private static void addKeywordList(List<String> keywords, CompletionResultSet result, double priority) {

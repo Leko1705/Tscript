@@ -82,13 +82,30 @@ public final class TscriptLibraryRoots {
         return module == null ? null : module.name();
     }
 
-    /** The file of an include in the library roots, see {@link TscriptLibraries#findInclude(String)}. */
+    /**
+     * The roots that includes are searched in after the directory of the including file, as by the
+     * compiler: the library roots and, as the last one, the bundled tdk (unless a library root has a tdk).
+     */
+    public static @NotNull List<VirtualFile> includeRoots() {
+        List<VirtualFile> roots = virtualRoots();
+        if (!providesTdk()) {
+            VirtualFile tdk = TscriptTdkLibraryProvider.bundledRoot();
+            if (tdk != null && !roots.contains(tdk)) roots.add(tdk);
+        }
+        return roots;
+    }
+
+    /**
+     * The file of an include in the library roots or the bundled tdk (see {@link #includeRoots()}
+     * and {@link TscriptLibraries#findInclude(String)}).
+     */
     public static @Nullable VirtualFile findInclude(@NotNull String name) {
         try {
             Path path = libraries().findInclude(name);
+            if (path == null && !providesTdk()) path = new TscriptLibraries(List.of(TscriptTdk.getDirectory())).findInclude(name);
             return path == null ? null : LocalFileSystem.getInstance().findFileByNioFile(path);
         }
-        catch (LibraryException e) {
+        catch (LibraryException | java.io.UncheckedIOException e) {
             return null;
         }
     }
