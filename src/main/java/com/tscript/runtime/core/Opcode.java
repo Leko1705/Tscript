@@ -22,8 +22,8 @@ public enum Opcode {
     POP(0),
     NEW_LINE(4),
 
-    LOAD_GLOBAL(1),
-    STORE_GLOBAL(1),
+    LOAD_GLOBAL(2),
+    STORE_GLOBAL(2),
 
     LOAD_LOCAL(1),
     STORE_LOCAL(1),

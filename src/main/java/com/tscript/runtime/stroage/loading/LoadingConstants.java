@@ -12,9 +12,10 @@ public interface LoadingConstants {
      * DUP2 and SWAP (compound assignments evaluate their target once), version 11 replaces SWAP by
      * ROT (assignments evaluate the value before the target, as in the reference implementation).
      * Version 14 replaces USE and USE_MEMBERS by CHECK_USED and gives the globals specs
-     * (visibility and mutability, as class members).
+     * (visibility and mutability, as class members). Version 15 addresses the globals of a module
+     * with two bytes (LOAD_GLOBAL, STORE_GLOBAL), so that a module can have more than 128 of them.
      */
-    int MIN_MAJOR_VERSION = 14;
+    int MIN_MAJOR_VERSION = 15;
 
     int
             POOL_TYPE_INT = 0,

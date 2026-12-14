@@ -74,7 +74,8 @@ public class CompFile implements CompiledFile {
         // major version 13: DISPATCH_INTERNAL (formerly LOAD_ABSTRACT) also for this.m of methods
         // major version 14: CHECK_USED replaces USE and USE_MEMBERS (use directives are resolved
         // by the compiler), globals have specs (visibility and mutability) as class members
-        return new Version(0, 14);
+        // major version 15: LOAD_GLOBAL and STORE_GLOBAL address the globals with two bytes
+        return new Version(0, 15);
     }
 
     @Override

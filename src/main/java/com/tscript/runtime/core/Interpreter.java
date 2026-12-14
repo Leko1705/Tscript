@@ -39,9 +39,9 @@ public interface Interpreter extends Environment {
 
     void newLine(int line);
 
-    void loadGlobal(byte address);
+    void loadGlobal(int address);
 
-    void storeGlobal(byte address);
+    void storeGlobal(int address);
 
     void loadLocal(byte address);
 

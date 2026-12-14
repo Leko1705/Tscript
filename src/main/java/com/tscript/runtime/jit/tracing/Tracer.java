@@ -661,13 +661,13 @@ public class Tracer extends InterpreterDecorator {
     }
 
     @Override
-    public void loadGlobal(byte address) {
+    public void loadGlobal(int address) {
         rec(() -> push(builder.loadGlobal(global(address))));
         super.loadGlobal(address);
     }
 
     @Override
-    public void storeGlobal(byte address) {
+    public void storeGlobal(int address) {
         rec(() -> builder.storeGlobal(global(address), popValue()));
         super.storeGlobal(address);
     }

@@ -155,14 +155,14 @@ public class BaseInterpreter implements Interpreter {
     }
 
     @Override
-    public void loadGlobal(byte address) {
+    public void loadGlobal(int address) {
         Module module = thread.topVirtualFrame().getModule();
         TObject value = module.loadMember(address).get();
         thread.push(value);
     }
 
     @Override
-    public void storeGlobal(byte address) {
+    public void storeGlobal(int address) {
         TObject value = thread.pop();
         Module module = thread.topVirtualFrame().getModule();
         module.loadMember(address).set(value, thread);

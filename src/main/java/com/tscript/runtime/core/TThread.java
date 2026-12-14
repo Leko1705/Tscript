@@ -279,8 +279,8 @@ public class TThread extends Thread implements Environment, NativeObject {
             case BUILD_TYPE -> interpreter.buildType(instruction[1], instruction[2]);
             case POP -> interpreter.pop();
             case NEW_LINE -> interpreter.newLine(Conversion.fromBytes(instruction[1], instruction[2], instruction[3], instruction[4]));
-            case LOAD_GLOBAL -> interpreter.loadGlobal(instruction[1]);
-            case STORE_GLOBAL -> interpreter.storeGlobal(instruction[1]);
+            case LOAD_GLOBAL -> interpreter.loadGlobal(Conversion.from2Bytes(instruction[1], instruction[2]));
+            case STORE_GLOBAL -> interpreter.storeGlobal(Conversion.from2Bytes(instruction[1], instruction[2]));
             case LOAD_LOCAL -> interpreter.loadLocal(instruction[1]);
             case STORE_LOCAL -> interpreter.storeLocal(instruction[1]);
             case LOAD_EXTERNAL -> interpreter.loadExternal(instruction[1], instruction[2]);
