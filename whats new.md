@@ -27,6 +27,23 @@ Only where a name may be used before its directive was executed (as `cos` in `f`
 a check (`CHECK_USED`) of a flag that the directive sets; all names of one directive
 (`use a, b;`) share that flag, and a directive that is never checked has none.
 
+### Modules that import each other
+Two modules may import each other. A module that is imported while it is still loading (because a
+module it imports imports it in turn) hands out what it has defined so far, so a module defines its
+functions, and the classes that need no import to be defined, before its imports run:
+```javascript
+# shapes.tscript                        # scene.tscript
+from scene import Scene;                from shapes import Shape;
+class Shape { ... }                     class Circle : Shape { ... }
+function newScene() { return Scene(); } class Scene { ... }
+```
+A class needs an import to be defined if its super class is imported (or is such a class), or if the
+initializers of its static variables (or its nested classes) use an imported name or call a function
+or class of the module, which might use one; it is defined after the imports, as are the variables of
+the module, which are assigned when its statements run. Importing
+a name that is not defined yet is an error (`a.x is not defined yet: the module a is still loading`)
+instead of a `null` that never changes.
+
 ### Library roots (TSCRIPT_HOME, TSCRIPT_PATH)
 Modules and packages in the Tscript home directory (`TSCRIPT_HOME`, default `~/.tscript`), in its
 folders `lib/` (builtins) and `packages/` (installed packages), and in the optional directories of

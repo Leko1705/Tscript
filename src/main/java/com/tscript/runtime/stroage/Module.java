@@ -60,9 +60,23 @@ public interface Module extends TObject {
 
     Function getEntryPoint();
 
+    /** Whether the code of the module ran or runs now (see {@link #isLoading()}). */
     boolean isEvaluated();
 
+    /** Marks the module as evaluated: its code runs now, see {@link #setLoaded()}. */
     void setEvaluated();
+
+    /**
+     * Whether the code of the module runs now: an import of it then comes from a module that it
+     * imports (a cycle) and sees only what it defined so far.
+     */
+    default boolean isLoading() {
+        return false;
+    }
+
+    /** Marks the end of the code of the module. */
+    default void setLoaded() {
+    }
 
 
     Pool getPool();

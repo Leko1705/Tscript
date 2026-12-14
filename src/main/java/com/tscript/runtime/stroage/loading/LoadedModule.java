@@ -30,6 +30,8 @@ public class LoadedModule implements Module {
 
     private boolean evaluated = false;
 
+    private boolean loading = false;
+
 
     private final FunctionArea functionArea;
     private final TypeArea typeArea;
@@ -172,6 +174,17 @@ public class LoadedModule implements Module {
     @Override
     public void setEvaluated() {
         evaluated = true;
+        loading = true;
+    }
+
+    @Override
+    public boolean isLoading() {
+        return loading;
+    }
+
+    @Override
+    public void setLoaded() {
+        loading = false;
     }
 
     @Override
