@@ -18,6 +18,11 @@ use namespace math;             # f can use cos once this line was executed
 var p = Point(1, 2);
 use p.x as px;                  # follows p: px is p.x
 ```
+As in the reference implementation, a super class may be a name imported by a directive before the
+class (`use N.C; class D : C {}`, also `use lib.Base;` of an imported module), and a name imported
+twice is tolerated if both directives import the same entity, also on different paths
+(`use A.B; use A.B.x; use B.x;`).
+
 Only where a name may be used before its directive was executed (as `cos` in `f`) the compiler emits
 a check (`CHECK_USED`) of a flag that the directive sets; all names of one directive
 (`use a, b;`) share that flag, and a directive that is never checked has none.

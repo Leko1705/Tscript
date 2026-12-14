@@ -272,6 +272,13 @@ public abstract class TCTree implements Tree {
 
         public final List<String> superName;
 
+        /**
+         * The path the super class is loaded from (set by the {@code HierarchyResolver}): the super
+         * name, or the path of the use directive that imported it ({@code use lib.C; class D : C {}}
+         * loads {@code lib.C}).
+         */
+        public List<String> superPath;
+
         public final List<? extends TCTree> members;
 
         public ClassSymbol sym;

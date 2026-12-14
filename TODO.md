@@ -14,11 +14,6 @@ names have to be imported one by one (`use lib.N.f;`).
 
 ## Known limitations of the use directives
 
-- Super classes are resolved before the use directives (`HierarchyResolver`): `use N.C; class D : C {}`
-  does not find `C`.
-- A name imported twice into a scope is only tolerated if both paths are the same
-  (`use A.x; from A use x;`), not if they reach the same entity on different paths (e.g. through
-  another alias: `use A.B; use A.B.x; use B.x;` is reported as a conflict).
 - If a class whose super class is imported from another module has a member of the same name as a
   name imported by a use directive in an enclosing scope, the imported name wins (the members of
   the super class are not known at compile time).

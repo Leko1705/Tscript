@@ -20,6 +20,13 @@ public class HierarchyResolver {
         // super class not found or super is not a class
         for (CheckTask task : laterTasks) {
 
+            // is the super class a name imported by a use directive before the class?
+            Symbol.AliasSymbol alias = findAlias(task.tree);
+            if (alias != null) {
+                resolveImported(task, alias, fmt);
+                continue;
+            }
+
             // is the super class in the current defined local scope?
             Symbol sym = task.owner.resolve(task.superName.iterator());
 
@@ -45,6 +52,61 @@ public class HierarchyResolver {
             if (done.contains(clazz))
                 continue;
             traverseInheritancePath(clazz, done, new HashSet<>());
+        }
+    }
+
+    /**
+     * The alias (a name imported by a use directive) the first name of the super class name of the
+     * class refers to, or null. As in the reference implementation, only the directives before the
+     * class (in the source order) are considered; the innermost scope that declares or imports the
+     * name wins.
+     */
+    private static Symbol.AliasSymbol findAlias(TCClassTree tree) {
+        String name = tree.superName.get(0);
+        for (Scope s = tree.sym.owner; s != null; s = s.enclosing) {
+            if (UseResolver.declaredIn(s, name) != null) return null;
+            Symbol.AliasSymbol alias = s.aliases.get(name);
+            if (alias != null && isBefore(alias.directive, tree)) return alias;
+        }
+        return null;
+    }
+
+    /**
+     * Whether the directive is before the class in the source: in the same file (a directive of
+     * another file, e.g. an included one, is not considered).
+     */
+    private static boolean isBefore(TCUseTree directive, TCClassTree tree) {
+        return Objects.equals(directive.location.file(), tree.location.file())
+                && directive.location.startPos() < tree.location.startPos();
+    }
+
+    /** Resolves a super class name whose first name is imported by a use directive. */
+    private static void resolveImported(CheckTask task, Symbol.AliasSymbol alias, ClassNameFormatter fmt) {
+        TCClassTree tree = task.tree;
+        UseResolver.Target target = UseResolver.targetOf(alias, tree.location);
+        List<String> rest = tree.superName.subList(1, tree.superName.size());
+        Symbol sym = target.sym();
+        boolean imported = target.imported() || (sym != null && sym.kind == Symbol.Kind.IMPORTED);
+        for (String member : rest) {
+            // the members of an imported module are known at runtime only
+            if (imported) continue;
+            if (!(sym instanceof Symbol.ClassSymbol cls)) throwSuperClassNotFound(task, fmt);
+            else sym = cls.subScope.symbols.get(member);
+        }
+
+        List<String> path = new ArrayList<>(target.path());
+        path.addAll(rest);
+        if (imported && target.root() != null && target.root().kind == Symbol.Kind.IMPORTED) {
+            // loaded from the import at runtime
+            tree.sym.superClass = target.root();
+            tree.superPath = List.copyOf(path);
+        }
+        else if (sym instanceof Symbol.ClassSymbol cls && !cls.isNamespace) {
+            tree.sym.superClass = cls;
+            tree.superPath = List.copyOf(path);
+        }
+        else {
+            throwSuperClassNotFound(task, fmt);
         }
     }
 
