@@ -91,6 +91,16 @@ public class ModuleProxy implements Module {
     }
 
     @Override
+    public boolean isLoading() {
+        return module.isLoading();
+    }
+
+    @Override
+    public void setLoaded() {
+        module.setLoaded();
+    }
+
+    @Override
     public Pool getPool() {
         return pool;
     }

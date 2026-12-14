@@ -638,6 +638,7 @@ public class BaseInterpreter implements Interpreter {
             if (!loadedModule.isEvaluated()){
                 loadedModule.setEvaluated();
                 TObject returnValue = thread.call(loadedModule.getEntryPoint(), List.of());
+                loadedModule.setLoaded();
                 if (returnValue == null || thread.frameStack.isEmpty())
                     // error occurred
                     return;
@@ -647,6 +648,15 @@ public class BaseInterpreter implements Interpreter {
                 Member member = requireMember(value, chain[i], TNIUtils.searchMember(value, chain[i], Visibility.PUBLIC), Visibility.PUBLIC);
                 if (member == null) return;
                 value = member.get();
+                if (value == Null.INSTANCE && i == length && loadedModule.isLoading()) {
+                    // modules that import each other: the module imported this one before it
+                    // defined the name (its functions and the classes that need no import are
+                    // defined before its imports, its variables after them)
+                    String moduleName = String.join(".", Arrays.copyOf(chain, length));
+                    thread.reportRuntimeError(moduleName + "." + chain[i] + " is not defined yet: the module "
+                            + moduleName + " is still loading (it imports this module)");
+                    return;
+                }
             }
             thread.push(value);
             return;
