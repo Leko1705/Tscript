@@ -6,10 +6,21 @@ import com.tscript.intellij.bytecode.TscriptBytecodeFileType;
 import com.tscript.intellij.bytecode.TscriptBytecodeLexer;
 import com.tscript.intellij.bytecode.TscriptBytecodeSyntaxHighlighter;
 
+import com.tscript.compiler.impl.generation.compiled.pool.PoolTag;
+import com.tscript.compiler.source.tree.Operation;
+import com.tscript.compiler.tools.TscriptBytecodeInspector;
+import com.tscript.runtime.core.Opcode;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.tscript.intellij.bytecode.TscriptBytecodeTokenTypes.*;
 
@@ -91,6 +102,101 @@ public class TscriptBytecodeHighlightingTest extends BasePlatformTestCase {
         assertEquals(MODIFIER, typeOf(tokens, "PUBLIC"));
         assertEquals(MODIFIER, typeOf(tokens, "static"));
         assertEquals(BRACE, typeOf(tokens, "{"));
+    }
+
+    /** Every instruction name, also the binary operations, which are written with the compiler's operation names. */
+    public void testAllInstructionNamesAreOpcodes() {
+        StringBuilder text = new StringBuilder("0 f stack=1, locals=0, params=[]\n");
+        List<String> names = new ArrayList<>();
+        Arrays.stream(Opcode.values()).forEach(o -> names.add(o.name()));
+        Arrays.stream(Operation.values()).forEach(o -> names.add(o.name()));
+        for (int i = 0; i < names.size(); i++) text.append('\t').append(i).append(' ').append(names.get(i)).append(" 1\n");
+        List<Token> tokens = lex(text, 0, 0);
+        for (String name : names) assertEquals(name, OPCODE, typeOf(tokens, name));
+    }
+
+    /** The output of the bytecode inspector for a program with all kinds of instructions and constants. */
+    public void testInspectorOutput() {
+        String source = """
+                var a = 1, b = 2.5e-7, c = true, d = null, s = "text";
+                var l = [a < b, a > b, a <= b, a >= b, a << 2, a >> 1, a >>> 1, a == b, a != b];
+                var m = [a + b, a - b, a * b, a / b, a // b, a % b, a ^ b, c and c, c or c, c xor c, not c, -a, +a];
+                var r = 1:10, x = {"k": [1, 2]};
+                var LESS = 3;
+                print(LESS, typeof a, l[0], m, r, x, s, d);
+                for var i in r do l[0] = i;
+                try { throw "e"; } catch var e do print(e);
+                class Point {
+                public:
+                    var x;
+                    constructor(x = 0) { this.x = x; }
+                    function less(other) { return x < other.x; }
+                }
+                print(Point(x = 1).less(Point()));
+                """;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        new TscriptBytecodeInspector().run(new ByteArrayInputStream(source.getBytes(StandardCharsets.UTF_8)), out,
+                new String[]{"main"});
+        String text = out.toString(StandardCharsets.UTF_8);
+        List<Token> tokens = lex(text, 0, 0);
+        assertEquals(text, String.join("", tokens.stream().map(Token::text).toList()));
+
+        // the first word of every instruction is an opcode
+        Set<String> instructions = new java.util.TreeSet<>();
+        boolean inFunction = false;
+        int offset = 0;
+        long instructionCount = 0;
+        for (String line : text.split("\n", -1)) {
+            if (line.matches("\\d+ \\S+ stack=.*")) inFunction = true;
+            else if (line.isEmpty() || line.equals("\tlocals:")) inFunction = false;
+            else if (inFunction && line.matches("\t\\d+ [A-Z_0-9]+.*")) {
+                int start = offset + line.indexOf(' ') + 1;
+                Token token = tokens.stream().filter(t -> t.start() == start).findFirst().orElseThrow();
+                assertEquals(line, OPCODE, token.type());
+                instructions.add(token.text());
+                instructionCount++;
+            }
+            offset += line.length() + 1;
+        }
+        assertTrue(instructions.toString(), instructions.containsAll(List.of("LESS", "GREATER", "LESS_EQ", "GREATER_EQ",
+                "SHIFT_AL", "SHIFT_AR", "SHIFT_LR", "EQUALS", "NOT_EQUALS", "ADD", "IDIV", "POW", "XOR", "NOT", "NEG")));
+
+        // the tags of the constant pool, and nothing else
+        Set<String> tags = Arrays.stream(PoolTag.values()).map(Enum::name).collect(Collectors.toSet());
+        for (Token token : tokens) {
+            if (token.type() == POOL_TAG) assertTrue(token.text(), tags.contains(token.text()));
+        }
+        // only instructions are opcodes: a global or constant named like an instruction is a name
+        assertEquals(instructionCount, tokens.stream().filter(t -> t.type() == OPCODE).count());
+        assertTrue(tokens.stream().anyMatch(t -> t.text().equals("LESS") && t.type() == IDENTIFIER));
+    }
+
+    public void testValues() {
+        String text = """
+                included file 1: lib.tscript
+                minor: 0
+
+                constant-pool:
+                \t0 FLOAT 2.5E-7
+                \t1 BOOL true
+                \t2 UTF8 LESS
+
+                0 f stack=1, locals=1, params=[x: ref=3]
+                \t0 PUSH_BOOL false
+                \t1 EXTEND 3 public mutable
+                """;
+        List<Token> tokens = lex(text, 0, 0);
+        assertEquals(SECTION, typeOf(tokens, "included file 1:"));
+        assertEquals(HEADER_VALUE, typeOf(tokens, "lib.tscript"));
+        assertEquals(NUMBER, typeOf(tokens, "2.5E-7"));
+        assertEquals(NUMBER, typeOf(tokens, "true"));
+        assertEquals(IDENTIFIER, typeOf(tokens, "LESS"));
+        assertEquals(IDENTIFIER, typeOf(tokens, "x"));
+        assertEquals(ATTRIBUTE, typeOf(tokens, "ref"));
+        assertEquals(NUMBER, typeOf(tokens, "false"));
+        assertEquals(OPCODE, typeOf(tokens, "EXTEND"));
+        assertEquals(MODIFIER, typeOf(tokens, "public"));
+        assertEquals(MODIFIER, typeOf(tokens, "mutable"));
     }
 
     /** The editor relexes from tokens with the initial state; this must give the same tokens. */
