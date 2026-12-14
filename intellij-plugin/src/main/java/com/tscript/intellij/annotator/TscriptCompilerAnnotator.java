@@ -156,7 +156,7 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
     }
 
     /** Whether the project file that runs or contains the file has {@code checkstyle on}. */
-    private static boolean isCheckstyleEnabled(TscriptFile file) {
+    public static boolean isCheckstyleEnabled(TscriptFile file) {
         try {
             var projectFile = com.tscript.intellij.run.TscriptRunConfigurationProducer.findProjectFileFor(file);
             if (projectFile == null) return false;

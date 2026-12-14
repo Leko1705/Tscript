@@ -6,6 +6,7 @@ import com.intellij.psi.codeStyle.CommonCodeStyleSettings;
 import com.intellij.psi.tree.TokenSet;
 import com.tscript.intellij.lang.TscriptLanguage;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import static com.tscript.intellij.lexer.TscriptTokenTypes.*;
 import static com.tscript.intellij.parser.TscriptElementTypes.*;
@@ -21,13 +22,28 @@ public class TscriptFormattingModelBuilder implements FormattingModelBuilder {
     @Override
     public @NotNull FormattingModel createModel(@NotNull FormattingContext context) {
         CodeStyleSettings settings = context.getCodeStyleSettings();
-        SpacingBuilder spacing = createSpacingBuilder(settings);
+        Spacings spacing = new Spacings(createSpacingBuilder(settings),
+                settings.getCommonSettings(TscriptLanguage.INSTANCE).KEEP_BLANK_LINES_IN_CODE);
         TscriptFormattingBlock root = new TscriptFormattingBlock(context.getNode(), null, null, Indent.getNoneIndent(), spacing);
         return FormattingModelProvider.createFormattingModelForPsiFile(context.getContainingFile(), root, settings);
     }
 
+    /**
+     * The spacing rules; where none applies, the whitespace is kept, with at most the blank lines
+     * of "Keep blank lines in code".
+     */
+    record Spacings(SpacingBuilder builder, int keepBlankLines) {
+
+        Spacing getSpacing(Block parent, @Nullable Block child1, @NotNull Block child2) {
+            Spacing spacing = builder.getSpacing(parent, child1, child2);
+            if (spacing != null || child1 == null) return spacing;
+            return Spacing.createSpacing(0, Integer.MAX_VALUE, 0, true, keepBlankLines);
+        }
+    }
+
     static SpacingBuilder createSpacingBuilder(CodeStyleSettings settings) {
         CommonCodeStyleSettings common = settings.getCommonSettings(TscriptLanguage.INSTANCE);
+        TscriptCodeStyleSettings custom = settings.getCustomSettings(TscriptCodeStyleSettings.class);
         return new SpacingBuilder(settings, TscriptLanguage.INSTANCE)
                 // punctuation
                 .before(SEMI).none()
@@ -61,9 +77,13 @@ public class TscriptFormattingModelBuilder implements FormattingModelBuilder {
                 // braces
                 .before(BRACED_BODIES).spaces(1)
                 .before(BLOCK).spaces(1)
-                // operators
+                // type hints: 'var x: Integer | Null', 'function f(): String'
+                .before(TYPE_HINT).none()
+                .afterInside(COLON, TYPE_HINT).spaces(1)
+                .aroundInside(BAR, TYPE_HINT).spaces(1)
+                // operators ('=' of named arguments, default values and closures before assignments)
+                .aroundInside(EQ_ASSIGN, TokenSet.create(PARAMETER, CLOSURE, NAMED_ARGUMENT)).spaceIf(custom.SPACE_AROUND_EQ_IN_NAMED_ARGUMENTS)
                 .around(ASSIGN_OPERATORS).spaceIf(common.SPACE_AROUND_ASSIGNMENT_OPERATORS)
-                .aroundInside(EQ_ASSIGN, TokenSet.create(PARAMETER, CLOSURE, NAMED_ARGUMENT)).spaceIf(common.SPACE_AROUND_ASSIGNMENT_OPERATORS)
                 .afterInside(TokenSet.create(PLUS, MINUS), PREFIX_EXPR).none()
                 .around(TokenSet.create(PLUS, MINUS)).spaceIf(common.SPACE_AROUND_ADDITIVE_OPERATORS)
                 .around(TokenSet.create(MUL, DIV, IDIV, MOD, POW)).spaceIf(common.SPACE_AROUND_MULTIPLICATIVE_OPERATORS)

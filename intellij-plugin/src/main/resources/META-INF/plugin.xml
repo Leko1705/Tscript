@@ -92,6 +92,10 @@
                          displayName="Statement after return, throw, break or continue"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptUnreachableStatementInspection"/>
+        <localInspection language="Tscript" shortName="TscriptCodeStyle"
+                         displayName="Code style (formatting and names)"
+                         groupName="Tscript" enabledByDefault="true" level="WEAK WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptCodeStyleInspection"/>
         <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="File name is no module name"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>

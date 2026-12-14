@@ -53,6 +53,11 @@ public class TscriptFormatterTest extends BasePlatformTestCase {
                 """);
     }
 
+    public void testTypeHintsAndNamedArguments() {
+        assertFormatted("var x :Integer|Null=1;\nfunction f(a , b=2):String{ return g(a,b=b); }\n",
+                "var x: Integer | Null = 1;\nfunction f(a, b = 2): String { return g(a, b = b); }\n");
+    }
+
     public void testKeywordOperators() {
         assertFormatted("var r=not  a and(b  or c)xor d;\nif x typeof   String then print(typeof x);\n",
                 "var r = not a and (b or c) xor d;\nif x typeof String then print(typeof x);\n");
