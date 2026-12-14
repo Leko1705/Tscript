@@ -74,6 +74,34 @@ public final class ProjectEditor {
         return String.join(newline, lines) + newline;
     }
 
+    /**
+     * Removes a dependency (its line in [dependencies]).
+     * @return false if [dependencies] has no line of it
+     */
+    public static boolean removeDependency(Path projectFile, String name) throws IOException {
+        String text = Files.readString(projectFile);
+        String changed = removeDependency(text, name);
+        if (changed == null) return false;
+        Files.writeString(projectFile, changed);
+        return true;
+    }
+
+    static String removeDependency(String text, String name) {
+        String newline = text.contains("\r\n") ? "\r\n" : "\n";
+        List<String> lines = new ArrayList<>(List.of(text.split("\r?\n", -1)));
+        Pattern key = Pattern.compile("^\\s*(\"?)" + Pattern.quote(name) + "\\1\\s*=.*");
+        boolean inDependencies = false;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (TABLE_HEADER.matcher(line).matches()) inDependencies = DEPENDENCIES_HEADER.matcher(line).matches();
+            else if (inDependencies && key.matcher(line).matches()) {
+                lines.remove(i);
+                return String.join(newline, lines);
+            }
+        }
+        return null;
+    }
+
     /** The value of a dependency of the registry: {@code "1.2"}. */
     public static String registryValue(String version) {
         return LockFile.quote(version);

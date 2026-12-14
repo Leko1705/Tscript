@@ -140,6 +140,26 @@ public final class RegistryCheck {
     }
 
     /**
+     * Writes {@value PackageRegistry#NAMES_FILE} of a registry: the names of all its packages with
+     * their newest versions (run by the workflow of the registry after every merge).
+     * @return the file
+     */
+    public static Path writeNames(Path registry) throws IOException, PackageException {
+        List<PackageRegistry.Entry> entries = new ArrayList<>();
+        for (Map.Entry<String, String> file : files(registry).entrySet()) {
+            try {
+                entries.add(PackageRegistry.parse(file.getValue(), file.getKey()));
+            }
+            catch (IllegalArgumentException e) {
+                throw new PackageException("index/" + file.getKey() + ".json: " + e.getMessage());
+            }
+        }
+        Path names = registry.resolve(PackageRegistry.NAMES_FILE);
+        Files.writeString(names, PackageRegistry.namesJson(entries));
+        return names;
+    }
+
+    /**
      * Adds a version to the registry: downloads the zip archive of a package (e.g. of a GitHub
      * release), checks it and writes its entry into {@code index/<name>.json}.
      * @param owner the GitHub account of a new package, or null for a package that is in the registry

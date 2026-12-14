@@ -1,30 +1,75 @@
 # Packages: `tscript install`
 
-`tscript install` installs packages into `$TSCRIPT_HOME/packages` (default `~/.tscript/packages`),
-the [library root](library_roots.md) of installed packages, like `pip install` does for Python's
-`site-packages`. Packages come from the **registry** by name, or from a git repository, a zip archive
-of a url or a directory on this machine.
+`tscript install` installs the packages of a project into the project itself, into
+`.tscript/packages` next to its `tscript.toml`, like `uv` does with the `.venv` of a Python project.
+Each project has its own versions, and a project only sees the packages it declares. Downloads are
+kept in a global cache (`$TSCRIPT_HOME/cache`), so a package is downloaded once for all projects.
+Outside a project (or with `-g`) packages go into `$TSCRIPT_HOME/packages` (default
+`~/.tscript/packages`), the global [library root](library_roots.md), as `pip install` does for
+`site-packages`. Packages come from the **registry** by name, or from a git repository, a zip
+archive of a url or a directory on this machine.
 
 ```shell
-tscript install                  # installs the [dependencies] of the project here, writes tscript.lock
+tscript install                  # installs the [dependencies] of the project into .tscript/packages, writes tscript.lock
 tscript install colors           # the newest version of the registry; in a project also added to tscript.toml
 tscript install colors@1.2       # a version requirement (see below)
 tscript install ./mylib          # a project directory or a zip archive on this machine
 tscript install https://example.org/shapes-2.0.zip --sha256 <hash>
 tscript install git+https://github.com/ada/geometry@v1.0     # a tag (or a commit; --branch <b> for a branch)
 tscript install -U colors        # the newest matching version instead of the installed or locked one
-tscript uninstall colors
-tscript list                     # the installed packages, their versions and sources
+tscript install -g colors        # into $TSCRIPT_HOME/packages, for all programs
+tscript uninstall colors         # in a project: removes it from tscript.toml and from .tscript/packages
+tscript list                     # the installed packages, their versions and sources (-g: the global ones)
+tscript cache                    # where the cache is and how big it is; 'tscript cache clean' empties it
 ```
 
 | Option                | Meaning                                                                                       |
 |-----------------------|-----------------------------------------------------------------------------------------------|
 | `-U`, `--upgrade`     | takes the newest matching versions (of the given packages, else of all)                       |
-| `--no-save`           | only installs: `tscript.toml` and `tscript.lock` of the project are not changed               |
+| `-g`, `--global`      | installs into `$TSCRIPT_HOME/packages`: `tscript.toml` and `tscript.lock` are not changed     |
+| `--offline`           | takes the packages from the cache, without network (fails if one is not there)                |
 | `--force`             | replaces a package in `packages/` that was copied there by hand                               |
 | `--branch <branch>`   | the branch of a git repository                                                                |
 | `--sha256 <hash>`     | the expected SHA-256 of an archive of a url                                                   |
 | `--registry <url>`    | another registry (default: `TSCRIPT_REGISTRY`, else the registry of Tscript)                  |
+
+
+## Per project, with a global cache
+
+```
+app/
+  tscript.toml
+  tscript.lock                    commit it
+  .tscript/                       not committed (it has its own .gitignore)
+    packages/                     the packages of app, in the layout of a library root (see below)
+$TSCRIPT_HOME/cache/
+  archives/<sha256>/              the unpacked archives of the registry and of urls, by their SHA-256
+  git/<repository>/<commit>/      the checkouts of git repositories, by their commit
+```
+
+`tscript install` in a project makes `.tscript/packages` exactly what the project needs: it installs
+what is missing and removes the packages that are no longer required (`removed colors (no longer
+required)`). Two projects can use two versions of the same package. A package whose archive (by its
+SHA-256 of the registry or of `tscript.lock`) or git commit is in the cache is copied from there,
+without network; `--offline` never uses the network.
+
+The project sees, in this order, the builtins of `$TSCRIPT_HOME/lib`, its own packages, the global
+packages of `$TSCRIPT_HOME/packages` and `TSCRIPT_PATH` (see [library roots](library_roots.md)).
+
+### `tscript run` installs what is missing
+
+Like `uv run`, `tscript run` (of a project) first brings `.tscript/packages` up to date with
+`tscript.toml` and `tscript.lock`, quietly: after a `git clone` (or a changed `tscript.toml`),
+`tscript run` is enough. Only packages that are missing or do not match are installed; a run with
+everything installed needs no network.
+
+| Option        | Meaning                                                                 |
+|---------------|-------------------------------------------------------------------------|
+| `--no-sync`   | runs without installing (a missing package is then an error)            |
+| `--offline`   | installs only from the cache                                            |
+
+So `tscript install` is not required in a project; it is the command that adds a package
+(`tscript install colors`), upgrades (`-U`) and shows what is installed.
 
 
 ## Dependencies in `tscript.toml`
@@ -42,8 +87,9 @@ A dependency has at most one source (`path`, `git` or `url`); without one it is 
 registry. `tag`, `rev` and `branch` need `git`, `sha256` needs `url`. `version` may be given with every
 source: the version in the `tscript.toml` of the package must match it.
 
-Dependencies of the registry, git and urls must be installed: `tscript run` reports a missing one or
-one whose installed version does not match, with the hint to run `tscript install`. Builtin modules
+Dependencies of the registry, git and urls must be installed: `tscript run` installs them (unless
+`--no-sync`), and the IDE (and `tscript run --no-sync`) reports a missing one or one whose installed version
+does not match, with the hint to run `tscript install`. Builtin modules
 (e.g. `threading = "*"`) need nothing. A package that was copied into a library root by hand has no
 version: it is not checked.
 
@@ -68,7 +114,8 @@ installed version (`"1.3"` for 1.3.1).
 
 ## Resolution
 
-All packages go into the one folder `packages/`, so there is **one version of each package**. All
+All packages of a project go into the one folder `.tscript/packages`, so there is **one version of
+each package** in a project. All
 requirements of a package (of the project and of other packages) must name the same source and
 are matched together; when no version matches all of them, nothing is installed:
 
@@ -85,8 +132,8 @@ until nothing changes.
 - Installed packages can not depend on paths.
 - A package that is installed in a matching version is not downloaded again (no network is needed).
 
-Every package is downloaded, checked (SHA-256, name, version, layout) and staged in
-`packages/.tmp` before anything is changed; a failing download changes nothing.
+Every package is downloaded (or taken from the cache), checked (SHA-256, name, version, layout) and
+staged in `packages/.tmp` before anything is changed; a failing download changes nothing.
 
 Packages with natives (Java code in jars) are installed with a note, as their code runs with the
 rights of the user:
@@ -131,7 +178,7 @@ colors/                          the project (e.g. a git repository)
 
 It is installed as
 ```
-$TSCRIPT_HOME/packages/
+.tscript/packages/               (or $TSCRIPT_HOME/packages/ with -g)
   colors/__init__.tscript
   colors/rgb.tscript
   colors/natives/colors.jar      the jars of 'natives' (a single-file module: colors.jar next to it)
@@ -141,8 +188,10 @@ $TSCRIPT_HOME/packages/
     files.txt                    the installed files, removed by 'tscript uninstall'
 ```
 
-`tscript uninstall` only removes packages that `tscript install` installed; packages copied into
+`tscript uninstall -g` only removes packages that `tscript install` installed; packages copied into
 `packages/` by hand are left alone (and `tscript install` refuses to replace them without `--force`).
+In a project, `tscript uninstall colors` removes `colors` from `[dependencies]` and then installs
+the project again, which removes `colors` (and the packages only it needed).
 
 
 ## The registry
@@ -150,7 +199,9 @@ $TSCRIPT_HOME/packages/
 The registry is a git repository on GitHub with one file per package, `index/<name>.json`. It only
 points to the archives of the packages (e.g. the zip archives of the authors' GitHub releases) and
 holds their SHA-256; the code stays with the authors. `tscript install` reads
-`<registry>/index/<name>.json` over https.
+`<registry>/index/<name>.json` over https. `names.json` lists all packages with their newest
+version, for the completion of the IDE; a workflow of the registry writes it after every merge
+(`tscript registry names`).
 
 The registry of Tscript is
 [Leko1705/tscript-packages](https://github.com/Leko1705/tscript-packages), read from
@@ -200,3 +251,23 @@ Anyone can read the registry, but only pull requests change it. Its workflow run
 
 The template of the registry repository, with this workflow, is in
 [`distribution/registry`](../distribution/registry).
+
+
+## In the IDE
+
+The IntelliJ plugin knows the packages of the registry, as PyCharm knows PyPI and RustRover
+knows crates.io. It reads `names.json` and the files of the packages in the background (again
+after 30 minutes) and works on in the meantime and without network.
+
+- **Completion** in `[dependencies]`: the packages of the project's library roots, the builtin
+  modules and the packages of the registry; `colors` completes to `colors = "1.2"` (its newest
+  version). In a version string, the versions of the registry (newest first), the installed version
+  and `"*"`.
+- **Errors** (red): a package that the registry does not have (and no library root either), and a
+  requirement that no version of the registry matches (`no version of 'colors' matches "3"; the
+  registry has 1.0.0, 1.2.0`). Without network nothing is reported as missing.
+- **Warnings**: a dependency that is not installed (or not in a matching version), with the quick fix
+  *Install the packages of the project (tscript install)* (Alt+Enter), and a weak warning when the
+  registry has a newer version than the requirement allows.
+- `.tscript/packages` is a library of the project (*Tscript Packages*): imports of its packages
+  resolve, complete and navigate, and the folder is excluded from the project's own files.

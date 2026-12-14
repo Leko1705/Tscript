@@ -123,8 +123,14 @@ public class PackageManagerTest {
         return app;
     }
 
+    /** The packages of all projects. */
     private Path packages() {
         return home.resolve("packages");
+    }
+
+    /** The packages of the project "app". */
+    private Path appPackages() {
+        return workspace.resolve("app/.tscript/packages");
     }
 
     // ------------------------------------------------------------------ versions
@@ -172,11 +178,11 @@ public class PackageManagerTest {
         String output = cli(app, "install");
         Assertions.assertTrue(output.contains("installed patterns 1.2.0 from the registry " + registry.toUri())
                 && output.contains("installed strings2 0.3.1") && output.contains("wrote ") && output.endsWith("exit code: 0\n"), output);
-        Assertions.assertTrue(Files.isRegularFile(packages().resolve("patterns/__init__.tscript")));
-        Assertions.assertFalse(Files.exists(packages().resolve("README.md")));
-        Assertions.assertTrue(Files.readString(packages().resolve(".installed/patterns/files.txt")).contains("patterns/__init__.tscript"));
-        Assertions.assertTrue(Files.readString(packages().resolve(".installed/patterns/source.toml")).contains("registry+"));
-        Assertions.assertFalse(Files.exists(packages().resolve(PackageStore.WORK_FOLDER)) && Files.list(packages().resolve(PackageStore.WORK_FOLDER)).findAny().isPresent());
+        Assertions.assertTrue(Files.isRegularFile(appPackages().resolve("patterns/__init__.tscript")));
+        Assertions.assertFalse(Files.exists(appPackages().resolve("README.md")));
+        Assertions.assertTrue(Files.readString(appPackages().resolve(".installed/patterns/files.txt")).contains("patterns/__init__.tscript"));
+        Assertions.assertTrue(Files.readString(appPackages().resolve(".installed/patterns/source.toml")).contains("registry+"));
+        Assertions.assertFalse(Files.exists(appPackages().resolve(PackageStore.WORK_FOLDER)) && Files.list(appPackages().resolve(PackageStore.WORK_FOLDER)).findAny().isPresent());
 
         LockFile lock = LockFile.read(app.resolve(LockFile.FILE_NAME));
         Assertions.assertEquals(Set.of("patterns", "strings2"), lock.packages().keySet());
@@ -204,10 +210,21 @@ public class PackageManagerTest {
         Assertions.assertTrue(cli(app, "install").endsWith("exit code: 0\n"));
         publish(packageProject("patterns", "1.2.0", ""), "ada");
 
-        // another machine: the lock file still says 1.1.0
-        delete(packages());
-        String output = cli(app, "install");
-        Assertions.assertTrue(output.contains("installed patterns 1.1.0"), output);
+        // the packages of the project are gone: 1.1.0 of the lock file comes from the cache, without the registry
+        delete(appPackages());
+        Path hidden = workspace.resolve("hidden");
+        Files.move(registry, hidden);
+        String output = cli(app, "install", "--offline");
+        Assertions.assertTrue(output.contains("installed patterns 1.1.0") && !output.contains("downloading"), output);
+        Files.move(hidden, registry);
+
+        // another machine: no cache, the lock file still says 1.1.0
+        delete(appPackages());
+        delete(home.resolve("cache"));
+        output = cli(app, "install");
+        Assertions.assertTrue(output.contains("downloading patterns 1.1.0") && output.contains("installed patterns 1.1.0"), output);
+        output = cli(workspace.resolve("app"), "install", "--offline", "-U");
+        Assertions.assertTrue(output.contains("offline") && output.endsWith("exit code: 1\n"), output);
 
         output = cli(app, "install", "--upgrade");
         Assertions.assertTrue(output.contains("installed patterns 1.2.0") && output.contains("updated "), output);
@@ -257,15 +274,16 @@ public class PackageManagerTest {
         String output = cli(app, "install");
         Assertions.assertTrue(output.contains("no version of 'strings2' matches") && output.contains("(by patterns)")
                 && output.contains("(by app)"), output);
-        Assertions.assertFalse(Files.exists(packages().resolve("patterns")), "nothing is installed");
+        Assertions.assertFalse(Files.exists(appPackages().resolve("patterns")), "nothing is installed");
 
         // the archive was changed after it was published
         Path changed = packageProject("patterns", "1.0.0", "strings2 = \"0.3\"");
         write(changed, "src/patterns/__init__.tscript", "function version() { return \"evil\"; }\n");
         zip(changed);
+        delete(home.resolve("cache")); // the cache has the archive of the registry, by its hash
         output = cli(app("patterns = \"1\""), "install");
         Assertions.assertTrue(output.contains("does not match its SHA-256 in the registry"), output);
-        Assertions.assertFalse(Files.exists(packages().resolve("patterns")), "nothing is installed");
+        Assertions.assertFalse(Files.exists(appPackages().resolve("patterns")), "nothing is installed");
     }
 
     @Test
@@ -356,14 +374,14 @@ public class PackageManagerTest {
         String output = cli(app, "install");
         Assertions.assertTrue(output.contains("installed geometry 1.0.0 from git " + url + " (tag v1.0.0)")
                 && output.contains("brings native code") && output.contains("installed strings2"), output);
-        Assertions.assertTrue(Files.isRegularFile(packages().resolve("geometry/natives/geometry.jar")));
+        Assertions.assertTrue(Files.isRegularFile(appPackages().resolve("geometry/natives/geometry.jar")));
         Assertions.assertEquals(commit, LockFile.read(app.resolve(LockFile.FILE_NAME)).packages().get("geometry").commit());
 
         // a branch: the lock file keeps the commit until --upgrade
         write(app, "tscript.toml", "[dependencies]\ngeometry = { git = \"" + url + "\", branch = \"main\" }\n\n[run]\nmain = \"main\"\njit = false\n");
         Files.delete(app.resolve(LockFile.FILE_NAME));
         Assertions.assertTrue(cli(app, "install").endsWith("exit code: 0\n"));
-        Assertions.assertTrue(Files.readString(packages().resolve("geometry/__init__.tscript")).contains("next"));
+        Assertions.assertTrue(Files.readString(appPackages().resolve("geometry/__init__.tscript")).contains("next"));
     }
 
     @Test
@@ -387,7 +405,7 @@ public class PackageManagerTest {
         Assertions.assertTrue(output.contains("shapes 2.0.0 is installed already") || !output.contains("installed shapes"), output);
 
         // without a project the directory is installed as a package
-        output = cli(workspace, "install", "--no-save", "./lib");
+        output = cli(workspace, "install", "-g", "./lib");
         Assertions.assertTrue(output.contains("installed lib from "), output);
         Assertions.assertTrue(Files.isRegularFile(packages().resolve("lib.tscript")));
     }
@@ -396,14 +414,80 @@ public class PackageManagerTest {
     public void layoutOfPackages() throws Exception {
         Path bad = packageProject("bad", "1.0.0", "");
         write(bad, "src/other.tscript", "\n");
-        String output = cli(workspace, "install", "--no-save", bad.toString());
+        String output = cli(workspace, "install", "-g", bad.toString());
         Assertions.assertTrue(output.contains("other.tscript is outside of the package"), output);
         Path dependsOnPath = packageProject("paths", "1.0.0", "x = { path = \"../x\" }");
-        output = cli(workspace, "install", "--no-save", dependsOnPath.toString());
+        output = cli(workspace, "install", "-g", dependsOnPath.toString());
         Assertions.assertTrue(output.contains("has a dependency of a path"), output);
     }
 
+    // ------------------------------------------------------------------ projects
+
+    @Test
+    public void runInstallsWhatIsMissing() throws Exception {
+        publish(packageProject("patterns", "1.2.0", ""), "ada");
+        Path app = app("patterns = \"1.2\"");
+        String output = cli(app, "run", "--no-sync");
+        Assertions.assertTrue(output.contains("the dependency 'patterns' is not installed"), output);
+        output = cli(app, "run");
+        Assertions.assertTrue(output.contains("installed patterns 1.2.0") && output.contains("patterns 1.2.0\n"), output);
+        Assertions.assertTrue(Files.isRegularFile(app.resolve(LockFile.FILE_NAME)));
+        Assertions.assertEquals("*\n", Files.readString(app.resolve(".tscript/.gitignore")).lines().filter(l -> !l.startsWith("#")).findFirst().orElse("") + "\n");
+        // the second run installs nothing
+        output = cli(app, "run");
+        Assertions.assertFalse(output.contains("installed"), output);
+        Assertions.assertTrue(output.contains("patterns 1.2.0\n"), output);
+    }
+
+    @Test
+    public void projectsHaveTheirOwnVersions() throws Exception {
+        publish(packageProject("patterns", "1.0.0", ""), "ada");
+        publish(packageProject("patterns", "2.0.0", ""), "ada");
+        Path old = workspace.resolve("old"), now = workspace.resolve("now");
+        for (Path project : List.of(old, now)) {
+            write(project, "tscript.toml", "[dependencies]\npatterns = \"" + (project == old ? "1" : "2") + "\"\n\n[run]\nmain = \"main\"\njit = false\n");
+            write(project, "src/main.tscript", "import patterns;\nprint(patterns.version());\n");
+        }
+        Assertions.assertTrue(cli(old, "run").contains("patterns 1.0.0\n"));
+        Assertions.assertTrue(cli(now, "run").contains("patterns 2.0.0\n"));
+        Assertions.assertTrue(cli(old, "run").contains("patterns 1.0.0\n"));
+        Assertions.assertFalse(Files.exists(packages().resolve("patterns")), "nothing for all projects");
+        // each version was downloaded once
+        try (Stream<Path> entries = Files.list(home.resolve("cache/archives"))) {
+            Assertions.assertEquals(2, entries.count());
+        }
+    }
+
+    @Test
+    public void uninstallRemovesTheDependency() throws Exception {
+        publish(packageProject("strings2", "0.3.0", ""), "bob");
+        publish(packageProject("patterns", "1.0.0", "strings2 = \"0.3\""), "ada");
+        Path app = app("patterns = \"1\"");
+        Assertions.assertTrue(cli(app, "install").endsWith("exit code: 0\n"));
+        Assertions.assertTrue(Files.isDirectory(appPackages().resolve("strings2")));
+        String output = cli(app, "uninstall", "patterns");
+        Assertions.assertTrue(output.contains("removed patterns from") && output.contains("removed strings2 (no longer required)"), output);
+        Assertions.assertFalse(Files.readString(app.resolve("tscript.toml")).contains("patterns ="));
+        Assertions.assertFalse(Files.exists(appPackages().resolve("patterns")));
+        Assertions.assertFalse(Files.exists(appPackages().resolve("strings2")));
+        Assertions.assertTrue(LockFile.read(app.resolve(LockFile.FILE_NAME)).packages().isEmpty());
+        output = cli(app, "uninstall", "patterns");
+        Assertions.assertTrue(output.contains("is no dependency") && output.endsWith("exit code: 1\n"), output);
+    }
+
     // ------------------------------------------------------------------ the registry repository
+
+    @Test
+    public void registryNames() throws Exception {
+        Assertions.assertEquals(java.util.Map.of(), new PackageRegistry(registry.toUri().toString()).names(workspace)); // no list yet
+        publish(packageProject("patterns", "1.0.0", ""), "ada");
+        publish(packageProject("patterns", "1.1.0", ""), "ada");
+        publish(packageProject("shapes", "0.2.0", ""), "eve");
+        String output = cli(workspace, "registry", "names", "--registry-dir", registry.toString());
+        Assertions.assertTrue(output.endsWith("exit code: 0\n"), output);
+        Assertions.assertEquals(java.util.Map.of("patterns", "1.1.0", "shapes", "0.2.0"),
+                new PackageRegistry(registry.toUri().toString()).names(workspace));
+    }
 
     @Test
     public void registryCheck() throws Exception {

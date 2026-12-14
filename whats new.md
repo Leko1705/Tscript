@@ -45,7 +45,10 @@ Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PA
 ### Packages: tscript install
 `tscript install` installs the dependencies of a project, like `pip install`: packages of the
 registry by name, git repositories and zip archives, with Cargo's version requirements, checked
-hashes and a lock file `tscript.lock`. `tscript run` checks that the installed versions match.
+hashes and a lock file `tscript.lock`. Each project has its own packages in `.tscript/packages`,
+downloaded once into a global cache, and `tscript run` installs what is missing (like `uv run`).
+The IDE completes the packages and versions of the registry and underlines packages that do not
+exist.
 ```toml
 [dependencies]
 colors = "1.2"                                                     # the registry

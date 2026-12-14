@@ -193,7 +193,7 @@ public class TscriptCompletionContributor extends CompletionContributor {
         // as the compiler, files that are not next to the including file are searched in the
         // library roots (TSCRIPT_HOME, TSCRIPT_PATH) and the standard library (the tdk)
         List<VirtualFile> libraryRoots = TscriptLibraryRoots.virtualRoots();
-        for (VirtualFile root : TscriptLibraryRoots.includeRoots()) {
+        for (VirtualFile root : TscriptLibraryRoots.includeRoots(original)) {
             String library = libraryName(root, libraryRoots);
             visitIncludableFiles(root, 6, original, path -> {
                 // a package can be included by its directory: 'regex' for regex/__init__.tscript

@@ -33,7 +33,8 @@ public class ProjectFileRunner {
         Tool compiler = ToolFactory.createDefaultTscriptCompiler();
         Tool inspector = ToolFactory.loadTool(SupportedTools.TSCRIPT_BC_INSPECTOR);
 
-        TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
+        TscriptLibraries libraries = projectFile.getFile() != null
+                ? TscriptLibraries.forProject(projectFile.getFile().getParent()) : TscriptLibraries.fromEnvironment();
         // the names of the modules compiled from the project's sources and the imports of them
         Set<String> provided = new HashSet<>();
         Deque<String> imports = new ArrayDeque<>();

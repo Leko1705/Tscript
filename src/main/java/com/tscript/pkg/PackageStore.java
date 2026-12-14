@@ -41,14 +41,31 @@ public final class PackageStore {
     }
 
     private final Path root;
+    private final boolean ofProject;
 
-    /** @param root the package root, {@code TSCRIPT_HOME/packages} */
+    /** @param root the package root, e.g. {@code TSCRIPT_HOME/packages} */
     public PackageStore(Path root) {
-        this.root = root.toAbsolutePath().normalize();
+        this(root, false);
     }
 
+    private PackageStore(Path root, boolean ofProject) {
+        this.root = root.toAbsolutePath().normalize();
+        this.ofProject = ofProject;
+    }
+
+    /** The packages for all projects: {@code TSCRIPT_HOME/packages}. */
     public static PackageStore ofHome(Path home) {
         return new PackageStore(home.resolve(TscriptLibraries.PACKAGES_FOLDER));
+    }
+
+    /** The packages of a project: {@code <project>/.tscript/packages}. */
+    public static PackageStore ofProject(Path projectDirectory) {
+        return new PackageStore(TscriptLibraries.projectPackages(projectDirectory), true);
+    }
+
+    /** Whether these are the packages of a project. */
+    public boolean isOfProject() {
+        return ofProject;
     }
 
     public Path root() {
@@ -136,6 +153,11 @@ public final class PackageStore {
     public Path createWorkDirectory() throws IOException {
         Path work = root.resolve(WORK_FOLDER);
         Files.createDirectories(work);
+        if (ofProject) {
+            // <project>/.tscript is no part of the project's sources: git leaves it out (as uv does with .venv)
+            Path ignore = root.getParent().resolve(".gitignore");
+            if (!Files.exists(ignore)) Files.writeString(ignore, "# the packages of the project, installed by 'tscript install'\n*\n");
+        }
         return Files.createTempDirectory(work, "install");
     }
 

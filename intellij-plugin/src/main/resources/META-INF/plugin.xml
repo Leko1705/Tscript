@@ -127,6 +127,8 @@
         <!-- new projects and the bundled Tscript Development Kit -->
         <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
         <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
+        <!-- <project>/.tscript (the packages of 'tscript install') is a library, no part of the project -->
+        <directoryIndexExcludePolicy implementation="com.tscript.intellij.project.TscriptPackagesExcludePolicy"/>
         <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
         <postStartupActivity implementation="com.tscript.intellij.annotator.TscriptIncludeTracker"/>
         <editorFactoryListener implementation="com.tscript.intellij.docs.TscriptPreludeDocRenderer"/>

@@ -37,6 +37,11 @@ public final class PackageRegistry {
     public static final String URL_VARIABLE = "TSCRIPT_REGISTRY";
     /** the folder of the package files in the registry */
     public static final String INDEX_FOLDER = "index";
+    /**
+     * the list of all packages of the registry, {@code {"colors": "1.2.0", ...}} (name to newest version
+     * that is not yanked): for completions; written by {@code tscript registry names} after every merge
+     */
+    public static final String NAMES_FILE = "names.json";
 
     /**
      * A version of a package.
@@ -102,6 +107,42 @@ public final class PackageRegistry {
         }
         cache.put(name, Optional.ofNullable(entry));
         return entry;
+    }
+
+    /**
+     * The names of all packages with their newest versions ({@value #NAMES_FILE}).
+     * @param work a directory for the download
+     * @return the names, or an empty map if the registry has no list
+     */
+    public Map<String, String> names(Path work) throws IOException {
+        String text;
+        try {
+            text = Downloads.text(url + NAMES_FILE, work);
+        }
+        catch (Downloads.NotFoundException e) {
+            return Map.of();
+        }
+        try {
+            Map<String, String> result = new TreeMap<>();
+            for (Map.Entry<String, Object> e : Json.parseObject(text).entrySet()) {
+                if (TscriptLibraries.isIdentifier(e.getKey())) result.put(e.getKey(), e.getValue() instanceof String v ? v : null);
+            }
+            return result;
+        }
+        catch (IllegalArgumentException e) {
+            throw new IOException(url + NAMES_FILE + " is invalid: " + e.getMessage(), e);
+        }
+    }
+
+    /** {@value #NAMES_FILE} for the given entries: the newest version of each that is not yanked. */
+    public static String namesJson(Collection<Entry> entries) {
+        StringBuilder sb = new StringBuilder("{");
+        int i = 0;
+        for (Entry entry : new TreeMap<>(entries.stream().collect(java.util.stream.Collectors.toMap(Entry::name, e -> e))).values()) {
+            String newest = entry.versions().values().stream().filter(r -> !r.yanked()).map(r -> r.version().toString()).findFirst().orElse(null);
+            sb.append(i++ == 0 ? "\n  " : ",\n  ").append(Json.write(entry.name())).append(": ").append(Json.write(newest));
+        }
+        return sb.append(i == 0 ? "}\n" : "\n}\n").toString();
     }
 
     /**

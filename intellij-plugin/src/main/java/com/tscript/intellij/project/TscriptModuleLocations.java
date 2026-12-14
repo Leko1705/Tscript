@@ -17,7 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The names that the location of a file gives its module, as the runtime names them: a file in a source directory
  * ({@code src} of the nearest {@code tscript.toml}) or in a library root is named after its path in it
- * ({@code src/games/tetris.tscript} is {@code games.tetris}, {@code src/games/__init__.tscript} is {@code games}).
+ * ({@code src/games/tetris.tscript} is {@code games.tetris}, {@code src/games/__init__.tscript} is {@code games}), as
+ * is a file of the packages of the project ({@code .tscript/packages/colors/__init__.tscript} is {@code colors}).
  * A file in no source directory, or whose path names no module, is named after the file.
  * <p>
  * The source directories are found in the virtual file system (so that this also works for files that are not on
@@ -68,6 +69,10 @@ public final class TscriptModuleLocations {
                 List<String> relative = relative(src, path);
                 if (relative != null) return relative;
             }
+            // the packages of the project, installed by 'tscript install' (<project>/.tscript/packages)
+            String packages = FileUtil.toCanonicalPath(ancestor.getPath() + "/" + TscriptLibraries.PROJECT_FOLDER + "/" + TscriptLibraries.PACKAGES_FOLDER);
+            List<String> relative = relative(packages, path);
+            if (relative != null) return relative;
             break; // in the project, but not in its sources
         }
         Path nio = nioPath(directory);

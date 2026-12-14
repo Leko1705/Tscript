@@ -69,7 +69,7 @@ roots = ["precompiled"]         # further directories with compiled modules (opt
 |                  | `version`, `description`, `authors`, `license` | What the package is (for publishing it).                                                          |
 |                  | `src`         | The source directories. All `.tscript` files in them (with subdirectories) are compiled.                                          |
 |                  | `natives`     | Jars with `NativeModule` services: the natives of the project (see [native functions](writing_native_functions.md)).             |
-| `[dependencies]` | `<name>`      | `"1.2"` or `{ version = "1.2" }`: a package of the registry. `{ git = "...", tag = "v1.0" }` (or `rev`, `branch`): a git repository. `{ url = "...zip", sha256 = "..." }`: a zip archive. These are installed by `tscript install` into `TSCRIPT_HOME/packages` (see [packages](packages.md)); any module of a library root or a builtin module works too. `{ path = "../mylib" }`: a project in a directory, compiled with this one. |
+| `[dependencies]` | `<name>`      | `"1.2"` or `{ version = "1.2" }`: a package of the registry. `{ git = "...", tag = "v1.0" }` (or `rev`, `branch`): a git repository. `{ url = "...zip", sha256 = "..." }`: a zip archive. These are installed by `tscript install` (or `tscript run`) into `.tscript/packages` of the project (see [packages](packages.md)); any module of a library root or a builtin module works too. `{ path = "../mylib" }`: a project in a directory, compiled with this one. |
 | `[run]`          | `main`        | The module to run: its path in `src` (`src/main.tscript` is `main`, `src/games/tetris.tscript` is `games.tetris`). A library has none. |
 |                  | `jit`         | Enables or disables the [JIT compiler](../docs/jit_compiler.md).                                                                  |
 | `[build]`        | `out`         | The directory of the compiled modules.                                                                                            |
@@ -98,8 +98,9 @@ is only used when the library itself is run.
 The sources of a dependency of a path are compiled with the project (without style checks).
 A dependency of the registry, of git or of a url must be installed: its module or package is looked
 up in the [library roots](library_roots.md); the builtin modules (e.g. `threading`) need no entry.
-`tscript install` installs them (see [packages](packages.md)), and `tscript run` checks that the
-installed versions match:
+`tscript install` installs them into `.tscript/packages` of the project (see [packages](packages.md)),
+and so does `tscript run` before it runs (unless `--no-sync`). Otherwise (the IDE,
+`--no-sync`) a missing package or a version that does not match is reported:
 ```
 error: /home/ada/app/tscript.toml (line 5): the dependency 'colors' needs the version 1.2, but 1.1.0 is installed (run 'tscript install')
 ```

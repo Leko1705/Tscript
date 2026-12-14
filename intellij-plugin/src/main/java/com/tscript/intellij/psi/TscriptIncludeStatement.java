@@ -50,7 +50,7 @@ public class TscriptIncludeStatement extends TscriptPsiElement {
         }
         if (included == null || included.isDirectory()) {
             // as the compiler: else in the library roots (TSCRIPT_HOME, TSCRIPT_PATH) and the tdk
-            included = com.tscript.intellij.tdk.TscriptLibraryRoots.findInclude(path);
+            included = com.tscript.intellij.tdk.TscriptLibraryRoots.findInclude(path, file);
         }
         if (included == null || included.isDirectory()) return null;
         return PsiManager.getInstance(getProject()).findFile(included) instanceof TscriptFile tscriptFile ? tscriptFile : null;

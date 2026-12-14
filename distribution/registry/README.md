@@ -24,6 +24,9 @@ only the owners change a package, published versions are never changed or remove
 `"yanked": true` instead), and every new version must match its archive. The full rules are in
 [hotwo/packages.md](https://github.com/Leko1705/Tscript/blob/main/hotwo/packages.md) of Tscript.
 
+`names.json` lists all packages with their newest versions, for the completion of the IDE. Do not
+edit it: `.github/workflows/names.yml` writes it (`tscript registry names`) after every merge.
+
 ## Maintaining the registry
 
 - Protect the branch `main`: changes only by pull requests, with the check `check` required.

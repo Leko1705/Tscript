@@ -1,0 +1,36 @@
+# Writes names.json (all packages with their newest versions, for the completions of the IDE)
+# after every change of index/ on main, with 'tscript registry names'.
+name: names
+
+on:
+  push:
+    branches: [main]
+    paths: ["index/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: names
+
+jobs:
+  names:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Tscript
+        run: curl -fsSL https://github.com/Leko1705/Tscript/releases/latest/download/install.sh | sh -s -- --no-modify-path
+
+      - name: Write names.json
+        run: ~/.tscript/bin/tscript registry names
+
+      - name: Commit
+        run: |
+          if git diff --quiet -- names.json && git ls-files --error-unmatch names.json >/dev/null 2>&1; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add names.json
+          git commit -m "Update names.json"
+          git push

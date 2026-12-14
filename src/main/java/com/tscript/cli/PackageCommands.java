@@ -87,14 +87,55 @@ final class PackageCommands {
         return new Spec(argument, name, version == null ? VersionReq.ANY : VersionReq.parse(version), new Source.Registry(registry));
     }
 
+    // ------------------------------------------------------------------ syncing a project
+
+    static PackageManager projectManager(Path home, Path projectFile, String registryUrl, PrintStream out) {
+        return ProjectPackages.manager(home, projectFile, registryUrl, out);
+    }
+
+    static List<PackageManager.Resolved> syncProject(PackageManager manager, Path projectFile, List<PackageManager.Requirement> extra,
+                                                    Set<String> except, PrintStream out) throws PackageException, IOException {
+        return ProjectPackages.sync(manager, projectFile, extra, except, out);
+    }
+
+    /**
+     * {@code tscript run}: installs what the project needs before it is run, like {@code uv run}.
+     * Nothing is downloaded (not even the registry is read) if the packages of the project match
+     * its tscript.toml and tscript.lock.
+     * @return 0, or the exit code of a failure (reported)
+     */
+    static int syncBeforeRun(Path projectFile, boolean offline) {
+        Path home = TscriptLibraries.home();
+        if (home == null) return 0; // no cache, no packages: tscript.toml reports what is missing
+        PackageManager manager = projectManager(home, projectFile, PackageRegistry.configuredUrl(), System.out)
+                .offline(offline).verbose(false);
+        try {
+            syncProject(manager, projectFile, List.of(), Set.of(), System.out);
+            return 0;
+        }
+        catch (PackageException | IOException e) {
+            System.err.println("error: " + e.getMessage());
+            System.err.println("(the packages of the project could not be installed; 'tscript run --no-sync' runs without installing)");
+            return -1;
+        }
+        finally {
+            manager.close();
+        }
+    }
+
+    private static void writeLock(Path file, List<PackageManager.Resolved> resolved, PrintStream out) throws IOException {
+        ProjectPackages.writeLock(file, resolved, out);
+    }
+
     // ------------------------------------------------------------------ install
 
     @CommandLine.Command(name = "install", mixinStandardHelpOptions = true,
             description = {
-                    "installs packages into TSCRIPT_HOME/packages (default ~/.tscript/packages).",
-                    "Without packages: installs the dependencies of the project of the working directory (its "
-                            + ProjectFile.FILE_NAME + ") and writes " + LockFile.FILE_NAME + ".",
-                    "With packages in a project: adds them to its [dependencies] too (not with --no-save).",
+                    "installs packages.",
+                    "In a project (a " + ProjectFile.FILE_NAME + " here or above): installs exactly the packages it needs into"
+                            + " <project>/.tscript/packages and writes " + LockFile.FILE_NAME + "; given packages are added to its"
+                            + " [dependencies] first. Downloads are kept in TSCRIPT_HOME/cache for all projects.",
+                    "Outside a project, or with -g: installs the given packages into TSCRIPT_HOME/packages, for all projects.",
                     "A package is a name of the registry (colors, colors@1.2), a project directory or zip archive (./mylib),"
                             + " a zip archive of a url (https://.../x.zip) or a git repository (git+https://host/repo[@tag or commit])."})
     static final class Install implements Callable<Integer> {
@@ -102,13 +143,16 @@ final class PackageCommands {
         @CommandLine.Parameters(arity = "0..*", paramLabel = "package", description = "the packages to install")
         List<String> packages = new ArrayList<>();
 
+        @CommandLine.Option(names = {"-g", "--global"}, description = "installs into TSCRIPT_HOME/packages (for all projects) instead of the project")
+        boolean global;
+
         @CommandLine.Option(names = {"-U", "--upgrade"}, description = "takes the newest matching versions (of the given packages, else of all), not the installed or locked ones")
         boolean upgrade;
 
-        @CommandLine.Option(names = {"--no-save"}, description = "only installs the packages: the " + ProjectFile.FILE_NAME + " and " + LockFile.FILE_NAME + " of the project are not changed")
-        boolean noSave;
+        @CommandLine.Option(names = {"--offline"}, description = "downloads nothing: packages come from the cache")
+        boolean offline;
 
-        @CommandLine.Option(names = {"--force"}, description = "replaces packages in TSCRIPT_HOME/packages that were not installed by 'tscript install'")
+        @CommandLine.Option(names = {"--force"}, description = "replaces packages that were not installed by 'tscript install' (copied by hand)")
         boolean force;
 
         @CommandLine.Option(names = {"--branch"}, paramLabel = "branch", description = "the branch of a git repository")
@@ -126,23 +170,19 @@ final class PackageCommands {
             Path home = home(err);
             if (home == null) return 1;
             String registryUrl = registry != null ? new PackageRegistry(registry).url() : PackageRegistry.configuredUrl();
-            PackageManager manager = new PackageManager(home, new PackageRegistry(registryUrl), out).force(force);
+            Path project = global ? null : ProjectFile.find(workingDirectory());
+            if (project == null && packages.isEmpty()) {
+                err.println(global ? "error: give the packages to install: tscript install -g <package>"
+                        : "error: no " + ProjectFile.FILE_NAME + " in this directory or above it: run 'tscript install <package>' (installs for all projects)");
+                return 1;
+            }
+            PackageManager manager = (project != null ? projectManager(home, project, registryUrl, out)
+                    : new PackageManager(home, new PackageRegistry(registryUrl), out)).force(force).offline(offline);
             try {
-                Path project = noSave && !packages.isEmpty() ? null : ProjectFile.find(workingDirectory());
                 if (packages.isEmpty()) {
-                    if (project == null) {
-                        err.println("error: no " + ProjectFile.FILE_NAME + " in this directory or above it: run 'tscript install <package>'");
-                        return 1;
-                    }
-                    if (noSave) {
-                        err.println("error: --no-save needs packages");
-                        return 1;
-                    }
-                    Path lockFile = project.resolveSibling(LockFile.FILE_NAME);
-                    manager.lock(LockFile.read(lockFile)).upgradeAll(upgrade);
+                    manager.upgradeAll(upgrade);
                     List<PackageManager.Requirement> roots = manager.requirementsOf(project, Set.of());
-                    List<PackageManager.Resolved> resolved = manager.install(roots);
-                    writeLock(lockFile, resolved, out);
+                    syncProject(manager, project, List.of(), Set.of(), out);
                     if (roots.isEmpty()) out.println("the project has no dependencies to install");
                     return 0;
                 }
@@ -174,25 +214,27 @@ final class PackageCommands {
                 if (project == null) {
                     List<PackageManager.Requirement> roots = new ArrayList<>();
                     for (Spec spec : specs) roots.add(new PackageManager.Requirement(spec.name(), spec.version(), spec.source(), "the command line"));
-                    manager.install(roots);
+                    manager.install(roots, false);
                     return 0;
                 }
 
                 // in a project: install, then add them to its [dependencies]
-                Path lockFile = project.resolveSibling(LockFile.FILE_NAME);
-                manager.lock(LockFile.read(lockFile));
-                List<PackageManager.Requirement> roots = new ArrayList<>(manager.requirementsOf(project, names));
+                List<PackageManager.Requirement> extra = new ArrayList<>();
+                String by = project.getParent().getFileName() != null ? project.getParent().getFileName().toString() : ProjectFile.FILE_NAME;
                 for (Spec spec : specs) {
                     if (spec.source() instanceof Source.Local local && Files.isDirectory(local.path())) {
                         // a dependency of a path: compiled with the project, its dependencies are installed
-                        roots.addAll(manager.requirementsOf(local.path().resolve(ProjectFile.FILE_NAME), Set.of()));
+                        extra.addAll(manager.requirementsOf(local.path().resolve(ProjectFile.FILE_NAME), Set.of()));
                     }
                     else {
-                        String by = project.getParent().getFileName() != null ? project.getParent().getFileName().toString() : ProjectFile.FILE_NAME;
-                        roots.add(new PackageManager.Requirement(spec.name(), spec.version(), spec.source(), by));
+                        extra.add(new PackageManager.Requirement(spec.name(), spec.version(), spec.source(), by));
                     }
                 }
-                List<PackageManager.Resolved> resolved = manager.install(roots);
+                Path lockFile = project.resolveSibling(LockFile.FILE_NAME);
+                manager.lock(LockFile.read(lockFile));
+                List<PackageManager.Requirement> roots = new ArrayList<>(manager.requirementsOf(project, names));
+                roots.addAll(extra);
+                List<PackageManager.Resolved> resolved = manager.install(roots, true);
                 Map<String, PackageManager.Resolved> byName = new HashMap<>();
                 for (PackageManager.Resolved r : resolved) byName.put(r.name(), r);
                 for (Spec spec : specs) {
@@ -221,46 +263,38 @@ final class PackageCommands {
                 manager.close();
             }
         }
-
-        private static void writeLock(Path file, List<PackageManager.Resolved> resolved, PrintStream out) throws IOException {
-            SortedMap<String, LockFile.Locked> packages = new TreeMap<>();
-            for (PackageManager.Resolved r : resolved) {
-                if (r.builtin()) continue;
-                packages.put(r.name(), new LockFile.Locked(r.name(), r.version() != null ? r.version() : "", r.source().key(),
-                        r.sha256(), r.commit(), r.dependencies()));
-            }
-            if (packages.isEmpty() && !Files.exists(file)) return;
-            LockFile old = Files.isRegularFile(file) ? LockFile.read(file) : null;
-            LockFile lock = new LockFile(packages);
-            if (lock.equals(old)) return;
-            lock.write(file);
-            out.println((old == null ? "wrote " : "updated ") + file);
-        }
     }
 
     // ------------------------------------------------------------------ uninstall
 
     @CommandLine.Command(name = "uninstall", mixinStandardHelpOptions = true,
-            description = "removes packages that 'tscript install' installed from TSCRIPT_HOME/packages (the "
-                    + ProjectFile.FILE_NAME + " of a project is not changed)")
+            description = {"removes packages.",
+                    "In a project: removes them from its [dependencies] and from its packages (unless another package needs them),"
+                            + " and updates " + LockFile.FILE_NAME + ".",
+                    "Outside a project, or with -g: removes them from TSCRIPT_HOME/packages."})
     static final class Uninstall implements Callable<Integer> {
 
         @CommandLine.Parameters(arity = "1..*", paramLabel = "package", description = "the names of the packages")
         List<String> packages = new ArrayList<>();
 
+        @CommandLine.Option(names = {"-g", "--global"}, description = "removes them from TSCRIPT_HOME/packages instead of the project")
+        boolean global;
+
         @Override
         public Integer call() {
             Path home = home(System.err);
             if (home == null) return 1;
+            Path project = global ? null : ProjectFile.find(workingDirectory());
+            if (project != null) return uninstallFromProject(home, project);
             PackageStore store = PackageStore.ofHome(home);
             int exitCode = 0;
             for (String name : packages) {
                 try {
                     if (store.uninstall(name)) {
-                        System.out.println("uninstalled " + name);
+                        System.out.println("uninstalled " + name + " from " + store.root());
                         for (PackageStore.Installed other : store.list().values()) {
                             if (other.manifest() != null && other.manifest().dependencies().containsKey(name)) {
-                                System.out.println("  note: " + other.name() + " depends on " + name + ": run 'tscript install' in the projects that use it");
+                                System.out.println("  note: " + other.name() + " depends on " + name);
                             }
                         }
                     }
@@ -269,7 +303,7 @@ final class PackageCommands {
                         exitCode = 1;
                     }
                     else {
-                        System.err.println("error: " + name + " is not installed");
+                        System.err.println("error: " + name + " is not installed in " + store.root());
                         exitCode = 1;
                     }
                 }
@@ -280,31 +314,66 @@ final class PackageCommands {
             }
             return exitCode;
         }
+
+        private int uninstallFromProject(Path home, Path project) {
+            try {
+                for (String name : packages) {
+                    if (!ProjectEditor.removeDependency(project, name)) {
+                        System.err.println("error: " + name + " is no dependency in [dependencies] of " + project
+                                + " (use -g for the packages of all projects)");
+                        return 1;
+                    }
+                    System.out.println("removed " + name + " from " + project);
+                }
+            }
+            catch (IOException e) {
+                System.err.println("error: " + e.getMessage());
+                return 1;
+            }
+            PackageManager manager = projectManager(home, project, PackageRegistry.configuredUrl(), System.out).verbose(false);
+            try {
+                syncProject(manager, project, List.of(), Set.of(), System.out);
+                return 0;
+            }
+            catch (PackageException | IOException e) {
+                System.err.println("error: " + e.getMessage());
+                return 1;
+            }
+            finally {
+                manager.close();
+            }
+        }
     }
 
     // ------------------------------------------------------------------ list
 
     @CommandLine.Command(name = "list", mixinStandardHelpOptions = true,
-            description = "lists the installed packages of TSCRIPT_HOME/packages, with their versions and sources")
+            description = "lists the installed packages of the project (<project>/.tscript/packages), or of TSCRIPT_HOME/packages"
+                    + " (outside a project, or with -g), with their versions and sources")
     static final class ListPackages implements Callable<Integer> {
+
+        @CommandLine.Option(names = {"-g", "--global"}, description = "lists TSCRIPT_HOME/packages")
+        boolean global;
 
         @Override
         public Integer call() {
             Path home = home(System.err);
             if (home == null) return 1;
-            PackageStore store = PackageStore.ofHome(home);
+            Path project = global ? null : ProjectFile.find(workingDirectory());
+            PackageStore store = project != null ? PackageStore.ofProject(project.getParent()) : PackageStore.ofHome(home);
             SortedMap<String, PackageStore.Installed> installed = store.list();
             SortedSet<String> unmanaged = store.unmanaged();
             if (installed.isEmpty() && unmanaged.isEmpty()) {
                 System.out.println("no packages installed in " + store.root());
                 return 0;
             }
+            System.out.println(store.root() + ":");
             int width = 4;
             for (String name : installed.keySet()) width = Math.max(width, name.length());
             for (PackageStore.Installed p : installed.values()) {
                 String source = p.source() == null ? "" : p.source().describe() + (p.commit() != null && !(p.source() instanceof Source.Git g && g.rev() != null)
                         ? " at " + p.commit().substring(0, Math.min(12, p.commit().length())) : "");
-                System.out.printf("%-" + width + "s  %-10s  %s%n", p.name(), p.version() != null ? p.version() : "-", source);
+                System.out.printf("  %-" + width + "s  %-10s  %s%n", p.name(), p.version() != null ? p.version() : "-", source);
             }
             if (!unmanaged.isEmpty()) {
                 System.out.println("not installed by 'tscript install': " + String.join(", ", unmanaged));
@@ -313,11 +382,53 @@ final class PackageCommands {
         }
     }
 
+    // ------------------------------------------------------------------ cache
+
+    @CommandLine.Command(name = "cache", mixinStandardHelpOptions = true,
+            description = "the downloads of 'tscript install' in TSCRIPT_HOME/cache, shared by all projects: shows where and how large it is",
+            subcommands = {CacheClean.class})
+    static final class Cache implements Callable<Integer> {
+        @Override
+        public Integer call() {
+            Path home = home(System.err);
+            if (home == null) return 1;
+            PackageCache cache = PackageCache.ofHome(home);
+            try {
+                System.out.printf("%s (%.1f MB)%n", cache.root(), cache.size() / 1e6);
+                return 0;
+            }
+            catch (IOException e) {
+                System.err.println("error: " + e.getMessage());
+                return 1;
+            }
+        }
+    }
+
+    @CommandLine.Command(name = "clean", mixinStandardHelpOptions = true,
+            description = "removes the cache; installed packages are kept, they are downloaded again when needed")
+    static final class CacheClean implements Callable<Integer> {
+        @Override
+        public Integer call() {
+            Path home = home(System.err);
+            if (home == null) return 1;
+            PackageCache cache = PackageCache.ofHome(home);
+            try {
+                cache.clean();
+                System.out.println("removed " + cache.root());
+                return 0;
+            }
+            catch (IOException e) {
+                System.err.println("error: " + e.getMessage());
+                return 1;
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ registry
 
     @CommandLine.Command(name = "registry", mixinStandardHelpOptions = true,
             description = "the tools of the registry repository (a git repository with index/<name>.json)",
-            subcommands = {RegistryAdd.class, RegistryCheckCommand.class})
+            subcommands = {RegistryAdd.class, RegistryCheckCommand.class, RegistryNames.class})
     static final class Registry implements Callable<Integer> {
         @Override
         public Integer call() {
@@ -357,6 +468,27 @@ final class PackageCommands {
             }
             finally {
                 manager.close();
+            }
+        }
+    }
+
+    @CommandLine.Command(name = "names", mixinStandardHelpOptions = true,
+            description = "writes " + PackageRegistry.NAMES_FILE + " of a checkout of the registry: all packages with their newest"
+                    + " versions, for the completions of the IDE (run by the workflow of the registry after every merge)")
+    static final class RegistryNames implements Callable<Integer> {
+
+        @CommandLine.Option(names = {"--registry-dir"}, paramLabel = "directory", description = "the checkout of the registry (default: the working directory)")
+        Path directory;
+
+        @Override
+        public Integer call() {
+            try {
+                System.out.println("wrote " + RegistryCheck.writeNames(directory != null ? directory : workingDirectory()));
+                return 0;
+            }
+            catch (PackageException | IOException e) {
+                System.err.println("error: " + e.getMessage());
+                return 1;
             }
         }
     }

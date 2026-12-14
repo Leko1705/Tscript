@@ -59,7 +59,7 @@ public final class RunnableJarExporter {
             files.put(name, jar);
             natives.add(name);
         }
-        addLibraryPackages(files);
+        addLibraryPackages(files, projectFile);
 
         StringBuilder toml = new StringBuilder("[package]\n");
         if (project.getPackageInfo() != null && project.getPackageInfo().name() != null) {
@@ -102,11 +102,13 @@ public final class RunnableJarExporter {
      * the sources use, with their jars: the exported program does not depend on the library
      * roots of the machine it runs on.
      */
-    private static void addLibraryPackages(Map<String, Path> files) throws IOException {
+    private static void addLibraryPackages(Map<String, Path> files, Path projectFile) throws IOException {
         List<Path> sources = files.values().stream().filter(f -> f.getFileName().toString().endsWith(".tscript")).toList();
         Set<LibraryDependencies.LibraryPackage> packages;
         try {
-            packages = LibraryDependencies.collect(TscriptLibraryRoots.libraries(), sources);
+            // with the packages of the project (<project>/.tscript/packages)
+            packages = LibraryDependencies.collect(com.tscript.library.TscriptLibraries.forProject(
+                    projectFile.toAbsolutePath().normalize().getParent(), false), sources);
         }
         catch (LibraryException | CompileException e) {
             throw new IOException(e instanceof CompileException c ? c.message : e.getMessage(), e);

@@ -58,10 +58,13 @@ public final class PackageManager {
 
     private final PackageStore store;
     private final PackageRegistry registry;
+    private final PackageCache cache;
     private final TscriptLibraries builtins;
     private final PrintStream out;
 
     private boolean force;
+    private boolean offline;
+    private boolean verbose = true;
     private boolean upgradeAll;
     private Set<String> upgrade = Set.of();
     private LockFile lock;
@@ -75,7 +78,18 @@ public final class PackageManager {
      * @param out where progress is reported
      */
     public PackageManager(Path home, PackageRegistry registry, PrintStream out) {
-        this.store = PackageStore.ofHome(home);
+        this(home, PackageStore.ofHome(home), registry, out);
+    }
+
+    /**
+     * @param home the Tscript home ({@code TSCRIPT_HOME}): its builtins and its cache
+     * @param store where the packages are installed: the packages of a project or of the home
+     * @param registry the registry of packages without a source
+     * @param out where progress is reported
+     */
+    public PackageManager(Path home, PackageStore store, PackageRegistry registry, PrintStream out) {
+        this.store = store;
+        this.cache = PackageCache.ofHome(home);
         this.registry = registry;
         this.out = out;
         List<Path> builtinRoots = new ArrayList<>();
@@ -96,6 +110,22 @@ public final class PackageManager {
     public PackageManager force(boolean force) {
         this.force = force;
         return this;
+    }
+
+    /** Whether nothing is downloaded: packages come from the cache (or are installed already). */
+    public PackageManager offline(boolean offline) {
+        this.offline = offline;
+        return this;
+    }
+
+    /** Whether packages that are installed already are reported (not before a run). */
+    public PackageManager verbose(boolean verbose) {
+        this.verbose = verbose;
+        return this;
+    }
+
+    public PackageCache cache() {
+        return cache;
     }
 
     /** Takes the newest matching versions of all packages, not the installed or locked ones. */
@@ -166,7 +196,7 @@ public final class PackageManager {
     public ProjectFile.Manifest manifestOf(Source source) throws PackageException {
         if (source instanceof Source.Registry) throw new IllegalArgumentException("a package of the registry has a name");
         try {
-            return fetch(source, null).manifest();
+            return fetch(source, null, null).manifest();
         }
         catch (IOException e) {
             throw new PackageException(e.getMessage() != null ? e.getMessage() : e.toString(), e);
@@ -180,6 +210,16 @@ public final class PackageManager {
      * @return the packages of the resolution (with the builtin modules), by name
      */
     public List<Resolved> install(List<Requirement> roots) throws PackageException {
+        return install(roots, false);
+    }
+
+    /**
+     * Resolves the requirements and installs what is missing.
+     * @param exact whether the packages of the store that are no longer required are removed (for
+     *              the packages of a project, which hold exactly what its tscript.lock says)
+     * @return the packages of the resolution (with the builtin modules), by name
+     */
+    public List<Resolved> install(List<Requirement> roots, boolean exact) throws PackageException {
         try {
             Map<String, Choice> chosen = resolve(roots);
             List<PackageStore.Staged> staged = new ArrayList<>();
@@ -210,9 +250,18 @@ public final class PackageManager {
                             + String.join(", ", s.layout().natives()));
                 }
             }
+            if (exact) {
+                for (String name : store.list().keySet()) {
+                    Choice c = chosen.get(name);
+                    if (c == null || c.kind() == Kind.BUILTIN) {
+                        store.uninstall(name);
+                        out.println("removed " + name + " (no longer required)");
+                    }
+                }
+            }
             List<Resolved> result = new ArrayList<>();
             for (Choice c : chosen.values()) {
-                if (c.kind() == Kind.INSTALLED && rootNames.contains(c.name())) {
+                if (verbose && c.kind() == Kind.INSTALLED && rootNames.contains(c.name())) {
                     out.println(c.name() + (c.version() != null ? " " + c.version() : "") + " is installed already");
                 }
                 List<String> deps = c.dependencies().stream().map(Requirement::name).distinct().sorted().toList();
@@ -328,7 +377,7 @@ public final class PackageManager {
                         && (lockedCommit == null || lockedCommit.equals(installed.commit()))) {
                     yield installedChoice(installed, source);
                 }
-                Fetched f = fetch(git, lockedCommit);
+                Fetched f = fetch(git, lockedCommit, null);
                 yield fetchedChoice(name, source, requirements, f);
             }
             case Source.Url url -> {
@@ -338,14 +387,14 @@ public final class PackageManager {
                         && (expected == null || expected.equals(installed.sha256()))) {
                     yield installedChoice(installed, source);
                 }
-                Fetched f = fetch(url, null);
+                Fetched f = fetch(url, null, expected);
                 if (expected != null && !expected.equals(f.sha256())) {
                     throw new PackageException("the archive " + url.url() + " has the SHA-256 " + f.sha256() + ", but " + expected
                             + " is expected" + (expectedSha(requirements) == null ? " (by " + LockFile.FILE_NAME + ")" : ""));
                 }
                 yield fetchedChoice(name, source, requirements, f);
             }
-            case Source.Local local -> fetchedChoice(name, source, requirements, fetch(local, null));
+            case Source.Local local -> fetchedChoice(name, source, requirements, fetch(local, null, null));
         };
     }
 
@@ -362,6 +411,21 @@ public final class PackageManager {
         if (!up && installed != null && satisfies(installed.version(), null, requirements)
                 && (locked == null || locked.version().equals(installed.version()))) {
             return installedChoice(installed, source);
+        }
+        // the locked version is in the cache: no download, not even of the registry
+        if (!up && locked != null && locked.sha256() != null && satisfies(locked.version(), null, requirements)) {
+            Path cached = cache.archive(locked.sha256());
+            if (cached != null) {
+                Fetched f = new Fetched(cached, manifest(cached, source), locked.sha256(), null);
+                if (name.equals(f.manifest().info().name()) && locked.version().equals(String.valueOf(Version.tryParse(f.manifest().info().version())))) {
+                    return new Choice(name, source, Kind.NEW, locked.version(), dependenciesOf(name, f.manifest(), source),
+                            locked.sha256(), null, null, f);
+                }
+            }
+        }
+        if (offline) {
+            throw new PackageException("offline: " + name + (locked != null ? " " + locked.version() : "")
+                    + " is neither installed nor in the cache, and the registry can not be read");
         }
         PackageRegistry registryOfSource = source.url().equals(registry.url()) ? registry : new PackageRegistry(source.url());
         PackageRegistry.Entry entry = registryOfSource.entry(name, work());
@@ -444,26 +508,47 @@ public final class PackageManager {
 
     // ------------------------------------------------------------------ downloads
 
-    private Fetched fetch(Source source, String rev) throws PackageException, IOException {
+    /**
+     * Gets a package of git, a url or this machine: from the cache, else downloaded (into the cache).
+     * @param rev the commit of a git repository (of tscript.lock), or null
+     * @param expectedSha the hash of an archive of a url (of tscript.toml or tscript.lock), or null
+     */
+    private Fetched fetch(Source source, String rev, String expectedSha) throws PackageException, IOException {
         String key = source.key() + (rev != null ? "@" + rev : "");
         Fetched cached = fetched.get(key);
         if (cached != null) return cached;
-        Path directory = Files.createTempDirectory(work(), "fetch");
         Path project;
         String sha256 = null, commit = null;
         switch (source) {
             case Source.Url url -> {
-                out.println("downloading " + url.url());
-                Path archive = directory.resolve("archive.zip");
-                Downloads.download(url.url(), archive);
-                sha256 = Downloads.sha256(archive);
-                project = Downloads.unzip(archive, directory.resolve("package"));
+                project = cache.archive(expectedSha);
+                if (project != null) {
+                    sha256 = expectedSha;
+                }
+                else {
+                    checkOnline(url.url());
+                    out.println("downloading " + url.url());
+                    Path archive = Files.createTempDirectory(work(), "fetch").resolve("archive.zip");
+                    Downloads.download(url.url(), archive);
+                    sha256 = Downloads.sha256(archive);
+                    project = cache.putArchive(archive, sha256);
+                }
             }
             case Source.Git git -> {
-                out.println("getting " + git.describe() + (rev != null && git.rev() == null ? " at " + rev : ""));
-                GitFetcher.Checkout checkout = GitFetcher.fetch(git, rev, directory.resolve("repository"));
-                project = checkout.directory();
-                commit = checkout.commit();
+                String knownCommit = rev != null ? rev : git.rev();
+                project = cache.git(git.url(), knownCommit);
+                if (project != null) {
+                    commit = knownCommit;
+                }
+                else {
+                    checkOnline(git.describe());
+                    out.println("getting " + git.describe() + (rev != null && git.rev() == null ? " at " + rev : ""));
+                    Path directory = Files.createTempDirectory(work(), "fetch");
+                    GitFetcher.Checkout checkout = GitFetcher.fetch(git, rev, directory.resolve("repository"));
+                    commit = checkout.commit();
+                    project = commit != null && commit.matches("[0-9a-f]{40}")
+                            ? cache.putGit(git.url(), commit, checkout.directory()) : checkout.directory();
+                }
             }
             case Source.Local local -> {
                 Path path = local.path();
@@ -472,7 +557,7 @@ public final class PackageManager {
                 }
                 else if (Files.isRegularFile(path)) {
                     sha256 = Downloads.sha256(path);
-                    project = Downloads.unzip(path, directory.resolve("package"));
+                    project = Downloads.unzip(path, Files.createTempDirectory(work(), "fetch").resolve("package"));
                 }
                 else {
                     throw new PackageException(path + " does not exist");
@@ -485,26 +570,34 @@ public final class PackageManager {
         return f;
     }
 
+    private void checkOnline(String what) throws PackageException {
+        if (offline) throw new PackageException("offline: " + what + " is not in the cache");
+    }
+
+    /** Gets a version of the registry: from the cache, else downloaded (into the cache). */
     private Fetched fetchRelease(String name, PackageRegistry.Release release) throws PackageException, IOException {
         String key = "release+" + name + "@" + release.version();
         Fetched cached = fetched.get(key);
         if (cached != null) return cached;
-        out.println("downloading " + name + " " + release.version());
-        Path directory = Files.createTempDirectory(work(), "fetch");
-        Path archive = directory.resolve("archive.zip");
-        Downloads.download(release.url(), archive);
-        String sha256 = Downloads.sha256(archive);
-        if (!sha256.equals(release.sha256())) {
-            throw new PackageException("the archive of " + name + " " + release.version() + " (" + release.url()
-                    + ") does not match its SHA-256 in the registry: it was changed after it was published");
+        Path project = cache.archive(release.sha256());
+        if (project == null) {
+            checkOnline(name + " " + release.version());
+            out.println("downloading " + name + " " + release.version());
+            Path archive = Files.createTempDirectory(work(), "fetch").resolve("archive.zip");
+            Downloads.download(release.url(), archive);
+            String sha256 = Downloads.sha256(archive);
+            if (!sha256.equals(release.sha256())) {
+                throw new PackageException("the archive of " + name + " " + release.version() + " (" + release.url()
+                        + ") does not match its SHA-256 in the registry: it was changed after it was published");
+            }
+            project = cache.putArchive(archive, sha256);
         }
-        Path project = Downloads.unzip(archive, directory.resolve("package"));
-        ProjectFile.Manifest manifest = manifest(project, new Source.Url(release.url(), sha256));
+        ProjectFile.Manifest manifest = manifest(project, new Source.Url(release.url(), release.sha256()));
         if (!name.equals(manifest.info().name()) || !release.version().toString().equals(String.valueOf(Version.tryParse(manifest.info().version())))) {
             throw new PackageException("the archive of " + name + " " + release.version() + " is the package '" + manifest.info().name()
                     + "' version " + manifest.info().version());
         }
-        Fetched f = new Fetched(project, manifest, sha256, null);
+        Fetched f = new Fetched(project, manifest, release.sha256(), null);
         fetched.put(key, f);
         return f;
     }
@@ -548,7 +641,7 @@ public final class PackageManager {
     }
 
     Archive archive(String url) throws PackageException, IOException {
-        Fetched f = fetch(new Source.Url(url, null), null);
+        Fetched f = fetch(new Source.Url(url, null), null, null);
         try {
             return new Archive(f.manifest(), PackageLayout.of(f.manifest(), null), f.sha256());
         }

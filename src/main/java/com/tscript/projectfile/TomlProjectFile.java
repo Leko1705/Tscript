@@ -80,7 +80,8 @@ final class TomlProjectFile {
         ProjectFile project = new ProjectFile();
         Set<Path> read = new HashSet<>();
         read.add(file.toAbsolutePath().normalize());
-        new Reader(project, read, TscriptLibraries.fromEnvironment(), loadNatives).readProject(file, text, null);
+        Path directory = file.toAbsolutePath().normalize().getParent();
+        new Reader(project, read, TscriptLibraries.forProject(directory), loadNatives).readProject(file, text, null);
         return project;
     }
 

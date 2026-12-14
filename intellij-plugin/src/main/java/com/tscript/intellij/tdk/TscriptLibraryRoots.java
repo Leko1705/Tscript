@@ -41,6 +41,41 @@ public final class TscriptLibraryRoots {
     }
 
     /**
+     * The library roots for a file: with the packages of its project ({@code <project>/.tscript/packages}
+     * of the next {@code tscript.toml} above it), as the compiler and the runtime see them.
+     * @param context a file or directory, or null for the roots of all projects
+     */
+    public static @NotNull TscriptLibraries libraries(@Nullable VirtualFile context) {
+        Path projectDirectory = projectDirectory(context);
+        return projectDirectory == null ? libraries() : TscriptLibraries.forProject(projectDirectory, false);
+    }
+
+    /** The directory of the next {@code tscript.toml} above a file, or null. */
+    public static @Nullable Path projectDirectory(@Nullable VirtualFile context) {
+        for (VirtualFile dir = context == null ? null : context.isDirectory() ? context : context.getParent(); dir != null; dir = dir.getParent()) {
+            VirtualFile toml = dir.findChild(com.tscript.projectfile.ProjectFile.FILE_NAME);
+            if (toml != null && !toml.isDirectory()) {
+                if (!dir.isInLocalFileSystem()) return null;
+                try {
+                    return dir.toNioPath();
+                }
+                catch (UnsupportedOperationException e) {
+                    return null;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The packages of a project ({@code <project>/.tscript/packages}) in the VFS, or null if it has none. */
+    public static @Nullable VirtualFile projectPackages(@NotNull VirtualFile projectFile) {
+        VirtualFile dir = projectFile.getParent();
+        VirtualFile folder = dir == null ? null : dir.findChild(TscriptLibraries.PROJECT_FOLDER);
+        VirtualFile packages = folder == null ? null : folder.findChild(TscriptLibraries.PACKAGES_FOLDER);
+        return packages != null && packages.isDirectory() ? packages : null;
+    }
+
+    /**
      * Whether a library root (normally {@code $TSCRIPT_HOME/lib}) has a tdk (the module
      * {@code threading}): it replaces the bundled tdk.
      */
@@ -69,7 +104,7 @@ public final class TscriptLibraryRoots {
      */
     public static @Nullable String moduleNameOf(@Nullable VirtualFile file) {
         if (file == null || !file.isInLocalFileSystem()) return null;
-        TscriptLibraries libraries = libraries();
+        TscriptLibraries libraries = libraries(file);
         if (libraries.isEmpty()) return null;
         Path path;
         try {
@@ -87,7 +122,16 @@ public final class TscriptLibraryRoots {
      * compiler: the library roots and, as the last one, the bundled tdk (unless a library root has a tdk).
      */
     public static @NotNull List<VirtualFile> includeRoots() {
-        List<VirtualFile> roots = virtualRoots();
+        return includeRoots(null);
+    }
+
+    /** {@link #includeRoots()} for a file: with the packages of its project. */
+    public static @NotNull List<VirtualFile> includeRoots(@Nullable VirtualFile context) {
+        List<VirtualFile> roots = new ArrayList<>();
+        for (Path root : libraries(context).roots()) {
+            VirtualFile file = LocalFileSystem.getInstance().findFileByNioFile(root);
+            if (file != null && file.isDirectory()) roots.add(file);
+        }
         if (!providesTdk()) {
             VirtualFile tdk = TscriptTdkLibraryProvider.bundledRoot();
             if (tdk != null && !roots.contains(tdk)) roots.add(tdk);
@@ -100,8 +144,13 @@ public final class TscriptLibraryRoots {
      * and {@link TscriptLibraries#findInclude(String)}).
      */
     public static @Nullable VirtualFile findInclude(@NotNull String name) {
+        return findInclude(name, null);
+    }
+
+    /** {@link #findInclude(String)} for a file: also in the packages of its project. */
+    public static @Nullable VirtualFile findInclude(@NotNull String name, @Nullable VirtualFile context) {
         try {
-            Path path = libraries().findInclude(name);
+            Path path = libraries(context).findInclude(name);
             if (path == null && !providesTdk()) path = new TscriptLibraries(List.of(TscriptTdk.getDirectory())).findInclude(name);
             return path == null ? null : LocalFileSystem.getInstance().findFileByNioFile(path);
         }
