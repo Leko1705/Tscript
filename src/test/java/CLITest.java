@@ -40,14 +40,14 @@ public class CLITest {
 
     @Test
     void testTscriptCompilerCLI() {
-        runTscriptc("-f", "exampleProject/src/test.tscript", "-o", out.toString());
-        Assertions.assertTrue(Files.exists(out.resolve("test.tscriptc")), "no compiled module written");
+        runTscriptc("-f", "exampleProject/src/tetris.tscript", "-o", out.toString());
+        Assertions.assertTrue(Files.exists(out.resolve("tetris.tscriptc")), "no compiled module written");
     }
 
     @Test
     void testTscriptCompilerCLIInspect() {
-        runTscriptc("-f", "exampleProject/src/test.tscript", "-o", out.toString(), "-i");
-        Assertions.assertTrue(Files.exists(out.resolve("test.tscripti")), "no readable bytecode written");
+        runTscriptc("-f", "exampleProject/src/tetris.tscript", "-o", out.toString(), "-i");
+        Assertions.assertTrue(Files.exists(out.resolve("tetris.tscripti")), "no readable bytecode written");
     }
 
     @Test
