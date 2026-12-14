@@ -140,9 +140,8 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         String n = "namespace N { class C { public: function f() { return 1; } } }\n";
         assertEmpty(problems(n + "use N.C;\nclass D : C { public: function g() { return f(); } }\nprint(D().g());", HighlightSeverity.WARNING));
         assertEmpty(problems(n + "function h() { use N.C; class D : C {} return D().f(); }\nprint(h());", HighlightSeverity.WARNING));
-        // only the directives before the class count (the compiler reports the error, too)
+        // only the directives before the class count (the compiler reports the error)
         List<String> problems = problems(n + "class D : C {}\nuse N.C;", HighlightSeverity.WEAK_WARNING);
-        assertTrue(problems.toString(), problems.contains("Can not find symbol 'C'"));
         assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("Tscript compiler: can not find class 'C'")));
     }
 

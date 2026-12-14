@@ -147,6 +147,7 @@ public class TscriptReferenceFeaturesTest extends BasePlatformTestCase {
 
     public void testUseInNamespaceAppliesToTheNamespace() {
         PsiElement target = resolveAtCaret("namespace S { function f() { return <caret>cos(0); } use namespace math; }");
+        assertEmpty(PsiTreeUtil.findChildrenOfType(myFixture.getFile(), PsiErrorElement.class));
         assertInstanceOf(target, TscriptFunctionDeclaration.class);
         assertEquals("cos", ((TscriptFunctionDeclaration) target).getName());
         assertNull(resolveAtCaret("namespace S { use namespace math; } function f() { return <caret>cos(0); }"));
