@@ -8,6 +8,14 @@ plugins {
 group = "com.tscript"
 version = "1.0-SNAPSHOT"
 
+// Java 21 (e.g. switch patterns), whichever JDK runs Gradle: Gradle uses an installed JDK 21,
+// or downloads one (see settings.gradle.kts)
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
 repositories {
     mavenCentral()
 }
@@ -208,4 +216,9 @@ tasks.register("tscriptChecksum") {
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
         File(archive.path + ".sha256").writeText("$hash  $name\n")
     }
+}
+
+// the sources are UTF-8, whatever the encoding of the system
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
 }
