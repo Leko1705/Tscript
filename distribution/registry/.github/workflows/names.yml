@@ -10,6 +10,10 @@ on:
   push:
     branches: [main]
     paths: ["index/**"]
+  # merges of merge.yml (with the token of the workflow) start no push workflows
+  workflow_run:
+    workflows: [merge]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +24,7 @@ concurrency:
 
 jobs:
   names:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

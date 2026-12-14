@@ -36,7 +36,10 @@ edit it: `.github/workflows/names.yml` writes it (`tscript registry names`) afte
   merge. Make a key pair (`ssh-keygen -t ed25519 -N "" -f names_key`), add `names_key.pub` under
   Deploy keys with write access, add the private key `names_key` as the Actions secret
   `NAMES_DEPLOY_KEY`, add *Deploy keys* to the bypass list of the ruleset, and delete both files.
-- **Automatic merges**: the repository variable `AUTO_MERGE` (Settings, Secrets and variables,
+- **Contributors' first pull requests**: GitHub asks a maintainer to approve the workflow run of a
+  pull request from someone who has not contributed before (*Approve and run* on the pull request);
+  until then it is neither checked nor merged.
+- **Automatic merges** (`.github/workflows/merge.yml`, after the check passed): the repository variable `AUTO_MERGE` (Settings, Secrets and variables,
   Actions, Variables):
   - not set: a maintainer reviews and merges every pull request;
   - `versions`: new versions and yanks of packages that are in the registry already are merged when
