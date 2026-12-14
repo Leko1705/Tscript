@@ -34,7 +34,29 @@ public class TscriptTdkStartupActivity implements StartupActivity.DumbAware {
             if (root == null || project.isDisposed()) return;
             root.refresh(false, true);
             fireChanged(project);
+            firePackagesChanged(project);
         });
+    }
+
+    /**
+     * Tells the IDE that the packages of the projects ({@code <project>/.tscript/packages}) changed, so that it asks
+     * {@link TscriptTdkLibraryProvider} again and indexes them. Loads the folders {@code .tscript} into the VFS, so
+     * that the packages folder is reported when {@code tscript install} creates it later.
+     */
+    public static void firePackagesChanged(@NotNull Project project) {
+        ApplicationManager.getApplication().invokeLater(() -> {
+            List<VirtualFile> roots = new java.util.ArrayList<>();
+            for (VirtualFile projectFile : TscriptTdkLibraryProvider.projectFiles(project)) {
+                VirtualFile directory = projectFile.getParent();
+                VirtualFile folder = directory == null ? null : directory.findChild(com.tscript.library.TscriptLibraries.PROJECT_FOLDER);
+                if (folder != null && folder.isDirectory()) folder.getChildren();
+                VirtualFile packages = TscriptLibraryRoots.projectPackages(projectFile);
+                if (packages != null) roots.add(packages);
+            }
+            ApplicationManager.getApplication().runWriteAction(() ->
+                    AdditionalLibraryRootsListener.fireAdditionalLibraryChanged(project, TscriptTdkLibraryProvider.PROJECT_PACKAGES_NAME,
+                            List.of(), roots, TscriptTdkLibraryProvider.PROJECT_PACKAGES_NAME));
+        }, project.getDisposed());
     }
 
     /** Tells the IDE to ask {@link TscriptTdkLibraryProvider} again. */

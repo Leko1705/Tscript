@@ -62,6 +62,10 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   (`geometry/__init__.tscript` is module `geometry`), includes are found in them, runs use them, and
   *Export as Runnable JAR* copies the packages a program uses into the JAR. A `threading` in
   `$TSCRIPT_HOME/lib` replaces the bundled tdk. See [library roots](../hotwo/library_roots.md)
+- The packages of a project (`.tscript/packages`, installed by `tscript install`) are shown under
+  *External Libraries* too, also when they are installed while the project is open (e.g. in a
+  terminal). The names a module imports are members of it, as at runtime: with
+  `from easel.scene import Scene;` in `easel/__init__.tscript`, `from easel import Scene` resolves
 - Modules are named like the runtime names them: after their path in `src` of the project file
   (or in a library root): `src/games/tetris.tscript` is `games.tetris`, `src/games/__init__.tscript`
   is the package `games`. Elsewhere (and if the path is no module name) a file is named after the
@@ -84,7 +88,7 @@ Language support for Tscript in IntelliJ IDEA and the other JetBrains IDEs (2025
   files and directories (navigation, completion, rename); the names of `[dependencies]` are completed
   from the installed packages and builtin modules, with their installed version (`geometry = "1.2.0"`),
   and their versions (`geometry = "<caret>"`, `{ version = "..." }`, `[dependencies.geometry]`): the
-  installed one and `*`
+  installed one and `*`; the name of a dependency leads to its installed package
 - A *Tscript* run configuration that runs a project file with the Tscript runtime that is bundled
   with the plugin. Run icons appear on the first line of code of a
   module that a project file runs, next to `main` of `[run]` and `run` lines; right

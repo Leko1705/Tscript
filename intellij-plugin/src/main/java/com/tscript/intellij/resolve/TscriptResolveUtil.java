@@ -226,7 +226,17 @@ public final class TscriptResolveUtil {
                                          @NotNull Set<PsiElement> visited, boolean inherited) {
         if (container == null || !visited.add(container)) return true;
         if (container instanceof TscriptFile file) {
-            return processFile(file, processor, false);
+            if (!processFile(file, processor, false)) return false;
+            // the names a module imports are members of it, as at runtime: a package's __init__ file
+            // re-exports what it imports (from easel.scene import Scene; makes easel.Scene)
+            for (TscriptImportStatement statement : file.getImports()) {
+                for (TscriptImportSegment segment : statement.getImportedSegments()) {
+                    PsiReference reference = segment.getReference();
+                    PsiElement target = reference == null ? null : reference.resolve();
+                    if (target != null && !processor.process(segment.getName(), target)) return false;
+                }
+            }
+            return true;
         }
         if (container instanceof TscriptTypeDeclaration type) {
             for (TscriptNamedElement member : type.getMembers()) {
