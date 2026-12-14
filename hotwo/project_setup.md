@@ -47,7 +47,9 @@ src = "src"                     # the source directories: a string or an array (
 natives = ["libs/natives.jar"]  # jars with the natives of the project (see below)
 
 [dependencies]                  # also read from the project's dependencies (transitive)
-regex = "1.2"                   # an installed package, see library roots
+colors = "1.2"                  # a package of the registry, installed by 'tscript install'
+geometry = { git = "https://github.com/ada/geometry", tag = "v1.0" }   # a git repository (or rev, branch)
+shapes = { url = "https://example.org/shapes-2.0.zip", sha256 = "..." } # a zip archive
 mylib = { path = "../mylib" }   # a project in a directory (with a tscript.toml), or a package folder
 
 [run]                           # only of the project that is run
@@ -67,7 +69,7 @@ roots = ["precompiled"]         # further directories with compiled modules (opt
 |                  | `version`, `description`, `authors`, `license` | What the package is (for publishing it).                                                          |
 |                  | `src`         | The source directories. All `.tscript` files in them (with subdirectories) are compiled.                                          |
 |                  | `natives`     | Jars with `NativeModule` services: the natives of the project (see [native functions](writing_native_functions.md)).             |
-| `[dependencies]` | `<name>`      | `"1.2"` or `{ version = "1.2" }`: an installed package (`TSCRIPT_HOME/packages`, `TSCRIPT_PATH` or a builtin module). `{ path = "../mylib" }`: a project in a directory, compiled with this one. |
+| `[dependencies]` | `<name>`      | `"1.2"` or `{ version = "1.2" }`: a package of the registry. `{ git = "...", tag = "v1.0" }` (or `rev`, `branch`): a git repository. `{ url = "...zip", sha256 = "..." }`: a zip archive. These are installed by `tscript install` into `TSCRIPT_HOME/packages` (see [packages](packages.md)); any module of a library root or a builtin module works too. `{ path = "../mylib" }`: a project in a directory, compiled with this one. |
 | `[run]`          | `main`        | The module to run: its path in `src` (`src/main.tscript` is `main`, `src/games/tetris.tscript` is `games.tetris`). A library has none. |
 |                  | `jit`         | Enables or disables the [JIT compiler](../docs/jit_compiler.md).                                                                  |
 | `[build]`        | `out`         | The directory of the compiled modules.                                                                                            |
@@ -94,10 +96,13 @@ A library or framework that is not run itself has no `main`; it may have one for
 is only used when the library itself is run.
 
 The sources of a dependency of a path are compiled with the project (without style checks).
-A dependency with a version must be installed: its module or package is looked up in the
-[library roots](library_roots.md); the builtin modules (e.g. `threading`) need no entry. The package
-manager will install them (`tscript install`) and check the versions; it keeps the project files
-of the installed packages in `TSCRIPT_HOME/packages/.installed/<name>/tscript.toml`.
+A dependency of the registry, of git or of a url must be installed: its module or package is looked
+up in the [library roots](library_roots.md); the builtin modules (e.g. `threading`) need no entry.
+`tscript install` installs them (see [packages](packages.md)), and `tscript run` checks that the
+installed versions match:
+```
+error: /home/ada/app/tscript.toml (line 5): the dependency 'colors' needs the version 1.2, but 1.1.0 is installed (run 'tscript install')
+```
 
 #### Module names
 
@@ -154,6 +159,10 @@ The command line runtime (`com.tscript.cli.tscript`) has these commands and opti
 | `run -d`, `--debug`      | runs with the command line debugger attached (see [debuggers](writing_debuggers.md))                  |
 | `run --debug-port <port>`| runs controlled by a debugger that connects to this port                                              |
 | `run --package <dir>`    | adds a package to the project (repeatable)                                                            |
+| `install [package...]`   | installs the dependencies of the project, or packages (see [packages](packages.md))                   |
+| `uninstall <package...>` | removes installed packages                                                                            |
+| `list`                   | lists the installed packages                                                                          |
+| `registry add\|check`    | the tools of the registry repository (see [packages](packages.md#the-registry))                       |
 | `self install`           | installs this runtime into the Tscript home                                                           |
 
 Source files can also be compiled without running them with the compiler `com.tscript.cli.tscriptc`

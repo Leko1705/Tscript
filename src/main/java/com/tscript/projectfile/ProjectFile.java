@@ -147,12 +147,53 @@ public class ProjectFile {
     }
 
     /**
-     * A dependency of the [dependencies] of a {@value #FILE_NAME}.
+     * A dependency of the [dependencies] of a {@value #FILE_NAME}. It has at most one source:
+     * {@code path}, {@code git} or {@code url}; without one it comes from the package index.
      * @param name the name of the package, e.g. {@code regex}
-     * @param version the required version of an installed package ({@code regex = "1.2"}), or null
+     * @param version the required version ({@code regex = "1.2"}, see {@code com.tscript.pkg.VersionReq}), or null for any
      * @param path the directory of a dependency of a path ({@code mylib = { path = "../mylib" }}), or null
+     * @param git the repository of a dependency of git ({@code geometry = { git = "https://...", tag = "v1.0" }}), or null
+     * @param tag the tag of the git repository, or null
+     * @param rev the commit of the git repository, or null
+     * @param branch the branch of the git repository, or null
+     * @param url the zip archive of a dependency of a url ({@code shapes = { url = "https://.../shapes.zip" }}), or null
+     * @param sha256 the expected SHA-256 of the archive of {@code url}, or null
      */
-    public record Dependency(String name, String version, Path path) {
+    public record Dependency(String name, String version, Path path,
+                             String git, String tag, String rev, String branch,
+                             String url, String sha256) {
+
+        public Dependency(String name, String version, Path path) {
+            this(name, version, path, null, null, null, null, null, null);
+        }
+
+        /** Whether the dependency comes from the package index ({@code regex = "1.2"}). */
+        public boolean isFromIndex() {
+            return path == null && git == null && url == null;
+        }
+    }
+
+    /**
+     * What a {@value #FILE_NAME} says about its package, read without its dependencies (they need
+     * not be installed) and without loading natives: what the package manager reads from a
+     * package it installs.
+     * @param file the project file
+     * @param info its [package]
+     * @param sources the source directories
+     * @param natives the jars of {@code natives}
+     * @param dependencies its [dependencies], in the order of the file
+     */
+    public record Manifest(Path file, PackageInfo info, List<Path> sources, List<Path> natives, Map<String, Dependency> dependencies) {
+    }
+
+    /**
+     * Reads the [package] and [dependencies] of a project file, see {@link Manifest}.
+     * @param file a {@value #FILE_NAME} or a directory with one
+     * @throws InvalidProjectFileException if it can not be read or is invalid
+     */
+    public static Manifest readManifest(Path file) {
+        if (Files.isDirectory(file)) file = file.resolve(FILE_NAME);
+        return TomlProjectFile.readManifest(file);
     }
 
     /** The project file, or null for a project made in code. */

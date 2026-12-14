@@ -1,0 +1,60 @@
+# Checks every pull request of the registry with 'tscript registry check' (see hotwo/packages.md
+# of Tscript) and, if the repository variable AUTO_MERGE is "true", merges it when the checks pass.
+#
+# It runs on pull_request_target, so that pull requests of forks can be merged. The pull request is
+# only read as data (index/*.json): none of its code is run, the check is the released tscript.
+name: check
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+    steps:
+      - name: Only index/*.json may change
+        run: |
+          changed=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          echo "$changed"
+          if echo "$changed" | grep -vqE '^index/[A-Za-z_][A-Za-z0-9_]*\.json$'; then
+            echo "::error::a pull request may only change files index/<name>.json"
+            exit 1
+          fi
+
+      - name: Base
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Pull request (read as data, never run)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+          persist-credentials: false
+
+      - name: Install Tscript
+        run: curl -fsSL https://github.com/Leko1705/Tscript/releases/latest/download/install.sh | sh -s -- --no-modify-path
+
+      - name: Check
+        run: ~/.tscript/bin/tscript registry check --base base --head head --author "$AUTHOR"
+
+      - name: Merge
+        if: vars.AUTO_MERGE == 'true'
+        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash

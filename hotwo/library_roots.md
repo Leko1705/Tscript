@@ -20,7 +20,9 @@ The system properties `tscript.home` and `tscript.path` (`java -Dtscript.home=..
 precedence over the environment variables; an empty value switches the setting off (also the
 default home). Directories that do not exist are ignored.
 
-"Installing" a package means copying its folder (or its file) into `$TSCRIPT_HOME/packages`.
+"Installing" a package means copying its folder (or its file) into `$TSCRIPT_HOME/packages`;
+`tscript install` does that for packages of the registry, of git and of urls, and keeps their versions
+in `packages/.installed` (see [packages](packages.md)).
 Updating Tscript replaces `lib/` and leaves `packages/` alone (see [installing Tscript](#installing-tscript)).
 
 

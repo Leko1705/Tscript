@@ -184,7 +184,7 @@ public final class TscriptLibraries {
     }
 
     /** The version of an installed package of the package manager ({@code .installed/<name>/tscript.toml}), or null. */
-    static String installedVersion(Path root, String name) {
+    public static String installedVersion(Path root, String name) {
         Path metadata = root.resolve(INSTALLED_FOLDER).resolve(name).resolve("tscript.toml");
         if (!Files.isRegularFile(metadata)) return null;
         try {

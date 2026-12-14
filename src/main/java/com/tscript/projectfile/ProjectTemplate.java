@@ -44,7 +44,7 @@ public final class ProjectTemplate {
                 src = "src"
 
                 [dependencies]
-                # regex = "1.2"                   an installed package
+                # colors = "1.2"                  a package of the registry: 'tscript install colors'
                 # mylib = { path = "../mylib" }   a project in a directory
 
                 [run]

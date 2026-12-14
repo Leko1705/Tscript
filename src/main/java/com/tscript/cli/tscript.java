@@ -20,8 +20,10 @@ import java.util.concurrent.Callable;
         name = "tscript",
         versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
-        description = "The runtime of the Tscript programming language: 'tscript init' creates a project, 'tscript run' runs the project of the working directory",
-        subcommands = {tscript.Init.class, tscript.Run.class, tscript.Self.class})
+        description = "The runtime of the Tscript programming language: 'tscript init' creates a project, 'tscript run' runs the project of the working directory,"
+                + " 'tscript install' installs its dependencies",
+        subcommands = {tscript.Init.class, tscript.Run.class, PackageCommands.Install.class, PackageCommands.Uninstall.class,
+                PackageCommands.ListPackages.class, PackageCommands.Registry.class, tscript.Self.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
