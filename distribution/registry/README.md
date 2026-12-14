@@ -22,7 +22,7 @@ tscript install colors        # installs the newest version of index/colors.json
 Every pull request is checked by `tscript registry check` (see `.github/workflows/check.yml`):
 only the owners change a package, published versions are never changed or removed (set
 `"yanked": true` instead), and every new version must match its archive. The full rules are in
-[hotwo/packages.md](https://github.com/Leko1705/Tscript/blob/master/hotwo/packages.md) of Tscript.
+[hotwo/packages.md](https://github.com/Leko1705/Tscript/blob/main/hotwo/packages.md) of Tscript.
 
 `names.json` lists all packages with their newest versions, for the completion of the IDE. Do not
 edit it: `.github/workflows/names.yml` writes it (`tscript registry names`) after every merge.
