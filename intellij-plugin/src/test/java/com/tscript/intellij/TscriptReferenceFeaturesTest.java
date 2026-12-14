@@ -102,6 +102,56 @@ public class TscriptReferenceFeaturesTest extends BasePlatformTestCase {
         assertEquals("sqrt", ((TscriptFunctionDeclaration) target).getName());
     }
 
+    /** The class the reference at the caret resolves to, and the namespace it is declared in. */
+    private String resolvedClass(String text) {
+        PsiElement target = resolveAtCaret(text);
+        if (target == null) return null;
+        assertInstanceOf(target, TscriptClassDeclaration.class);
+        TscriptNamespaceDeclaration namespace = PsiTreeUtil.getParentOfType(target, TscriptNamespaceDeclaration.class);
+        return (namespace == null ? "" : namespace.getName() + ".") + ((TscriptClassDeclaration) target).getName();
+    }
+
+    public void testSuperClassImportedByUse() {
+        String n = "namespace N { class C { public: function f() { return 1; } } } ";
+        assertEquals("N.C", resolvedClass(n + "use N.C; class D : <caret>C {}"));
+        assertEquals("N.C", resolvedClass(n + "use N.C as Base; class D : <caret>Base {}"));
+        assertEquals("N.C", resolvedClass(n + "use namespace N; class D : <caret>C {}"));
+        assertEquals("N.C", resolvedClass(n + "use N; class D : N.<caret>C {}"));
+        assertEquals("N.C", resolvedClass(n + "function g() { use N.C; class D : <caret>C {} }"));
+        assertEquals("N.C", resolvedClass(n + "namespace S { use N.C; class D : <caret>C {} }"));
+        // the imported name hides a class of an enclosing scope
+        assertEquals("N.C", resolvedClass("class C {} " + n + "function g() { use N.C; class D : <caret>C {} }"));
+        assertEquals("C", resolvedClass("class C {} " + n + "function g() { use N.C; } class D : <caret>C {}"));
+        // the members of the super class are inherited
+        PsiElement f = resolveAtCaret(n + "use N.C; class D : C { public: function g() { return <caret>f(); } }");
+        assertInstanceOf(f, TscriptFunctionDeclaration.class);
+        assertEquals("f", ((TscriptFunctionDeclaration) f).getName());
+    }
+
+    public void testSuperClassImportedByNestedNamespace() {
+        PsiElement target = resolveAtCaret("namespace N { namespace M { class C {} } } use N.M; class D : <caret>M.C {}");
+        assertInstanceOf(target, TscriptNamespaceDeclaration.class);
+        assertEquals("M.C", resolvedClass("namespace N { namespace M { class C {} } } use N.M; class D : M.<caret>C {}"));
+    }
+
+    public void testSuperClassOnlySeesUseDirectivesBeforeTheClass() {
+        // as in the compiler and the reference implementation (other names see all top level directives)
+        assertNull(resolvedClass("namespace N { class C {} } class D : <caret>C {} use N.C;"));
+        assertNull(resolvedClass("namespace N { class C {} } namespace S { class D : <caret>C {} use N.C; }"));
+        assertNull(resolvedClass("namespace N { class C {} } function g() { class D : <caret>C {} use N.C; }"));
+        assertNotNull(resolveAtCaret("namespace N { class C {} } class D { public: function f() { return <caret>C(); } } use N.C;"));
+        // the directives of included files do not count
+        myFixture.addFileToProject("lib/uses.tscript", "use N.C;");
+        assertNull(resolvedClass("namespace N { class C {} } include \"lib/uses.tscript\"; class D : <caret>C {}"));
+    }
+
+    public void testUseInNamespaceAppliesToTheNamespace() {
+        PsiElement target = resolveAtCaret("namespace S { function f() { return <caret>cos(0); } use namespace math; }");
+        assertInstanceOf(target, TscriptFunctionDeclaration.class);
+        assertEquals("cos", ((TscriptFunctionDeclaration) target).getName());
+        assertNull(resolveAtCaret("namespace S { use namespace math; } function f() { return <caret>cos(0); }"));
+    }
+
     public void testBuiltinNamespaces() {
         PsiElement target = resolveAtCaret("print(math.sq<caret>rt(2));");
         assertInstanceOf(target, TscriptFunctionDeclaration.class);

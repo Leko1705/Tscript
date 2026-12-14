@@ -136,6 +136,22 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         assertEmpty(problems);
     }
 
+    public void testSuperClassImportedByUse() {
+        String n = "namespace N { class C { public: function f() { return 1; } } }\n";
+        assertEmpty(problems(n + "use N.C;\nclass D : C { public: function g() { return f(); } }\nprint(D().g());", HighlightSeverity.WARNING));
+        assertEmpty(problems(n + "function h() { use N.C; class D : C {} return D().f(); }\nprint(h());", HighlightSeverity.WARNING));
+        // only the directives before the class count (the compiler reports the error, too)
+        List<String> problems = problems(n + "class D : C {}\nuse N.C;", HighlightSeverity.WEAK_WARNING);
+        assertTrue(problems.toString(), problems.contains("Can not find symbol 'C'"));
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("Tscript compiler: can not find class 'C'")));
+    }
+
+    public void testSameEntityImportedOnDifferentPaths() {
+        assertEmpty(problems("namespace A { namespace B { var x = 1; } }\nuse A.B;\nuse A.B.x;\nuse B.x;\nprint(x);", HighlightSeverity.WARNING));
+        assertProblem("namespace A { var x = 1; }\nnamespace B { var x = 2; }\nuse A.x;\nuse B.x;\nprint(x);",
+                "conflicts with another use directive");
+    }
+
     public void testUnresolvedReference() {
         assertProblem("print(unknownName);", "Can not find symbol 'unknownName'");
     }
