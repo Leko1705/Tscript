@@ -2,6 +2,7 @@ package com.tscript.intellij.bytecode;
 
 import com.intellij.lexer.LexerBase;
 import com.intellij.psi.tree.IElementType;
+import com.tscript.compiler.source.tree.Operation;
 import com.tscript.runtime.core.Opcode;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -9,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.tscript.intellij.bytecode.TscriptBytecodeTokenTypes.*;
 
@@ -24,9 +26,17 @@ import static com.tscript.intellij.bytecode.TscriptBytecodeTokenTypes.*;
  */
 public class TscriptBytecodeLexer extends LexerBase {
 
-    private static final Set<String> OPCODES = Arrays.stream(Opcode.values()).map(Enum::name).collect(Collectors.toUnmodifiableSet());
-    private static final Set<String> MODIFIERS = Set.of("PUBLIC", "PROTECTED", "PRIVATE", "static", "const", "var",
-            "abstract", "native", "virtual", "immutable");
+    /**
+     * The instruction names of {@code ReadableTscriptBytecode}: the opcodes, and the binary operations,
+     * which are written with the names of the compiler's operations ({@code LESS}, {@code SHIFT_AL}, ...).
+     */
+    private static final Set<String> OPCODES = Stream.concat(Arrays.stream(Opcode.values()), Arrays.stream(Operation.values()))
+            .map(Enum::name).collect(Collectors.toUnmodifiableSet());
+    /** The visibilities (lower case in {@code EXTEND 3 public mutable}) and the other modifiers. */
+    private static final Set<String> MODIFIERS = Set.of("PUBLIC", "PROTECTED", "PRIVATE", "public", "protected", "private",
+            "static", "const", "var", "abstract", "native", "virtual", "immutable", "mutable");
+    /** The values of {@code PUSH_BOOL} and of {@code BOOL} constants. */
+    private static final Set<String> LITERALS = Set.of("true", "false");
 
     static final int LINE_START = 0;
     private static final int INDENTED = 1;
@@ -35,6 +45,7 @@ public class TscriptBytecodeLexer extends LexerBase {
     private static final int REST = 4;
     private static final int HEADER_VALUE_STATE = 5;
     private static final int STRING_VALUE = 6;
+    private static final int POOL_VALUE = 7;
 
     private CharSequence buffer;
     private int end;
@@ -91,7 +102,7 @@ public class TscriptBytecodeLexer extends LexerBase {
                     int wordEnd = wordEnd(pos);
                     String word = buffer.subSequence(pos, wordEnd).toString();
                     if (isOpcode(word)) finish(wordEnd, OPCODE, REST);
-                    else if (isUpperCase(word)) finish(wordEnd, POOL_TAG, word.equals("STRING") ? STRING_VALUE : REST);
+                    else if (isUpperCase(word)) finish(wordEnd, POOL_TAG, word.equals("STRING") ? STRING_VALUE : POOL_VALUE);
                     else finish(wordEnd, IDENTIFIER, REST);
                 }
                 else rest(pos);
@@ -116,6 +127,16 @@ public class TscriptBytecodeLexer extends LexerBase {
                 }
                 else rest(pos);
             }
+            case POOL_VALUE -> {
+                // the value of a constant: a name of a UTF8 entry is no opcode or modifier ('0 UTF8 LESS')
+                int wordEnd = isWordStart(c) ? wordEnd(pos) : pos;
+                char after = wordEnd < end ? buffer.charAt(wordEnd) : ' ';
+                if (wordEnd > pos && after != '<' && after != '=' && after != ':'
+                        && !LITERALS.contains(buffer.subSequence(pos, wordEnd).toString())) {
+                    finish(wordEnd, IDENTIFIER, REST);
+                }
+                else rest(pos);
+            }
             default -> rest(pos);
         }
     }
@@ -131,6 +152,12 @@ public class TscriptBytecodeLexer extends LexerBase {
         if (Character.isLetter(c)) {
             int i = pos;
             while (i < end && (Character.isLetterOrDigit(buffer.charAt(i)) || buffer.charAt(i) == '-' || buffer.charAt(i) == '_')) i++;
+            // 'included file 1: path'
+            if (topLevel && i < end && "included".contentEquals(buffer.subSequence(pos, i))) {
+                int j = i;
+                while (j < end && buffer.charAt(j) != ':' && buffer.charAt(j) != '\n' && buffer.charAt(j) != '\r') j++;
+                if (j < end && buffer.charAt(j) == ':') i = j;
+            }
             if (i < end && buffer.charAt(i) == ':') {
                 finish(i + 1, SECTION, topLevel ? HEADER_VALUE_STATE : REST);
                 return;
@@ -153,8 +180,18 @@ public class TscriptBytecodeLexer extends LexerBase {
                 while (i < end && isHexDigit(buffer.charAt(i))) i++;
             }
             else {
-                while (i < end && (Character.isDigit(buffer.charAt(i)) || buffer.charAt(i) == '.'
-                        || buffer.charAt(i) == 'E' || buffer.charAt(i) == 'e')) i++;
+                while (i < end) {
+                    char d = buffer.charAt(i);
+                    if (Character.isDigit(d) || d == '.') i++;
+                    // the exponent of a float, 1.0E-5
+                    else if ((d == 'E' || d == 'e') && i + 1 < end) {
+                        char next = buffer.charAt(i + 1);
+                        if (Character.isDigit(next)) i++;
+                        else if ((next == '-' || next == '+') && i + 2 < end && Character.isDigit(buffer.charAt(i + 2))) i += 2;
+                        else break;
+                    }
+                    else break;
+                }
             }
             finish(i, NUMBER, REST);
             return;
@@ -170,9 +207,9 @@ public class TscriptBytecodeLexer extends LexerBase {
                     return;
                 }
             }
-            if (i < end && (buffer.charAt(i) == '=' || buffer.charAt(i) == ':')) finish(i, ATTRIBUTE, REST);
+            if (i < end && (buffer.charAt(i) == '=' || isAttributeColon(i))) finish(i, ATTRIBUTE, REST);
             else if (MODIFIERS.contains(word)) finish(i, MODIFIER, REST);
-            else if (isOpcode(word)) finish(i, OPCODE, REST);
+            else if (LITERALS.contains(word)) finish(i, NUMBER, REST);
             else finish(i, IDENTIFIER, REST);
             return;
         }
@@ -197,6 +234,14 @@ public class TscriptBytecodeLexer extends LexerBase {
         int i = pos + 1;
         while (i < end && !Character.isWhitespace(buffer.charAt(i)) && !isWordStart(buffer.charAt(i))) i++;
         finish(i, IDENTIFIER, REST);
+    }
+
+    /**
+     * Whether the ':' at {@code pos} follows an attribute ({@code ref:2}, {@code constructor:[...]})
+     * and not a parameter name with a default value ({@code params=[x: ref=3]}).
+     */
+    private boolean isAttributeColon(int pos) {
+        return buffer.charAt(pos) == ':' && (pos + 1 >= end || !Character.isWhitespace(buffer.charAt(pos + 1)));
     }
 
     /** Whether the line ends at {@code pos} and the next line is another entry, an empty line or the end. */
