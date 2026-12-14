@@ -98,6 +98,25 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
         assertDoesntContain(variants, "import");
     }
 
+    public void testNamespaceAfterUse() {
+        String declarations = "namespace shapes { function area() {} }\n";
+        assertContainsElements(complete(declarations + "use <caret>"), "namespace", "shapes");
+        assertContainsElements(complete(declarations + "use shapes.area, <caret>"), "namespace", "shapes");
+        assertContainsElements(complete(declarations + "use n<caret>"), "namespace");
+        assertContainsElements(complete(declarations + "use <caret>\nprint(1);"), "namespace", "shapes");
+        assertContainsElements(complete(declarations + "from shapes use <caret>"), "namespace");
+        assertContainsElements(complete("namespace outer {\n" + declarations + "use <caret>\n}"), "namespace", "shapes");
+        // no other keywords, and no second 'namespace'
+        assertDoesntContain(complete(declarations + "use <caret>"), "var", "this", "function");
+        assertDoesntContain(complete(declarations + "use namespace <caret>"), "namespace");
+    }
+
+    public void testUseNamespaceInsertsSpace() {
+        myFixture.configureByText("test.tscript", "namespace shapes {}\nuse namesp<caret>");
+        myFixture.completeBasic();
+        myFixture.checkResult("namespace shapes {}\nuse namespace <caret>");
+    }
+
     public void testFunctionInsertsParentheses() {
         myFixture.configureByText("test.tscript", "function compute(a) {}\ncomp<caret>");
         myFixture.completeBasic();
