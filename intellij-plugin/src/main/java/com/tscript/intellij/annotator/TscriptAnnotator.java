@@ -59,6 +59,10 @@ public class TscriptAnnotator implements Annotator {
                     .create();
             return;
         }
+        if (element instanceof TscriptIncludeStatement include) {
+            checkIncludeCollisions(include, holder);
+            return;
+        }
         if (element instanceof TscriptNamedElementImpl named) {
             highlight(holder, named.getNameIdentifier(), declarationColorOf(named));
             checkDuplicate(named, holder);
@@ -439,5 +443,20 @@ public class TscriptAnnotator implements Annotator {
             return null;
         }
         return null;
+    }
+
+    /**
+     * Two includes must not declare the same name: the compiler inserts the included declarations
+     * into this file ('already defined'). Both includes are marked.
+     */
+    private static void checkIncludeCollisions(TscriptIncludeStatement include, AnnotationHolder holder) {
+        if (DumbService.isDumb(include.getProject())) return;
+        for (var entry : TscriptIncludeCollisions.of(include).entrySet()) {
+            String names = String.join(", ", entry.getValue().stream().map(n -> "'" + n + "'").toList());
+            String other = entry.getKey().getFileName();
+            holder.newAnnotation(HighlightSeverity.ERROR, "Name collision with include \"" + other + "\": " + names
+                            + (entry.getValue().size() == 1 ? " is" : " are") + " declared in both")
+                    .range(include).create();
+        }
     }
 }
