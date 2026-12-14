@@ -20,7 +20,10 @@ The system properties `tscript.home` and `tscript.path` (`java -Dtscript.home=..
 precedence over the environment variables; an empty value switches the setting off (also the
 default home). Directories that do not exist are ignored.
 
-"Installing" a package means copying its folder (or its file) into `$TSCRIPT_HOME/packages`.
+"Installing" a package means copying its folder (or its file) into `$TSCRIPT_HOME/packages`
+(or, for a project, into its `.tscript/packages`, a library root of that project only);
+`tscript install` does that for packages of the registry, of git and of urls, and keeps their versions
+in `packages/.installed` (see [packages](packages.md)).
 Updating Tscript replaces `lib/` and leaves `packages/` alone (see [installing Tscript](#installing-tscript)).
 
 
@@ -65,9 +68,10 @@ wins:
 2. the `src` directories of the project
 3. the `package` directories of the project
 4. `$TSCRIPT_HOME/lib` (builtins)
-5. `$TSCRIPT_HOME/packages` (installed)
-6. `TSCRIPT_PATH`, in the order of its entries
-7. the builtin modules packed into the runtime (so `import threading;` works without an installation;
+5. `.tscript/packages` of the project (installed by `tscript install` in the project)
+6. `$TSCRIPT_HOME/packages` (installed globally, `tscript install -g`)
+7. `TSCRIPT_PATH`, in the order of its entries
+8. the builtin modules packed into the runtime (so `import threading;` works without an installation;
    the IDE plugin uses its own copy, only if no library root has a `threading`)
 
 So a project can replace a module of a library root with its own copy, and an installed package

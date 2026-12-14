@@ -11,6 +11,7 @@ import com.tscript.runtime.debugger.remote.SocketDebugger;
 import picocli.CommandLine;
 
 import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,8 +21,10 @@ import java.util.concurrent.Callable;
         name = "tscript",
         versionProvider = tscript.Version.class,
         mixinStandardHelpOptions = true,
-        description = "The runtime of the Tscript programming language: 'tscript init' creates a project, 'tscript run' runs the project of the working directory",
-        subcommands = {tscript.Init.class, tscript.Run.class, tscript.Self.class})
+        description = "The runtime of the Tscript programming language: 'tscript init' creates a project, 'tscript run' runs the project of the working directory,"
+                + " 'tscript install' installs its dependencies",
+        subcommands = {tscript.Init.class, tscript.Run.class, PackageCommands.Install.class, PackageCommands.Uninstall.class,
+                PackageCommands.ListPackages.class, PackageCommands.Cache.class, PackageCommands.Registry.class, tscript.Self.class})
 public class tscript implements Callable<Integer> {
 
     public static void main(String[] args) {
@@ -71,6 +74,13 @@ public class tscript implements Callable<Integer> {
                 description = "how long to wait for the debugger to connect (with --debug-port; 0 waits forever)")
         int debugTimeout;
 
+        @CommandLine.Option(names = {"--no-sync"},
+                description = "runs without installing the packages of the project first (see 'tscript install')")
+        boolean noSync;
+
+        @CommandLine.Option(names = {"--offline"}, description = "installs the packages of the project from the cache only")
+        boolean offline;
+
         @CommandLine.Option(names = {"--package"}, paramLabel = "directory",
                 description = "adds a package to the project, like a dependency with a path in " + ProjectFile.FILE_NAME + " (repeatable)")
         List<File> packages = new ArrayList<>();
@@ -108,6 +118,12 @@ public class tscript implements Callable<Integer> {
         }
 
         private int runProject(java.nio.file.Path projectFile) {
+            if (Files.isDirectory(projectFile)) projectFile = projectFile.resolve(ProjectFile.FILE_NAME);
+            if (!noSync && Files.isRegularFile(projectFile)) {
+                // like 'uv run': the packages of the project are installed first (nothing is downloaded if they match)
+                int exitCode = PackageCommands.syncBeforeRun(projectFile.toAbsolutePath().normalize(), offline);
+                if (exitCode != 0) return exitCode;
+            }
             ProjectFile pf;
             try {
                 pf = ProjectFile.parse(projectFile.toAbsolutePath().toString());

@@ -63,7 +63,7 @@ public final class IncludeResolver {
     }
 
     private final TreeMaker F = new TreeMaker();
-    private final TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
+    private TscriptLibraries libraries = TscriptLibraries.fromEnvironment();
     private final Set<Path> included = new HashSet<>();
     private final List<Path> includedFiles = new ArrayList<>();
     private final List<TCTree> imports = new ArrayList<>();
@@ -89,6 +89,8 @@ public final class IncludeResolver {
         if (root.includes.isEmpty()) return new Result(root, List.of());
         IncludeResolver resolver = new IncludeResolver();
         Path source = sourceFile != null ? Path.of(sourceFile).toAbsolutePath().normalize() : null;
+        // the packages of the project of the file, too
+        if (source != null) resolver.libraries = TscriptLibraries.forSource(source);
         if (source != null) resolver.included.add(source);
         resolver.includeAll(root, source, null);
         resolver.imports.addAll(root.imports);

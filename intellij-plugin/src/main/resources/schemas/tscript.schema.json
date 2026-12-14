@@ -36,13 +36,19 @@
       "type": "object",
       "additionalProperties": {
         "anyOf": [
-          { "description": "The version of an installed package (TSCRIPT_HOME/packages, TSCRIPT_PATH or a builtin module), \"*\" for any.", "type": "string" },
+          { "description": "The version of a package of the registry (installed by 'tscript install'), e.g. \"1.2\" (>=1.2.0, <2.0.0), \"~1.2\", \"=1.2.3\", \">=1.2, <2\" or \"*\" for any. Any module of a library root or a builtin module works too.", "type": "string" },
           {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "path": { "description": "The directory of a project (with a tscript.toml) or of a package folder.", "type": "string" },
-              "version": { "description": "The version of an installed package.", "type": "string" }
+              "version": { "description": "The required version, e.g. \"1.2\" (>=1.2.0, <2.0.0); without a source: a package of the registry.", "type": "string" },
+              "path": { "description": "The directory of a project (with a tscript.toml) or of a package folder, compiled with the project.", "type": "string" },
+              "git": { "description": "A git repository with the package, installed by 'tscript install'.", "type": "string" },
+              "tag": { "description": "The tag of the git repository.", "type": "string" },
+              "rev": { "description": "The commit of the git repository.", "type": "string" },
+              "branch": { "description": "The branch of the git repository (tscript.lock keeps its commit).", "type": "string" },
+              "url": { "description": "The https:// address of a zip archive of the package, installed by 'tscript install'.", "type": "string" },
+              "sha256": { "description": "The expected SHA-256 of the archive of 'url'.", "type": "string", "pattern": "^[0-9a-fA-F]{64}$" }
             }
           }
         ]

@@ -82,6 +82,7 @@ test programs against this implementation.
 How to:
 - [Set up a project](hotwo/project_setup.md)
 - [Library roots, builtin modules and installing Tscript](hotwo/library_roots.md)
+- [Install packages (`tscript install`) and publish them](hotwo/packages.md)
 - [Use the compiler and VM from Java](hotwo/configure_compiler_and_vm.md)
 - [Write native functions](hotwo/writing_native_functions.md)
 - [Write a debugger](hotwo/writing_debuggers.md)

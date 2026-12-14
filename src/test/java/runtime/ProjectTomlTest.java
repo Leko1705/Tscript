@@ -262,7 +262,8 @@ public class ProjectTomlTest {
                 {"[package]\nsrc = \"sources\"\n", "line 2", "the source directory " + app.resolve("sources") + " does not exist"},
                 {"[package]\nname = \"my-app\"\n", "line 2", "'my-app' is no valid package name"},
                 {"[dependencies]\nx = 3\n", "line 2", "must be a version"},
-                {"[dependencies]\nx = { git = \"...\" }\n", "line 2", "unknown key 'git' of the dependency 'x'"},
+                {"[dependencies]\nx = { gti = \"...\" }\n", "line 2", "unknown key 'gti' of the dependency 'x'"},
+                {"[dependencies]\nx = { git = \"https://a\", url = \"https://b.zip\" }\n", "line 2", "more than one source"},
                 {"[dependencies]\nx = { path = \"../missing\" }\n", "line 2", "does not exist"},
         };
         for (String[] c : cases) {

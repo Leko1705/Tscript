@@ -16,6 +16,9 @@ import com.tscript.intellij.lang.TscriptIcons;
 import com.tscript.intellij.tdk.TscriptLibraryRoots;
 import com.tscript.intellij.tdk.TscriptTdk;
 import com.tscript.library.TscriptLibraries;
+import com.tscript.pkg.PackageRegistry;
+import com.tscript.pkg.VersionReq;
+import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.toml.lang.psi.TomlKeySegment;
@@ -33,9 +36,12 @@ import java.util.stream.Stream;
 
 /**
  * Completes the names of the packages that can be dependencies in [dependencies] of a
- * {@code tscript.toml}: the packages and modules of the library roots ({@code TSCRIPT_HOME/lib},
- * {@code TSCRIPT_HOME/packages}, {@code TSCRIPT_PATH}) and of the bundled tdk. A completed name
- * gets its installed version: {@code regex = "1.2.0"} ({@code "*"} if it has none).
+ * {@code tscript.toml}: the packages and modules of the library roots of the project
+ * ({@code TSCRIPT_HOME/lib}, the project's {@code .tscript/packages}, {@code TSCRIPT_HOME/packages},
+ * {@code TSCRIPT_PATH}), of the bundled tdk and of the registry (its list of names, loaded in the
+ * background, see {@link TscriptRegistryCache}). A completed name gets its version as a requirement:
+ * {@code colors = "1.2"} (compatible updates) for the newest version of the registry, {@code "1.2.0"} if installed,
+ * {@code "*"} if it has none. Versions complete with the versions of the registry, too.
  */
 public class TscriptTomlDependencyCompletionContributor extends CompletionContributor {
 
@@ -56,7 +62,8 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
                 for (TomlKeyValue entry : table.getEntries()) {
                     if (entry != current && entry.getKey() != null) declared.add(entry.getKey().getText());
                 }
-                for (Candidate candidate : candidates().values()) {
+                var file = parameters.getOriginalFile().getVirtualFile();
+                for (Candidate candidate : candidates(file).values()) {
                     if (declared.contains(candidate.name())) continue;
                     result.addElement(LookupElementBuilder.create(candidate.name())
                             .withIcon(TscriptIcons.PACKAGE)
@@ -86,10 +93,25 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
         if (caret < start) return true;
         String prefix = parameters.getPosition().getContainingFile().getText().substring(start, caret);
         CompletionResultSet versions = result.withPrefixMatcher(prefix);
-        Candidate candidate = candidates().get(dependency);
-        if (candidate != null && candidate.version() != null) {
+        Candidate candidate = candidates(parameters.getOriginalFile().getVirtualFile()).get(dependency);
+        if (candidate != null && candidate.version() != null && !candidate.location().equals(REGISTRY)) {
             versions.addElement(com.intellij.codeInsight.completion.PrioritizedLookupElement.withPriority(
-                    LookupElementBuilder.create(candidate.version()).withTypeText("installed", true), 2));
+                    LookupElementBuilder.create(candidate.version()).withTypeText("installed", true), 3));
+        }
+        if (TscriptLibraries.isIdentifier(dependency) && TscriptRegistryCache.state(dependency) == TscriptRegistryCache.State.KNOWN) {
+            PackageRegistry.Entry entry = TscriptRegistryCache.entry(dependency);
+            if (entry != null) {
+                int order = 0;
+                Set<String> added = new HashSet<>();
+                for (PackageRegistry.Release release : entry.versions().values()) { // newest first
+                    if (release.yanked()) continue;
+                    String requirement = VersionReq.caretOf(release.version());
+                    if (!added.add(requirement)) continue;
+                    double priority = 2 - order++ * 0.001; // keeps the order of the registry: newest first
+                    versions.addElement(com.intellij.codeInsight.completion.PrioritizedLookupElement.withPriority(
+                            LookupElementBuilder.create(requirement).withTypeText(REGISTRY, true), priority));
+                }
+            }
         }
         versions.addElement(com.intellij.codeInsight.completion.PrioritizedLookupElement.withPriority(
                 LookupElementBuilder.create(ANY_VERSION).withTypeText("any version", true), 1));
@@ -128,10 +150,22 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
     public record Candidate(String name, @Nullable String version, String location) {
     }
 
-    /** The packages that can be dependencies, by name. */
+    /** the location of the packages of the registry */
+    public static final String REGISTRY = "registry";
+
+    /** The packages that can be dependencies of any project, by name (without the registry). */
     public static @NotNull Map<String, Candidate> candidates() {
+        return candidates(null, false);
+    }
+
+    /** The packages that can be dependencies of the project of the file, by name (with the registry). */
+    public static @NotNull Map<String, Candidate> candidates(@Nullable VirtualFile context) {
+        return candidates(context, true);
+    }
+
+    private static @NotNull Map<String, Candidate> candidates(@Nullable VirtualFile context, boolean registry) {
         Map<String, Candidate> result = new LinkedHashMap<>();
-        TscriptLibraries libraries = TscriptLibraryRoots.libraries();
+        TscriptLibraries libraries = TscriptLibraryRoots.libraries(context);
         for (TscriptLibraries.AvailablePackage available : libraries.availablePackages().values()) {
             String location = available.root().getFileName() == null ? available.root().toString() : available.root().getFileName().toString();
             result.put(available.name(), new Candidate(available.name(), available.version(), location));
@@ -149,6 +183,11 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
             catch (java.io.IOException | UncheckedIOException ignored) {
             }
         }
+        if (registry) {
+            for (Map.Entry<String, String> e : TscriptRegistryCache.names().entrySet()) {
+                result.putIfAbsent(e.getKey(), new Candidate(e.getKey(), e.getValue(), REGISTRY));
+            }
+        }
         return result;
     }
 
@@ -164,13 +203,24 @@ public class TscriptTomlDependencyCompletionContributor extends CompletionContri
         return table;
     }
 
+    private static String caretOf(String version) {
+        try {
+            return VersionReq.caretOf(com.tscript.pkg.Version.parse(version));
+        }
+        catch (IllegalArgumentException e) {
+            return version;
+        }
+    }
+
     /** Adds {@code = "<version>"} after the name unless the line has a value already. */
     private static void insertVersion(@NotNull InsertionContext context, @NotNull Candidate candidate) {
         Document document = context.getDocument();
         int offset = context.getTailOffset();
         int lineEnd = document.getLineEndOffset(document.getLineNumber(offset));
         if (document.getText().substring(offset, lineEnd).contains("=")) return;
-        String value = " = \"" + (candidate.version() != null ? candidate.version() : ANY_VERSION) + "\"";
+        String version = candidate.version() == null ? ANY_VERSION
+                : candidate.location().equals(REGISTRY) ? caretOf(candidate.version()) : candidate.version();
+        String value = " = \"" + version + "\"";
         document.insertString(offset, value);
         context.getEditor().getCaretModel().moveToOffset(offset + value.length());
     }

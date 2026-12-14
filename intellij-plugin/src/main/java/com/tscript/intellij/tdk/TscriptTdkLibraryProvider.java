@@ -36,9 +36,20 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
     /** the name of the library of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} */
     public static final String LIBRARY_ROOTS_NAME = "Tscript Libraries";
 
+    /** the name of the library of the packages of a project ({@code <project>/.tscript/packages}) */
+    public static final String PROJECT_PACKAGES_NAME = "Tscript Packages";
+
     @Override
     public @NotNull Collection<SyntheticLibrary> getAdditionalProjectLibraries(@NotNull Project project) {
         List<SyntheticLibrary> result = new java.util.ArrayList<>();
+        // the packages of each project, installed by 'tscript install'
+        for (VirtualFile projectFile : findProjectFiles(project)) {
+            VirtualFile packages = TscriptLibraryRoots.projectPackages(projectFile);
+            if (packages != null) {
+                String owner = projectFile.getParent() != null ? projectFile.getParent().getName() : projectFile.getPath();
+                result.add(new TdkLibrary(packages, PROJECT_PACKAGES_NAME + " (" + owner + ")"));
+            }
+        }
         // the modules of TSCRIPT_HOME and TSCRIPT_PATH, which every project can import
         for (VirtualFile root : TscriptLibraryRoots.virtualRoots()) {
             result.add(new TdkLibrary(root, LIBRARY_ROOTS_NAME + " (" + root.getPresentableUrl() + ")"));
@@ -53,6 +64,10 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
     @Override
     public @NotNull Collection<VirtualFile> getRootsToWatch(@NotNull Project project) {
         List<VirtualFile> result = new java.util.ArrayList<>(TscriptLibraryRoots.virtualRoots());
+        for (VirtualFile projectFile : findProjectFiles(project)) {
+            VirtualFile packages = TscriptLibraryRoots.projectPackages(projectFile);
+            if (packages != null) result.add(packages);
+        }
         VirtualFile root = bundledRoot();
         if (root != null) result.add(root);
         return result;
@@ -88,6 +103,11 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
     }
 
     /** The project files ({@code tscript.toml}) in the content roots and the project directory. */
+    public static @NotNull Set<VirtualFile> projectFiles(@NotNull Project project) {
+        return findProjectFiles(project);
+    }
+
+    /** The project files ({@code tscript.toml}) in the content roots and the project directory. */
     static @NotNull Set<VirtualFile> findProjectFiles(@NotNull Project project) {
         Set<VirtualFile> dirs = new LinkedHashSet<>(List.of(ProjectRootManager.getInstance(project).getContentRoots()));
         VirtualFile base = ProjectUtil.guessProjectDir(project);
@@ -111,7 +131,8 @@ public class TscriptTdkLibraryProvider extends AdditionalLibraryRootsProvider {
         TdkLibrary(@NotNull VirtualFile root, @NotNull String name) {
             // the metadata of the package manager (packages/.installed) is no part of the library
             super("tscript-library:" + root.getPath(), (isDirectory, fileName, isRoot, isStrictRootChild, hasParentNotRoot) ->
-                    isDirectory && com.tscript.library.TscriptLibraries.INSTALLED_FOLDER.equals(fileName));
+                    isDirectory && (com.tscript.library.TscriptLibraries.INSTALLED_FOLDER.equals(fileName)
+                            || com.tscript.pkg.PackageStore.WORK_FOLDER.equals(fileName)));
             this.root = root;
             this.name = name;
         }

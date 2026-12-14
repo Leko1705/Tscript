@@ -1,0 +1,92 @@
+# Merges a pull request when its check (check.yml) passed, as the repository variable AUTO_MERGE
+# says:
+#   (not set)   never: a maintainer reviews and merges every pull request
+#   versions    only new versions (or yanks) of packages that are in the registry already, with
+#               the same owners, and without natives (Java code) if no earlier version had them;
+#               new packages, new owners and new natives wait for a maintainer
+#   true        every pull request that passes the check
+#
+# It runs after check.yml (workflow_run), from main and with a token that can write, so nothing of
+# the pull request decides here: it checks again that only index/*.json changed (so the check that
+# passed was the one of main), and merges only the commit that was checked.
+name: merge
+
+on:
+  workflow_run:
+    workflows: [check]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.path == '.github/workflows/check.yml'
+      && (vars.AUTO_MERGE == 'true' || vars.AUTO_MERGE == 'versions')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      MODE: ${{ vars.AUTO_MERGE }}
+    steps:
+      - name: The pull request of the checked commit
+        id: pr
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefOid \
+                 --jq ".[] | select(.headRefOid == \"$SHA\") | .number" | head -1)
+          if [ -z "$pr" ]; then echo "no open pull request has the commit $SHA (pushed again?)"; exit 0; fi
+          echo "number=$pr" >> "$GITHUB_OUTPUT"
+          echo "repository=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.repo.full_name)" >> "$GITHUB_OUTPUT"
+
+      - name: Only index/*.json changed
+        if: steps.pr.outputs.number != ''
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          changed=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          if echo "$changed" | grep -vqE '^index/[A-Za-z_][A-Za-z0-9_]*\.json$'; then
+            echo "::error::the pull request changes more than index/*.json: not merged"
+            exit 1
+          fi
+          echo "$changed" > changed.txt
+
+      - name: Base
+        if: steps.pr.outputs.number != ''
+        uses: actions/checkout@v4
+        with:
+          path: base
+          persist-credentials: false
+
+      - name: Pull request (read as data, never run)
+        if: steps.pr.outputs.number != ''
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.pr.outputs.repository }}
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: head
+          persist-credentials: false
+
+      - name: Merge
+        if: steps.pr.outputs.number != ''
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+        run: |
+          if [ "$MODE" = versions ]; then
+            for file in $(cat changed.txt); do
+              if [ ! -f "base/$file" ]; then
+                echo "$file is a new package: a maintainer reviews it"; exit 0
+              fi
+              if [ "$(jq -c '.owners | sort' "base/$file")" != "$(jq -c '.owners | sort' "head/$file")" ]; then
+                echo "$file changes its owners: a maintainer reviews it"; exit 0
+              fi
+              if [ "$(jq '[.versions[] | .natives == true] | any' "base/$file")" = false ] \
+                  && [ "$(jq '[.versions[] | .natives == true] | any' "head/$file")" = true ]; then
+                echo "$file brings natives (Java code) for the first time: a maintainer reviews it"; exit 0
+              fi
+            done
+          fi
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"

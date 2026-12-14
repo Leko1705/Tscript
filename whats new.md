@@ -42,6 +42,25 @@ need no `package` line for them, and the install scripts of a release (`install.
 Tscript with its own Java runtime into `~/.tscript` and put `tscript` on the `PATH`. See
 [library roots](hotwo/library_roots.md) and [installing Tscript](hotwo/installing.md).
 
+### Packages: tscript install
+`tscript install` installs the dependencies of a project, like `pip install`: packages of the
+registry by name, git repositories and zip archives, with Cargo's version requirements, checked
+hashes and a lock file `tscript.lock`. Each project has its own packages in `.tscript/packages`,
+downloaded once into a global cache, and `tscript run` installs what is missing (like `uv run`).
+The IDE completes the packages and versions of the registry and underlines packages that do not
+exist.
+```toml
+[dependencies]
+colors = "1.2"                                                     # the registry
+geometry = { git = "https://github.com/ada/geometry", tag = "v1.0" }
+```
+```shell
+tscript install            # the dependencies of the project
+tscript install colors     # installs colors and adds it to tscript.toml
+```
+The registry is a git repository of package files that are changed by checked pull requests, see
+[packages](hotwo/packages.md).
+
 ### Standard modules
 The builtin modules (the tdk) cover the everyday needs of a program, each documented with doc
 strings that the IDE shows:

@@ -99,6 +99,10 @@
         <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="File name is no module name"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>
+        <localInspection language="Tscript" shortName="TscriptUndeclaredDependency"
+                         displayName="Imported package is not declared in tscript.toml"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptUndeclaredDependencyInspection"/>
 
         <defaultLiveTemplates file="/liveTemplates/Tscript.xml"/>
         <liveTemplateContext contextId="Tscript" implementation="com.tscript.intellij.actions.TscriptLiveTemplateContext"/>
@@ -127,6 +131,8 @@
         <!-- new projects and the bundled Tscript Development Kit -->
         <newProjectWizard.generator implementation="com.tscript.intellij.wizard.TscriptNewProjectWizard"/>
         <additionalLibraryRootsProvider implementation="com.tscript.intellij.tdk.TscriptTdkLibraryProvider"/>
+        <!-- <project>/.tscript (the packages of 'tscript install') is a library, no part of the project -->
+        <directoryIndexExcludePolicy implementation="com.tscript.intellij.project.TscriptPackagesExcludePolicy"/>
         <postStartupActivity implementation="com.tscript.intellij.tdk.TscriptTdkStartupActivity"/>
         <postStartupActivity implementation="com.tscript.intellij.annotator.TscriptIncludeTracker"/>
         <editorFactoryListener implementation="com.tscript.intellij.docs.TscriptPreludeDocRenderer"/>

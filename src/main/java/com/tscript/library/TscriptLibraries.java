@@ -57,6 +57,15 @@ public final class TscriptLibraries {
      * and {@code files.txt} (the installed files). It is no module: its name is no identifier.
      */
     public static final String INSTALLED_FOLDER = ".installed";
+    /**
+     * the folder of a project with its own packages ({@code <project>/.tscript/packages}), installed
+     * by {@code tscript install}; it is no source directory, the project's .gitignore leaves it out
+     */
+    public static final String PROJECT_FOLDER = ".tscript";
+    /** the project file (as {@code ProjectFile.FILE_NAME}) */
+    static final String PROJECT_FILE = "tscript.toml";
+    /** the folder of the downloads of the package manager in {@code TSCRIPT_HOME} */
+    public static final String CACHE_FOLDER = "cache";
     /** the default of {@code TSCRIPT_HOME}, in the user's home directory */
     public static final String DEFAULT_HOME = ".tscript";
 
@@ -98,12 +107,28 @@ public final class TscriptLibraries {
      * @return the roots of {@code TSCRIPT_HOME} and {@code TSCRIPT_PATH} (or of their system properties)
      */
     public static TscriptLibraries fromEnvironment(boolean withBundledTdk) {
+        return forProject(null, withBundledTdk);
+    }
+
+    /**
+     * The roots of a project: after the builtins its own packages ({@code <project>/.tscript/packages},
+     * installed by {@code tscript install}), then the roots of {@link #fromEnvironment()}.
+     * @param projectDirectory the directory of the project's {@code tscript.toml}, or null for none
+     */
+    public static TscriptLibraries forProject(Path projectDirectory) {
+        return forProject(projectDirectory, true);
+    }
+
+    /**
+     * @param projectDirectory the directory of the project's {@code tscript.toml}, or null for none
+     * @param withBundledTdk whether the tdk bundled with the runtime is the last root
+     */
+    public static TscriptLibraries forProject(Path projectDirectory, boolean withBundledTdk) {
         List<Path> roots = new ArrayList<>();
         Path home = home();
-        if (home != null) {
-            roots.add(home.resolve(BUILTINS_FOLDER));
-            roots.add(home.resolve(PACKAGES_FOLDER));
-        }
+        if (home != null) roots.add(home.resolve(BUILTINS_FOLDER));
+        if (projectDirectory != null) roots.add(projectPackages(projectDirectory));
+        if (home != null) roots.add(home.resolve(PACKAGES_FOLDER));
         String path = setting(PATH_PROPERTY, PATH_VARIABLE);
         if (path != null) {
             for (String entry : path.split(File.pathSeparator)) {
@@ -112,6 +137,23 @@ public final class TscriptLibraries {
         }
         if (withBundledTdk) roots.add(BundledTdk.extracted());
         return new TscriptLibraries(roots);
+    }
+
+    /**
+     * The roots for a source file: those of the project it belongs to (the next directory above it
+     * with a {@code tscript.toml}), else those of {@link #fromEnvironment()}.
+     */
+    public static TscriptLibraries forSource(Path sourceFile) {
+        if (sourceFile == null) return fromEnvironment();
+        for (Path dir = sourceFile.toAbsolutePath().normalize().getParent(); dir != null; dir = dir.getParent()) {
+            if (Files.isRegularFile(dir.resolve(PROJECT_FILE))) return forProject(dir);
+        }
+        return fromEnvironment();
+    }
+
+    /** The folder of a project's own packages: {@code <project>/.tscript/packages}. */
+    public static Path projectPackages(Path projectDirectory) {
+        return projectDirectory.resolve(PROJECT_FOLDER).resolve(PACKAGES_FOLDER);
     }
 
     /**
@@ -184,7 +226,7 @@ public final class TscriptLibraries {
     }
 
     /** The version of an installed package of the package manager ({@code .installed/<name>/tscript.toml}), or null. */
-    static String installedVersion(Path root, String name) {
+    public static String installedVersion(Path root, String name) {
         Path metadata = root.resolve(INSTALLED_FOLDER).resolve(name).resolve("tscript.toml");
         if (!Files.isRegularFile(metadata)) return null;
         try {
