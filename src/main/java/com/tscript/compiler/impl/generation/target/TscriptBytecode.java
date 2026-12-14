@@ -406,12 +406,12 @@ public class TscriptBytecode
 
     @Override
     public void writeLoadGlobal(LoadGlobal inst) {
-        write(Opcode.LOAD_GLOBAL, (byte) inst.address);
+        write(Opcode.LOAD_GLOBAL, Conversion.to2Bytes(inst.address));
     }
 
     @Override
     public void writeStoreGlobal(StoreGlobal inst) {
-        write(Opcode.STORE_GLOBAL, (byte) inst.address);
+        write(Opcode.STORE_GLOBAL, Conversion.to2Bytes(inst.address));
     }
 
     @Override

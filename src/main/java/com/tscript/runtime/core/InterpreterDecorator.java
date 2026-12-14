@@ -99,12 +99,12 @@ public class InterpreterDecorator implements Interpreter {
     }
 
     @Override
-    public void loadGlobal(byte address) {
+    public void loadGlobal(int address) {
         interpreter.loadGlobal(address);
     }
 
     @Override
-    public void storeGlobal(byte address) {
+    public void storeGlobal(int address) {
         interpreter.storeGlobal(address);
     }
 

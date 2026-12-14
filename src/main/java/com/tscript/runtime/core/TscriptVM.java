@@ -82,8 +82,11 @@ public class TscriptVM implements VirtualMachine {
         thread.begin();
 
         // wait for daemon threads
-        while (!runningThreads.isEmpty()){
-            TThread toWaitForThread = runningThreads.values().iterator().next();
+        while (true){
+            // a thread removes itself when it ends, also between a check and next()
+            java.util.Iterator<TThread> remaining = runningThreads.values().iterator();
+            if (!remaining.hasNext()) break;
+            TThread toWaitForThread = remaining.next();
 
             try {
                 toWaitForThread.join();

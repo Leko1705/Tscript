@@ -41,7 +41,7 @@ public class TscriptBytecodeColorSettingsPage implements ColorSettingsPage {
             module-name: main
             source: src/main.tscript
             minor: 0
-            major: 14
+            major: 15
             entrypoint: 1
 
             globals:
