@@ -103,6 +103,10 @@ public class TscriptCompletionContributor extends CompletionContributor {
             IElementType containerType = container == null ? null : container.getNode().getElementType();
             if (containerType == TscriptElementTypes.CLASS_BODY || containerType == TscriptElementTypes.NAMESPACE_BODY) {
                 addKeywordList(MEMBER_KEYWORDS, result, 0);
+                // a namespace can contain statements, too
+                if (containerType == TscriptElementTypes.NAMESPACE_BODY) {
+                    addKeywordList(STATEMENT_KEYWORDS.stream().filter(k -> !MEMBER_KEYWORDS.contains(k)).toList(), result, -1);
+                }
             }
             else if (container instanceof PsiFile || PsiTreeUtil.getParentOfType(position, TscriptNamedElementImpl.class) == null) {
                 addKeywords(position, null, result);
@@ -120,6 +124,11 @@ public class TscriptCompletionContributor extends CompletionContributor {
         if (statementStart) {
             addKeywordList(STATEMENT_KEYWORDS, result, -1);
             if (isAtFileStart(position)) addKeywordList(FILE_START_KEYWORDS, result, 0);
+            // a statement of a namespace: its member declarations start there, too
+            if (ref != null && ref.getParent().getParent() != null
+                    && ref.getParent().getParent().getNode().getElementType() == TscriptElementTypes.NAMESPACE_BODY) {
+                addKeywordList(MEMBER_KEYWORDS.stream().filter(k -> !STATEMENT_KEYWORDS.contains(k)).toList(), result, 0);
+            }
         }
         if (prevType != null && EXPRESSION_END.contains(prevType) && prevType != TscriptTokenTypes.SEMI
                 && prevType != TscriptTokenTypes.RBRACE) {

@@ -34,10 +34,18 @@ public class TscriptLanguageCodeStyleSettingsProvider extends LanguageCodeStyleS
                     "SPACE_WITHIN_BRACKETS",
                     "SPACE_BEFORE_COMMA",
                     "SPACE_AFTER_COMMA");
+            consumer.showCustomOption(TscriptCodeStyleSettings.class, "SPACE_AROUND_EQ_IN_NAMED_ARGUMENTS",
+                    "Around '=' in named arguments, default values and closures",
+                    CodeStyleSettingsCustomizableOptions.getInstance().SPACES_AROUND_OPERATORS);
         }
         else if (settingsType == SettingsType.BLANK_LINES_SETTINGS) {
             consumer.showStandardOptions("KEEP_BLANK_LINES_IN_CODE");
         }
+    }
+
+    @Override
+    public @Nullable CustomCodeStyleSettings createCustomSettings(@NotNull CodeStyleSettings settings) {
+        return new TscriptCodeStyleSettings(settings);
     }
 
     @Override
@@ -61,7 +69,7 @@ public class TscriptLanguageCodeStyleSettingsProvider extends LanguageCodeStyleS
 
                 class Point {
                 public:
-                    var x, y;
+                    var x: Integer | Real, y;
                     constructor(x = 0, y = 0) {
                         this.x = x;
                         this.y = y;

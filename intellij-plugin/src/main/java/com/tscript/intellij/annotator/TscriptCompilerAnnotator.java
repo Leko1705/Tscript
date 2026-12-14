@@ -43,7 +43,13 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         }
     }
 
-    public record Result(String message, int startOffset, int endOffset, int line) {
+    /** @param includedFile the included file the error is in (line -2), else null */
+    public record Result(String message, int startOffset, int endOffset, int line, String includedFile) {
+
+        Result(String message, int startOffset, int endOffset, int line) {
+            this(message, startOffset, endOffset, line, null);
+        }
+
     }
 
     @Override
@@ -131,7 +137,7 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
             if (e.file == null && com.tscript.intellij.psi.TscriptModuleDeclaration.REMOVED.equals(e.message)) return null;
             if (e.file != null) {
                 // the error is in an included file: reported at the include directive
-                return new Result(e.message + " (in " + e.file + ", line " + (location == null ? "?" : location.line()) + ")", 0, 0, -2);
+                return new Result(e.message + " (in " + e.file + ", line " + (location == null ? "?" : location.line()) + ")", 0, 0, -2, e.file);
             }
             if (location == null) return new Result(e.message, 0, 0, -1);
             // the compiler counts characters
@@ -150,7 +156,7 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
     }
 
     /** Whether the project file that runs or contains the file has {@code checkstyle on}. */
-    private static boolean isCheckstyleEnabled(TscriptFile file) {
+    public static boolean isCheckstyleEnabled(TscriptFile file) {
         try {
             var projectFile = com.tscript.intellij.run.TscriptRunConfigurationProducer.findProjectFileFor(file);
             if (projectFile == null) return false;
@@ -189,7 +195,9 @@ public class TscriptCompilerAnnotator extends ExternalAnnotator<TscriptCompilerA
         int end = Math.max(start, Math.min(result.endOffset(), length));
         TextRange range = new TextRange(start, end);
         if (result.line() == -2 && file instanceof TscriptFile tscriptFile && !tscriptFile.getIncludes().isEmpty()) {
-            range = tscriptFile.getIncludes().get(0).getTextRange();
+            // at the include that includes the file (also indirectly), else the first one
+            var include = TscriptIncludeCollisions.includeOf(tscriptFile, result.includedFile());
+            range = (include != null ? include : tscriptFile.getIncludes().get(0)).getTextRange();
         }
         if (range.isEmpty()) {
             Document document = PsiDocumentManager.getInstance(file.getProject()).getDocument(file);

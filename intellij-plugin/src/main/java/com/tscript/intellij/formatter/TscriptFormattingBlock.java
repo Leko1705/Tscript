@@ -29,10 +29,10 @@ public class TscriptFormattingBlock extends AbstractBlock {
             BINARY_EXPR, ASSIGN_EXPR, VAR_DECL_STMT, RANGE_EXPR, DICT_ENTRY);
 
     private final Indent indent;
-    private final SpacingBuilder spacing;
+    private final TscriptFormattingModelBuilder.Spacings spacing;
 
     public TscriptFormattingBlock(@NotNull ASTNode node, @Nullable Wrap wrap, @Nullable Alignment alignment,
-                                  @NotNull Indent indent, @NotNull SpacingBuilder spacing) {
+                                  @NotNull Indent indent, @NotNull TscriptFormattingModelBuilder.Spacings spacing) {
         super(node, wrap, alignment);
         this.indent = indent;
         this.spacing = spacing;

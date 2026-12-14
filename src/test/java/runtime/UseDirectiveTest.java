@@ -140,6 +140,7 @@ public class UseDirectiveTest {
                 + "use N.M; class D : M.C {} print(D().f());", "3");
         assertOutput(n + "namespace S { use N.C; class D : C {} } print(S.D().f());", "1");
         assertOutput(n + "function g() { use N.C; class D : C {} return D().f(); } print(g());", "1");
+        assertOutput(n + "\nfunction h() { use N.C; class D : C {} return D().f(); }\nprint(h());", "1");
         // the imported name hides a class of an enclosing scope
         assertOutput("class C { public: function f() { return 0; } } " + n
                 + "function g() { use N.C; class D : C {} return D().f(); } print(g()); class E : C {} print(E().f());", "1\n0");

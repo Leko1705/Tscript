@@ -39,6 +39,13 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
         assertContainsElements(variants, "public", "private", "protected", "function", "constructor", "static");
     }
 
+    public void testNamespaceBodyKeywords() {
+        List<String> variants = complete("namespace N {\n<caret>\n}");
+        assertContainsElements(variants, "function", "class", "var", "for", "if", "print", "use");
+        variants = complete("namespace N {\nvar a = 1;\nprint(a);\n<caret>\n}");
+        assertContainsElements(variants, "function", "for", "a");
+    }
+
     public void testImportedModules() {
         myFixture.addFileToProject("utils.tscript", "function hello() {}");
         myFixture.configureByText("test.tscript", "import u<caret>");

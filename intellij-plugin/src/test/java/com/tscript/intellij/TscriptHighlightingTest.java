@@ -136,6 +136,90 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
         assertEmpty(problems);
     }
 
+    public void testSuperClassImportedByUse() {
+        String n = "namespace N { class C { public: function f() { return 1; } } }\n";
+        assertEmpty(problems(n + "use N.C;\nclass D : C { public: function g() { return f(); } }\nprint(D().g());", HighlightSeverity.WARNING));
+        assertEmpty(problems(n + "function h() { use N.C; class D : C {} return D().f(); }\nprint(h());", HighlightSeverity.WARNING));
+        // only the directives before the class count (the compiler reports the error)
+        List<String> problems = problems(n + "class D : C {}\nuse N.C;", HighlightSeverity.WEAK_WARNING);
+        assertTrue(problems.toString(), problems.stream().anyMatch(p -> p.contains("Tscript compiler: can not find class 'C'")));
+    }
+
+    public void testSameEntityImportedOnDifferentPaths() {
+        assertEmpty(problems("namespace A { namespace B { var x = 1; } }\nuse A.B;\nuse A.B.x;\nuse B.x;\nprint(x);", HighlightSeverity.WARNING));
+        assertProblem("namespace A { var x = 1; }\nnamespace B { var x = 2; }\nuse A.x;\nuse B.x;\nprint(x);",
+                "conflicts with another use directive");
+    }
+
+    public void testStatementsInNamespaces() {
+        // also accepted by the compiler (its errors are reported, too)
+        assertEmpty(problems("namespace N { var a = 1; for var i in 0:3 do a += i; print(a); function f() { return a; } }\nprint(N.f());",
+                HighlightSeverity.WARNING));
+        assertEmpty(problems("namespace N { var a = 0; while a < 3 do { a += 1; if a == 2 then break; } }\nprint(N.a);",
+                HighlightSeverity.WARNING));
+        assertProblem("namespace N { return 1; }", "'return' outside of a function");
+        assertProblem("namespace N { break; }", "'break' outside of a loop");
+    }
+
+    private static final String TWO_INCLUDES = "include \"lib/a.tscript\";\ninclude \"lib/b.tscript\";\n";
+
+    /** The errors (descriptions and highlighted texts) of the file with the two includes. */
+    private List<String> includeErrors(String a, String b, String main) {
+        myFixture.addFileToProject("lib/a.tscript", a);
+        myFixture.addFileToProject("lib/b.tscript", b);
+        myFixture.configureByText("main.tscript", TWO_INCLUDES + main);
+        return myFixture.doHighlighting().stream()
+                .filter(info -> info.getSeverity().compareTo(HighlightSeverity.ERROR) >= 0)
+                .map(info -> info.getDescription() + " @ " + info.getText())
+                .toList();
+    }
+
+    public void testNameCollisionOfIncludes() {
+        List<String> errors = includeErrors("function f() { return 1; }\nvar x = 1;", "var x = 2;\nfunction f() { return 2; }", "print(f());");
+        assertContainsElements(errors,
+                "Name collision with include \"lib/b.tscript\": 'f', 'x' are declared in both @ include \"lib/a.tscript\";",
+                "Name collision with include \"lib/a.tscript\": 'f', 'x' are declared in both @ include \"lib/b.tscript\";");
+    }
+
+    public void testCompilerErrorOfIncludedFileIsAtItsInclude() {
+        // the compiler's error is at the include of the file it is in (not at the first include)
+        List<String> errors = includeErrors("function f() { return 1; }", "function g() { return y; }", "print(f());");
+        assertTrue(errors.toString(), errors.stream().anyMatch(e -> e.startsWith("Tscript compiler: can not find symbol 'y'")
+                && e.endsWith("@ include \"lib/b.tscript\";")));
+    }
+
+    public void testNamespacesOfIncludesAreMerged() {
+        assertEmpty(includeErrors("namespace N { function f() { return 1; } }", "namespace N { function g() { return 2; } }",
+                "print(N.f() + N.g());"));
+    }
+
+    public void testNameCollisionOfNamespaceMembersOfIncludes() {
+        List<String> errors = includeErrors("namespace N { function f() { return 1; } }", "namespace N { var f = 2; }", "print(N.f);");
+        assertContainsElements(errors,
+                "Name collision with include \"lib/b.tscript\": 'N.f' is declared in both @ include \"lib/a.tscript\";");
+    }
+
+    public void testNameCollisionOfNamespaceAndFunctionOfIncludes() {
+        List<String> errors = includeErrors("namespace N { function f() {} }", "function N() {}", "print(1);");
+        assertContainsElements(errors,
+                "Name collision with include \"lib/a.tscript\": 'N' is declared in both @ include \"lib/b.tscript\";");
+    }
+
+    public void testFilesIncludedByBothIncludesDoNotCollide() {
+        // as in the compiler, a file is included only once
+        myFixture.addFileToProject("lib/c.tscript", "function f() { return 1; }");
+        assertEmpty(includeErrors("include \"c.tscript\";\nfunction g() { return 2; }", "include \"c.tscript\";",
+                "print(f() + g());"));
+    }
+
+    public void testNameCollisionOfIndirectlyIncludedFiles() {
+        myFixture.addFileToProject("lib/c.tscript", "function f() { return 1; }");
+        List<String> errors = includeErrors("include \"c.tscript\";", "function f() { return 2; }", "print(f());");
+        assertContainsElements(errors,
+                "Name collision with include \"lib/b.tscript\": 'f' is declared in both @ include \"lib/a.tscript\";",
+                "Name collision with include \"lib/a.tscript\": 'f' is declared in both @ include \"lib/b.tscript\";");
+    }
+
     public void testUnresolvedReference() {
         assertProblem("print(unknownName);", "Can not find symbol 'unknownName'");
     }

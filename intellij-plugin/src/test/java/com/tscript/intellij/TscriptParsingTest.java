@@ -107,6 +107,30 @@ public class TscriptParsingTest extends BasePlatformTestCase {
         PsiFileStructure.assertStructure(assignment, "a + b * c ^ d == e and f", "a + b * c ^ d == e", "a + b * c ^ d", "b * c ^ d", "c ^ d");
     }
 
+    /** As in the compiler, a namespace can contain statements (they run when it is initialized). */
+    public void testStatementsInNamespaces() {
+        PsiFile file = parse("""
+                namespace N {
+                    var a = 1;
+                    for var i in 0:3 do a += i;
+                    print(a);
+                    if a > 3 then { a = 3; } else a = 0;
+                    use namespace math;
+                    function f() { return a; }
+                    { var local = 2; }
+                    try { a = f(); } catch var e do print(e);
+                }
+                """);
+        assertEmpty(errors(file));
+        TscriptNamespaceDeclaration namespace = PsiTreeUtil.findChildOfType(file, TscriptNamespaceDeclaration.class);
+        // only the declarations directly in the body are members (not loop, block or catch variables)
+        List<String> members = new ArrayList<>();
+        for (TscriptNamedElement member : namespace.getMembers()) members.add(member.getName());
+        assertEquals(List.of("a", "f"), members);
+        // a member declaration after a statement
+        assertEmpty(errors(parse("namespace N { print(1); function g() {} var b; class C {} }")));
+    }
+
     public void testErrorRecovery() {
         PsiFile file = parse("""
                 function f( {

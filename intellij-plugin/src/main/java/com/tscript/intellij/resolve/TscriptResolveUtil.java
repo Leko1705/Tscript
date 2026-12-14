@@ -27,14 +27,27 @@ public final class TscriptResolveUtil {
 
     // ------------------------------------------------------------------------------------- unqualified
 
+    /** No limit for the use directives on the top level and in namespaces (see {@link #processUnqualified}). */
+    private static final int ALL_USES = Integer.MAX_VALUE;
+
     /** Processes all declarations visible at {@code place}, innermost scopes first. */
     public static boolean processUnqualified(@NotNull PsiElement place, @NotNull TscriptScopeProcessor processor) {
+        return processUnqualified(place, processor, ALL_USES);
+    }
+
+    /**
+     * @param useLimit the use directives on the top level and in namespaces apply to the whole
+     *                 module or namespace (as in the compiler), except for a super class name: then
+     *                 only the directives of the file that end before this offset are processed
+     */
+    private static boolean processUnqualified(@NotNull PsiElement place, @NotNull TscriptScopeProcessor processor,
+                                              int useLimit) {
         int placeOffset = place.getTextRange().getStartOffset();
         PsiElement prev = place;
         PsiElement current = place.getParent();
         while (current != null) {
             if (current instanceof TscriptFile file) {
-                if (!processFile(file, processor, true)) return false;
+                if (!processFile(file, processor, true, new HashSet<>(), useLimit)) return false;
                 return processBuiltins(place, processor);
             }
             if (current instanceof PsiFile) return true;
@@ -54,7 +67,7 @@ public final class TscriptResolveUtil {
                     if (!processParameters(lambda.getParameters(), processor)) return false;
                     PsiFile file = current.getContainingFile();
                     if (file instanceof TscriptFile tscriptFile) {
-                        if (!processFile(tscriptFile, processor, true)) return false;
+                        if (!processFile(tscriptFile, processor, true, new HashSet<>(), useLimit)) return false;
                     }
                     return processBuiltins(place, processor);
                 }
@@ -70,6 +83,8 @@ public final class TscriptResolveUtil {
             }
             else if (type == TscriptElementTypes.NAMESPACE_BODY || type == TscriptElementTypes.ENUM_BODY) {
                 if (!processMembers(current.getParent(), processor, new HashSet<>(), false)) return false;
+                // a use directive in a namespace applies to the whole namespace
+                if (type == TscriptElementTypes.NAMESPACE_BODY && !processUses(current, processor, useLimit)) return false;
             }
             prev = current;
             current = current.getParent();
@@ -146,11 +161,12 @@ public final class TscriptResolveUtil {
 
     /** Processes the top level declarations of a file and, optionally, the names it imports. */
     public static boolean processFile(@NotNull TscriptFile file, @NotNull TscriptScopeProcessor processor, boolean includeImports) {
-        return processFile(file, processor, includeImports, new HashSet<>());
+        return processFile(file, processor, includeImports, new HashSet<>(), ALL_USES);
     }
 
+    /** @param useLimit see {@link #processUnqualified(PsiElement, TscriptScopeProcessor, int)} */
     private static boolean processFile(@NotNull TscriptFile file, @NotNull TscriptScopeProcessor processor,
-                                       boolean includeImports, Set<PsiFile> visited) {
+                                       boolean includeImports, Set<PsiFile> visited, int useLimit) {
         if (!visited.add(file)) return true;
         for (TscriptNamedElement declaration : file.getDeclarations()) {
             if (!processDeclaration(declaration, processor)) return false;
@@ -158,7 +174,9 @@ public final class TscriptResolveUtil {
         // the declarations of included files belong to the file
         for (TscriptIncludeStatement include : file.getIncludes()) {
             TscriptFile included = include.resolveFile();
-            if (included != null && !processFile(included, processor, includeImports, visited)) return false;
+            // for a super class name, the directives of other files do not count (as in the compiler)
+            int includedLimit = useLimit == ALL_USES ? ALL_USES : -1;
+            if (included != null && !processFile(included, processor, includeImports, visited, includedLimit)) return false;
         }
         if (includeImports) {
             for (TscriptImportStatement statement : file.getImports()) {
@@ -167,9 +185,20 @@ public final class TscriptResolveUtil {
                 }
             }
             // a use directive on the top level applies to the whole file
-            for (PsiElement child = file.getFirstChild(); child != null; child = child.getNextSibling()) {
-                if (TscriptPsiUtil.isOfType(child, TscriptElementTypes.USE_STMT) && !processUse(child, processor)) return false;
-            }
+            if (!processUses(file, processor, useLimit)) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Processes the use directives that are children of the given element (the file or a namespace
+     * body) and end before the limit.
+     */
+    private static boolean processUses(PsiElement parent, TscriptScopeProcessor processor, int useLimit) {
+        for (PsiElement child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (TscriptPsiUtil.isOfType(child, TscriptElementTypes.USE_STMT)
+                    && child.getTextRange().getEndOffset() <= useLimit
+                    && !processUse(child, processor)) return false;
         }
         return true;
     }
@@ -312,7 +341,7 @@ public final class TscriptResolveUtil {
             finder = new Finder(name);
             PsiElement qualifier = ref.getQualifier();
             if (qualifier != null) processQualified(qualifier, finder);
-            else if (isSuperClassReference(ref)) processFromClassDeclaration(ref, finder);
+            else if (superClassDeclarationOf(ref) != null) processFromClassDeclaration(superClassDeclarationOf(ref), finder);
             else if (useFromExpression(ref) != null) processQualified(useFromExpression(ref), finder);
             else processUnqualified(ref, finder);
         }
@@ -341,13 +370,25 @@ public final class TscriptResolveUtil {
         return null;
     }
 
-    /** The super class reference of {@code class A : B} must not see the members of A. */
-    private static boolean isSuperClassReference(TscriptReferenceExpression ref) {
-        return ref.getParent() instanceof TscriptClassDeclaration;
+    /**
+     * The class whose super class name starts with the given name ({@code B} in {@code class A : B}
+     * and in {@code class A : B.C}), else null.
+     */
+    private static @Nullable TscriptClassDeclaration superClassDeclarationOf(TscriptReferenceExpression ref) {
+        PsiElement current = ref;
+        while (current.getParent() instanceof TscriptReferenceExpression parent && parent.getQualifier() == current) {
+            current = parent;
+        }
+        return current.getParent() instanceof TscriptClassDeclaration cls && cls.getSuperClassReference() == current
+                ? cls : null;
     }
 
-    private static void processFromClassDeclaration(TscriptReferenceExpression ref, TscriptScopeProcessor processor) {
-        processUnqualified(ref.getParent(), processor);
+    /**
+     * The super class name of {@code class A : B} must not see the members of A, and, as in the
+     * compiler (and the reference implementation), only the use directives before the class.
+     */
+    private static void processFromClassDeclaration(TscriptClassDeclaration cls, TscriptScopeProcessor processor) {
+        processUnqualified(cls, processor, cls.getTextRange().getStartOffset());
     }
 
     /** Follows import segments to the imported declaration. Unresolved imports resolve to themselves. */
@@ -372,6 +413,7 @@ public final class TscriptResolveUtil {
             PsiElement qualifier = ref.getQualifier();
             if (qualifier != null) processQualified(qualifier, collector);
             else if (useFromExpression(ref) != null) processQualified(useFromExpression(ref), collector);
+            else if (superClassDeclarationOf(ref) != null) processFromClassDeclaration(superClassDeclarationOf(ref), collector);
             else processUnqualified(ref, collector);
         }
         else if (element instanceof TscriptSuperExpression) {
