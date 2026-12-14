@@ -37,6 +37,9 @@ public final class PackageRegistry {
     public static final String URL_VARIABLE = "TSCRIPT_REGISTRY";
     /** the folder of the package files in the registry */
     public static final String INDEX_FOLDER = "index";
+    /** Where people browse the packages of the default registry (its files, {@code index/<name>.json}). */
+    public static final String BROWSE_URL = "https://github.com/Leko1705/tscript-packages/tree/main/index";
+
     /**
      * the list of all packages of the registry, {@code {"colors": "1.2.0", ...}} (name to newest version
      * that is not yanked): for completions; written by {@code tscript registry names} after every merge

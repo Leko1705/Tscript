@@ -205,7 +205,10 @@ version, for the completion of the IDE; a workflow of the registry writes it aft
 
 The registry of Tscript is
 [Leko1705/tscript-packages](https://github.com/Leko1705/tscript-packages), read from
-`https://raw.githubusercontent.com/Leko1705/tscript-packages/main/`. Another one (e.g. of a course)
+`https://raw.githubusercontent.com/Leko1705/tscript-packages/main/`. All its packages can be browsed
+in [its `index` folder](https://github.com/Leko1705/tscript-packages/tree/main/index); the
+`tscript.toml` of a new project (`tscript init`, the project wizard of the IDE) points there, above
+`[dependencies]`. Another one (e.g. of a course)
 is set with `TSCRIPT_REGISTRY` (or `-Dtscript.registry=...`, or `--registry`); a directory on this
 machine works too.
 

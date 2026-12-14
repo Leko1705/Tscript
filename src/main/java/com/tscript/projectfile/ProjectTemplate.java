@@ -43,9 +43,19 @@ public final class ProjectTemplate {
                 version = "0.1.0"
                 src = "src"
 
+                # The packages this project uses. 'tscript install' (and 'tscript run') installs them
+                # into .tscript/packages; the builtin modules (e.g. threading, json) need no entry.
+                #
+                # Packages without a source come from the package registry of Tscript. All available
+                # packages, with their versions, are listed at
+                """ + "#   " + com.tscript.pkg.PackageRegistry.BROWSE_URL + "\n" + """
+                # (another registry, e.g. of a course, is set with the variable TSCRIPT_REGISTRY).
+                # The IDE completes their names and versions here.
                 [dependencies]
-                # colors = "1.2"                  a package of the registry: 'tscript install colors'
-                # mylib = { path = "../mylib" }   a project in a directory
+                # colors = "1.2"                                    a package of the registry: 'tscript install colors'
+                # geometry = { git = "https://github.com/ada/geometry", tag = "v1.0" }
+                #                                                   a git repository (or rev = "...", branch = "...")
+                # mylib = { path = "../mylib" }                     a project in a directory
 
                 [run]
                 main = "main"
