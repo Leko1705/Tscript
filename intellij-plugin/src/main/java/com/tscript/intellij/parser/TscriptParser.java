@@ -487,9 +487,10 @@ public class TscriptParser implements PsiParser {
                 PsiBuilder.Marker body = b.mark();
                 b.advanceLexer();
                 while (!eof() && !at(RBRACE)) {
-                    // a use directive in a namespace applies to the whole namespace
-                    if (at(USE) || at(FROM)) parseUseRest(b.mark());
-                    else if (!parseDefinition(true)) errorAdvance("Namespace member expected");
+                    // as in the compiler (and the reference implementation), a namespace can contain
+                    // statements besides its members: they run when the namespace is initialized (a use
+                    // directive applies to the whole namespace)
+                    if (!parseDefinition(true) && !parseStatement()) errorAdvance("Namespace member or statement expected");
                 }
                 expect(RBRACE, "'}'");
                 body.done(NAMESPACE_BODY);

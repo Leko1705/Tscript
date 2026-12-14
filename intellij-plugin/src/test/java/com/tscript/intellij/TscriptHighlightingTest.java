@@ -151,6 +151,16 @@ public class TscriptHighlightingTest extends BasePlatformTestCase {
                 "conflicts with another use directive");
     }
 
+    public void testStatementsInNamespaces() {
+        // also accepted by the compiler (its errors are reported, too)
+        assertEmpty(problems("namespace N { var a = 1; for var i in 0:3 do a += i; print(a); function f() { return a; } }\nprint(N.f());",
+                HighlightSeverity.WARNING));
+        assertEmpty(problems("namespace N { var a = 0; while a < 3 do { a += 1; if a == 2 then break; } }\nprint(N.a);",
+                HighlightSeverity.WARNING));
+        assertProblem("namespace N { return 1; }", "'return' outside of a function");
+        assertProblem("namespace N { break; }", "'break' outside of a loop");
+    }
+
     public void testUnresolvedReference() {
         assertProblem("print(unknownName);", "Can not find symbol 'unknownName'");
     }

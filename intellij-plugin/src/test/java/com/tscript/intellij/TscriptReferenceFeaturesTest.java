@@ -153,6 +153,18 @@ public class TscriptReferenceFeaturesTest extends BasePlatformTestCase {
         assertNull(resolveAtCaret("namespace S { use namespace math; } function f() { return <caret>cos(0); }"));
     }
 
+    public void testNamesInStatementsOfNamespaces() {
+        PsiElement target = resolveAtCaret("namespace N { var a = 1; for var i in 0:3 do <caret>a += i; }");
+        assertInstanceOf(target, TscriptVariable.class);
+        assertEquals("a", ((TscriptVariable) target).getName());
+        target = resolveAtCaret("namespace N { var a = 1; for var i in 0:3 do a += <caret>i; }");
+        assertTrue(((TscriptVariable) target).isLoopVariable());
+        // the loop variable is no member of the namespace
+        assertNull(resolveAtCaret("namespace N { for var i in 0:3 do print(i); } print(N.<caret>i);"));
+        target = resolveAtCaret("var g = 1; namespace N { print(<caret>g); }");
+        assertInstanceOf(target, TscriptVariable.class);
+    }
+
     public void testBuiltinNamespaces() {
         PsiElement target = resolveAtCaret("print(math.sq<caret>rt(2));");
         assertInstanceOf(target, TscriptFunctionDeclaration.class);
