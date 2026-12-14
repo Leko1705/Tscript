@@ -58,8 +58,28 @@ tasks.named<JavaExec>("run") {
 }
 // ------------------------------------------------------------------ the builtin modules (tdk)
 
-// The release (-PtscriptVersion=v1.2.0, set by the release workflow), else "dev".
-val tscriptVersion = (findProperty("tscriptVersion") as String?) ?: "dev"
+// The release (-PtscriptVersion=v1.2.0, set by the release workflow), else "dev" with the commit
+// of the checkout: "dev (b3d7e21)", "dev (b3d7e21, changed)" with uncommitted changes, plain "dev"
+// without git.
+fun git(vararg args: String): String? = try {
+    val result = providers.exec {
+        commandLine("git", *args)
+        workingDir = rootDir
+        isIgnoreExitValue = true
+    }
+    if (result.result.get().exitValue == 0) result.standardOutput.asText.get().trim() else null
+}
+catch (e: Exception) {
+    null // no git
+}
+val tscriptVersion: String = (findProperty("tscriptVersion") as String?) ?: run {
+    val commit = git("rev-parse", "--short", "HEAD")
+    when {
+        commit.isNullOrEmpty() -> "dev"
+        git("status", "--porcelain", "--untracked-files=no").isNullOrEmpty() -> "dev ($commit)"
+        else -> "dev ($commit, changed)"
+    }
+}
 
 // Packed into the runtime: the builtin modules in 'tdk/' (resources under 'tscript/tdk/', listed in
 // 'tscript/tdk/files.txt'; a runtime that is not installed uses them directly), the launch scripts

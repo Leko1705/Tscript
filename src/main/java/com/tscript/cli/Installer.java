@@ -140,7 +140,7 @@ public final class Installer {
         }
     }
 
-    /** The version of this runtime (the release it was built for, or "dev"). */
+    /** The version of this runtime: the release it was built for, or "dev" with its commit ("dev (b3d7e21)"). */
     public static String version() {
         try (var in = Installer.class.getClassLoader().getResourceAsStream("tscript/version.txt")) {
             return in == null ? "dev" : new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
