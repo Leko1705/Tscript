@@ -130,6 +130,9 @@ public abstract class Symbol implements Cloneable {
 
         public final boolean isNamespace;
 
+        /** Whether the class declares a super class (also before {@link #superClass} is resolved). */
+        public boolean declaresSuperClass;
+
         public ClassSymbol(String name, Set<Modifier> modifiers, Scope owner, int addr, int classIndex, boolean isNamespace, Location location) {
             super(Kind.CLASS, name, modifiers, owner, addr, location);
             this.subScope = new Scope.ClassScope(owner, this);

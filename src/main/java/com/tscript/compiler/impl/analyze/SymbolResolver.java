@@ -84,6 +84,7 @@ public class SymbolResolver {
         public Void visitClass(TCClassTree node, Scope scope) {
             Set<Modifier> modifiers = getModifiers(node, scope);
             node.sym = new ClassSymbol(node.name, modifiers, scope, index(modifiers), classIndex++, false, node.location);
+            node.sym.declaresSuperClass = node.superName != null && !node.superName.isEmpty();
             putIfAbsent(node, scope, node.sym);
             int prevNextAddress = nextAddress;
             int prevStaticAddress = staticAddress;

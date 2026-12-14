@@ -18,8 +18,10 @@ import java.util.TreeSet;
  * time (a namespace of the program or a builtin namespace).
  * <p>
  * Reports a name that is imported into a scope that declares the same name, a name imported twice
- * into a scope from different paths, and (on the top level) a name of a builtin. The names
- * themselves are resolved by the {@link UsageApplier}.
+ * into a scope for different entities (the same entity on different paths is tolerated, as in the
+ * reference implementation), and (on the top level) a name of a builtin. The names themselves are
+ * resolved by the {@link UsageApplier}, super class names that are imported names by the
+ * {@link HierarchyResolver} (which runs after this class).
  * <p>
  * A directive on the top level of a module or in a namespace is marked
  * ({@link TCUseTree#moduleLevel}): where its names are used in code that may run before it, the
@@ -35,10 +37,38 @@ public class UseResolver {
     /**
      * The result of following a path statically: a symbol, a builtin, or a value whose members are
      * not known at compile time ({@code imported} if it belongs to an imported module).
+     * @param path the path with the names imported by use directives replaced by their paths (its
+     *             root is a declared name or a builtin)
+     * @param root the symbol of the root of the path, null if it is a builtin or was not found
      */
-    private record Target(Symbol sym, String builtin, boolean imported) {
-        static final Target VALUE = new Target(null, null, false);
-        static final Target IMPORTED = new Target(null, null, true);
+    record Target(Symbol sym, String builtin, boolean imported, List<String> path, Symbol root) {
+
+        /** A member of this target. */
+        Target member(Symbol memberSym, boolean memberImported, String name) {
+            List<String> memberPath = new ArrayList<>(path);
+            memberPath.add(name);
+            return new Target(memberSym, null, memberImported, List.copyOf(memberPath), root);
+        }
+
+        /** Whether both targets are known to be the same entity. */
+        boolean sameEntity(Target other) {
+            if (sym != null || other.sym != null) return sym == other.sym;
+            if (builtin != null || other.builtin != null) return java.util.Objects.equals(builtin, other.builtin);
+            // a member that is only known at runtime: the same if it is reached on the same path
+            // from the same root
+            boolean sameRoot = root != null ? root == other.root
+                    : other.root == null && Builtins.indexOf(path.get(0)) != -1;
+            return sameRoot && path.equals(other.path);
+        }
+    }
+
+    /**
+     * The target of an alias: its path followed through the namespaces and classes known at compile
+     * time, the names imported by use directives replaced by their paths. Used for super class names
+     * that are imported by use directives.
+     */
+    static Target targetOf(AliasSymbol alias, Location location) {
+        return new Resolver().follow(alias.path, alias.scope, alias.order, location, false);
     }
 
     private static class Resolver extends TCTreeScanner<Scope, Void> {
@@ -165,8 +195,12 @@ public class UseResolver {
             }
             AliasSymbol existing = scope.aliases.get(name);
             if (existing != null) {
-                // the same entity imported twice is tolerated (as in the reference implementation)
+                // the same entity imported twice is tolerated (as in the reference implementation),
+                // also if it is reached on different paths (e.g. 'use A.B; use A.B.x; use B.x;')
                 if (existing.path.equals(path)) return;
+                Target previous = follow(existing.path, existing.scope, existing.order, node.location, false);
+                Target current = follow(path, scope, directiveOrder, node.location, false);
+                if (previous.sameEntity(current)) return;
                 throw Errors.useConflictsWithUse(name, node.location);
             }
             if (!self && scope.kind == Scope.Kind.GLOBAL && Builtins.indexOf(name) != -1)
@@ -208,19 +242,23 @@ public class UseResolver {
                 if (target.sym instanceof Symbol.ClassSymbol cls) {
                     Symbol sym = cls.subScope.symbols.get(member);
                     if (sym == null) {
-                        // inherited static members are looked up at runtime
-                        if (!cls.isNamespace && cls.superClass != null) return Target.VALUE;
+                        // inherited static members are looked up at runtime (the super classes are
+                        // not resolved yet: they may be names imported by use directives)
+                        if (!cls.isNamespace && cls.declaresSuperClass) {
+                            target = target.member(null, false, member);
+                            continue;
+                        }
                         throw Errors.noSuchMemberFound(location, String.join(".", path.subList(0, i)), member);
                     }
                     if (sym.isPrivate() && !isInside(scope, cls.subScope))
                         throw Errors.memberIsNotVisible(location, Modifier.PRIVATE, member);
-                    target = new Target(sym, null, false);
+                    target = target.member(sym, false, member);
                 }
                 else if (target.sym != null && target.sym.kind == Symbol.Kind.IMPORTED || target.imported) {
-                    target = Target.IMPORTED;
+                    target = target.member(null, true, member);
                 }
                 else {
-                    target = Target.VALUE;
+                    target = target.member(null, false, member);
                 }
             }
             return target;
@@ -232,11 +270,11 @@ public class UseResolver {
                 if (alias != null && visibleForRoot(alias, s, scope, directiveOrder))
                     return follow(alias.path, alias.scope, alias.order, location, strict);
                 Symbol sym = s.symbols.get(name);
-                if (sym != null) return new Target(sym, null, false);
+                if (sym != null) return new Target(sym, null, false, List.of(name), sym);
             }
-            if (Builtins.indexOf(name) != -1) return new Target(null, name, false);
+            if (Builtins.indexOf(name) != -1) return new Target(null, name, false, List.of(name), null);
             if (strict) throw Errors.canNotFindSymbol(name, location);
-            return Target.VALUE;
+            return new Target(null, null, false, List.of(name), null);
         }
 
     }

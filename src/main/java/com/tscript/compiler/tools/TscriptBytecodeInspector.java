@@ -48,8 +48,9 @@ public class TscriptBytecodeInspector implements Compiler {
         ScopeChecker.check(tree);
         TypeChecker.check(tree);
         SymbolResolver.resolve(tree);
-        HierarchyResolver.resolve(tree, new DottetClassNameFormatter());
+        // super class names may be names imported by use directives
         UseResolver.resolve(tree);
+        HierarchyResolver.resolve(tree, new DottetClassNameFormatter());
         UsageApplier.apply(tree);
     }
 

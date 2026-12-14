@@ -93,7 +93,8 @@ public class GenUtils {
                     "super type must be either a known class or an import");
 
         List<Instruction> instructions = new ArrayList<>();
-        Iterator<String> itr = node.superName.iterator();
+        // the path of the super class: the name, or the path of the use directive that imported it
+        Iterator<String> itr = (node.superPath != null ? node.superPath : node.superName).iterator();
         itr.next();
 
         instructions.add(new LoadGlobal(node.sym.superClass.address));

@@ -117,6 +117,51 @@ public class UseDirectiveTest {
     }
 
     @Test
+    public void theSameEntityOnDifferentPathsIsTolerated() throws IOException {
+        String ab = "namespace A { namespace B { var x = 1; } } ";
+        assertOutput(ab + "use A.B; use A.B.x; use B.x; print(x);", "1");
+        assertOutput(ab + "use A.B as C; use C.x; from A.B use x; print(x);", "1");
+        assertOutput(ab + "function f() { use A.B; use namespace B; use A.B.x; return x; } print(f());", "1");
+        assertOutput("function f() { use math as m; use m.sqrt; use math.sqrt; return sqrt(4); } print(f());", "2");
+        assertOutput("class C { public: static var s = 1; } use C as K; use K.s; use C.s; print(s);", "1");
+        // different entities still conflict
+        assertCompileError(ab + "namespace D { var x = 2; } use A.B.x; use D.x;", "conflicts with another use directive");
+        assertCompileError("var o = 1; var p = 1; use o as y; use p as y;", "conflicts with another use directive");
+    }
+
+    @Test
+    public void superClassesCanBeImportedByUseDirectives() throws IOException {
+        String n = "namespace N { class C { public: function f() { return 1; } } } ";
+        assertOutput(n + "use N.C; class D : C {} print(D().f());", "1");
+        assertOutput(n + "use N.C as Base; class D : Base { public: constructor() : super() {} } print(D().f());", "1");
+        assertOutput(n + "use namespace N; class D : C {} print(D().f());", "1");
+        assertOutput(n + "use N; class D : N.C {} print(D().f());", "1");
+        assertOutput("namespace N { namespace M { class C { public: function f() { return 3; } } } } "
+                + "use N.M; class D : M.C {} print(D().f());", "3");
+        assertOutput(n + "namespace S { use N.C; class D : C {} } print(S.D().f());", "1");
+        assertOutput(n + "function g() { use N.C; class D : C {} return D().f(); } print(g());", "1");
+        // the imported name hides a class of an enclosing scope
+        assertOutput("class C { public: function f() { return 0; } } " + n
+                + "function g() { use N.C; class D : C {} return D().f(); } print(g()); class E : C {} print(E().f());", "1\n0");
+        // a member of the super class is inherited
+        assertOutput(n + "use N.C; class D : C { public: function g() { return f() + 1; } } print(D().g());", "2");
+        // as in the reference implementation, only directives before the class count
+        assertCompileError(n + "class D : C {} use N.C;", "can not find class 'C'");
+        assertCompileError("namespace N { var v = 1; } use N.v; class D : v {}", "can not find class 'v'");
+        assertCompileError("namespace N { namespace M { var v = 1; } } use N.M; class D : M.v {}", "can not find class 'M.v'");
+    }
+
+    @Test
+    public void superClassesOfImportedModulesCanBeImportedByUseDirectives() throws IOException {
+        String lib = "class Base { public: function f() { return 5; } } namespace N { class C { public: function f() { return 6; } } }";
+        Assertions.assertEquals("5\n6\n6\nexit code: 0\n", TestProjects.run(Map.of(
+                "lib.tscript", lib,
+                "main.tscript", "import lib; use lib.Base; class D : Base {} print(D().f()); "
+                        + "use lib.N; class E : N.C {} print(E().f()); "
+                        + "from lib use N.C as K; class F : K {} print(F().f());")));
+    }
+
+    @Test
     public void importedNamesAreAliases() throws IOException {
         assertOutput("var n = 5; use n as m; n = 6; print(m); m = 7; print(n);", "6\n7");
         assertOutput("namespace N { var v = 1; } use N.v; v = 3; print(N.v); N.v += 1; print(v); v += 2; print(N.v);", "3\n4\n6");
