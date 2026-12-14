@@ -29,7 +29,22 @@ edit it: `.github/workflows/names.yml` writes it (`tscript registry names`) afte
 
 ## Maintaining the registry
 
-- Protect the branch `main`: changes only by pull requests, with the check `check` required.
-- Set the repository variable `AUTO_MERGE` to `true` to merge pull requests that pass the check
-  without review; until then a maintainer reviews and merges them. Reviewing at least the first
-  version of a package with natives (`"natives": true`) is recommended: it is Java code.
+- **Ruleset of `main`** (Settings, Rules): target the default branch; restrict deletions, block
+  force pushes, require a pull request (0 approvals for automatic merges), and require the status
+  check `check` (it can be added once it has run). Bypass: only deploy keys (see below).
+- **Deploy key for `names.json`**: the workflow `names` pushes `names.json` to `main` after every
+  merge. Make a key pair (`ssh-keygen -t ed25519 -N "" -f names_key`), add `names_key.pub` under
+  Deploy keys with write access, add the private key `names_key` as the Actions secret
+  `NAMES_DEPLOY_KEY`, add *Deploy keys* to the bypass list of the ruleset, and delete both files.
+- **Automatic merges**: the repository variable `AUTO_MERGE` (Settings, Secrets and variables,
+  Actions, Variables):
+  - not set: a maintainer reviews and merges every pull request;
+  - `versions`: new versions and yanks of packages that are in the registry already are merged when
+    the check passes; new packages, changed owners and natives (Java code) that a package did not
+    have before wait for a maintainer;
+  - `true`: every pull request that passes the check is merged.
+
+  The check proves that a version is what its entry says (owners, hash, name, layout) and that
+  published versions never change, but not that its code is harmless: Tscript code can use files,
+  programs and the network, and natives are Java code. Review new packages; a package that turns out
+  to be malicious is yanked (`"yanked": true`) and no longer installed.

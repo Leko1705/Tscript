@@ -1,5 +1,10 @@
 # Checks every pull request of the registry with 'tscript registry check' (see hotwo/packages.md
-# of Tscript) and, if the repository variable AUTO_MERGE is "true", merges it when the checks pass.
+# of Tscript) and merges it when the checks pass, as the repository variable AUTO_MERGE says:
+#   (not set)   never: a maintainer reviews and merges every pull request
+#   versions    only new versions (or yanks) of packages that are in the registry already, with
+#               the same owners, and without natives (Java code) if no earlier version had them;
+#               new packages, new owners and new natives wait for a maintainer
+#   true        every pull request that passes the check
 #
 # It runs on pull_request_target, so that pull requests of forks can be merged. The pull request is
 # only read as data (index/*.json): none of its code is run, the check is the released tscript.
@@ -56,5 +61,22 @@ jobs:
         run: ~/.tscript/bin/tscript registry check --base base --head head --author "$AUTHOR"
 
       - name: Merge
-        if: vars.AUTO_MERGE == 'true'
-        run: gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash
+        if: vars.AUTO_MERGE == 'true' || vars.AUTO_MERGE == 'versions'
+        env:
+          MODE: ${{ vars.AUTO_MERGE }}
+        run: |
+          if [ "$MODE" = versions ]; then
+            for file in $(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename'); do
+              if [ ! -f "base/$file" ]; then
+                echo "$file is a new package: a maintainer reviews it"; exit 0
+              fi
+              if [ "$(jq -c '.owners | sort' "base/$file")" != "$(jq -c '.owners | sort' "head/$file")" ]; then
+                echo "$file changes its owners: a maintainer reviews it"; exit 0
+              fi
+              if [ "$(jq '[.versions[] | .natives == true] | any' "base/$file")" = false ] \
+                  && [ "$(jq '[.versions[] | .natives == true] | any' "head/$file")" = true ]; then
+                echo "$file brings natives (Java code) for the first time: a maintainer reviews it"; exit 0
+              fi
+            done
+          fi
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash

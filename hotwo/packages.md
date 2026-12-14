@@ -252,6 +252,12 @@ Anyone can read the registry, but only pull requests change it. Its workflow run
 - the archive of every new version matches its SHA-256, is that package and version, has the
   dependencies and natives of the entry, and keeps its modules in `src/<name>/`.
 
+Pull requests that pass are merged by a maintainer, or automatically, as the variable `AUTO_MERGE`
+of the registry repository says: `versions` merges new versions of packages that are in the registry
+already (same owners, no new natives) and leaves new packages for review; `true` merges everything
+that passes. The check proves what a package is, not that its code is harmless, so new packages are
+reviewed; a malicious one is yanked.
+
 The template of the registry repository, with this workflow, is in
 [`distribution/registry`](../distribution/registry).
 

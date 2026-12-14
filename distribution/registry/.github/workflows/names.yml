@@ -1,5 +1,9 @@
 # Writes names.json (all packages with their newest versions, for the completions of the IDE)
 # after every change of index/ on main, with 'tscript registry names'.
+#
+# main only takes pull requests (the ruleset of the repository), so the commit is pushed with a
+# deploy key that the ruleset lets bypass: the secret NAMES_DEPLOY_KEY holds its private key (see
+# README.md). A push with a deploy key starts workflows again, but names.json is not in index/.
 name: names
 
 on:
@@ -19,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ssh-key: ${{ secrets.NAMES_DEPLOY_KEY }}
 
       - name: Install Tscript
         run: curl -fsSL https://github.com/Leko1705/Tscript/releases/latest/download/install.sh | sh -s -- --no-modify-path
