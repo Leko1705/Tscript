@@ -6,6 +6,8 @@ import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiElementVisitor;
 import com.intellij.psi.PsiReference;
+import com.tscript.intellij.project.TscriptAddDependencyFix;
+import com.tscript.intellij.project.TscriptProjectDependencies;
 import com.tscript.intellij.psi.*;
 import com.tscript.intellij.resolve.TscriptBuiltins;
 import org.jetbrains.annotations.NotNull;
@@ -67,6 +69,22 @@ public class TscriptUnresolvedReferenceInspection extends LocalInspectionTool {
             if (previous == null || previous.resolve() == null) return;
         }
         String message = index == 0 ? "Can not find module '" + segment.getName() + "'" : "Can not find '" + segment.getName() + "'";
+        // a package of the registry: the quick fix adds it to tscript.toml and installs it
+        TscriptProjectDependencies dependencies = index == 0 ? TscriptProjectDependencies.of(holder.getFile()) : null;
+        TscriptProjectDependencies.Dependency dependency = dependencies == null ? null : dependencies.fromRegistry(segment.getName());
+        if (dependencies != null && dependencies.installed().contains(segment.getName())
+                && com.tscript.library.TscriptLibraries.home() != null) {
+            message += " (a dependency of " + com.tscript.projectfile.ProjectFile.FILE_NAME + " that is not installed)";
+            holder.registerProblem(segment, message, ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
+                    new com.tscript.intellij.project.TscriptInstallPackagesFix(dependencies.projectFile()));
+            return;
+        }
+        if (dependency != null) {
+            message += " (the registry has the package '" + segment.getName() + "')";
+            holder.registerProblem(segment, message, ProblemHighlightType.LIKE_UNKNOWN_SYMBOL,
+                    new TscriptAddDependencyFix(dependencies.projectFile(), dependency));
+            return;
+        }
         holder.registerProblem(segment, message, ProblemHighlightType.LIKE_UNKNOWN_SYMBOL);
     }
 }

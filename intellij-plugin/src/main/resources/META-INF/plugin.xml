@@ -99,6 +99,10 @@
         <localInspection language="Tscript" shortName="TscriptMissingModule" displayName="File name is no module name"
                          groupName="Tscript" enabledByDefault="true" level="WARNING"
                          implementationClass="com.tscript.intellij.inspections.TscriptMissingModuleInspection"/>
+        <localInspection language="Tscript" shortName="TscriptUndeclaredDependency"
+                         displayName="Imported package is not declared in tscript.toml"
+                         groupName="Tscript" enabledByDefault="true" level="WARNING"
+                         implementationClass="com.tscript.intellij.inspections.TscriptUndeclaredDependencyInspection"/>
 
         <defaultLiveTemplates file="/liveTemplates/Tscript.xml"/>
         <liveTemplateContext contextId="Tscript" implementation="com.tscript.intellij.actions.TscriptLiveTemplateContext"/>

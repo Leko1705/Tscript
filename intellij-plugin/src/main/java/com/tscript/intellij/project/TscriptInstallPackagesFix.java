@@ -32,7 +32,7 @@ import java.util.Set;
  * packages of the project as {@code tscript install} does, in the background, into
  * {@code <project>/.tscript/packages}, and writes its {@code tscript.lock}.
  */
-public class TscriptInstallPackagesFix implements IntentionAction {
+public class TscriptInstallPackagesFix implements IntentionAction, com.intellij.codeInspection.LocalQuickFix {
 
     private final Path projectFile;
 
@@ -43,6 +43,24 @@ public class TscriptInstallPackagesFix implements IntentionAction {
     @Override
     public @NotNull String getText() {
         return "Install the packages of the project (tscript install)";
+    }
+
+    @Override
+    public @NotNull String getName() {
+        return getText();
+    }
+
+    @Override
+    public void applyFix(@NotNull Project project, @NotNull com.intellij.codeInspection.ProblemDescriptor descriptor) {
+        FileDocumentManager.getInstance().saveAllDocuments();
+        install(project, projectFile);
+    }
+
+    @Override
+    public @NotNull com.intellij.codeInsight.intention.preview.IntentionPreviewInfo generatePreview(
+            @NotNull Project project, @NotNull com.intellij.codeInspection.ProblemDescriptor previewDescriptor) {
+        return new com.intellij.codeInsight.intention.preview.IntentionPreviewInfo.Html(
+                "Installs the packages of the project into .tscript/packages (tscript install).");
     }
 
     @Override

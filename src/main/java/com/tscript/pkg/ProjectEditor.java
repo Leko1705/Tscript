@@ -34,7 +34,8 @@ public final class ProjectEditor {
         Files.writeString(projectFile, changed);
     }
 
-    static String setDependency(String text, String name, String value) {
+    /** {@link #setDependency(Path, String, String)} for the text of a project file. */
+    public static String setDependency(String text, String name, String value) {
         String newline = text.contains("\r\n") ? "\r\n" : "\n";
         List<String> lines = new ArrayList<>(List.of(text.split("\r?\n", -1)));
         boolean endsWithNewline = text.endsWith("\n");

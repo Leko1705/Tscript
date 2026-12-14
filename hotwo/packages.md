@@ -269,5 +269,12 @@ after 30 minutes) and works on in the meantime and without network.
 - **Warnings**: a dependency that is not installed (or not in a matching version), with the quick fix
   *Install the packages of the project (tscript install)* (Alt+Enter), and a weak warning when the
   registry has a newer version than the requirement allows.
+- **Imports**: `import shapes;` that is not found, but is a package of the registry, has the quick fix
+  *Add 'shapes = "2.1"' to tscript.toml and install it*. An import of a dependency of
+  `tscript.toml` that is not installed has the quick fix *Install the packages of the project*.
+- **Undeclared packages** (warning): an import of a package that `tscript install` installed (e.g.
+  globally with `-g`), but that `[dependencies]` does not name. It works on this machine, but not on
+  another one. The quick fix adds it with its installed version (or its git repository or url) and
+  installs it. Builtin modules, packages copied by hand and `TSCRIPT_PATH` are not reported.
 - `.tscript/packages` is a library of the project (*Tscript Packages*): imports of its packages
   resolve, complete and navigate, and the folder is excluded from the project's own files.
