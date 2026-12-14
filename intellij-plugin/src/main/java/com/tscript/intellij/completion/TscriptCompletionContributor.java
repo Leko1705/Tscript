@@ -95,6 +95,11 @@ public class TscriptCompletionContributor extends CompletionContributor {
             }
             if (!dumb) addDeclarations(TscriptResolveUtil.collectVariants(ref), result);
             if (ref.getParent() instanceof TscriptArgumentList) completeNamedArguments(position, result);
+            if (ref.getParent() instanceof TscriptUseItem item) {
+                // 'use <caret>', 'use a, <caret>', 'from x use <caret>': a name or 'namespace'
+                if (!item.isNamespace()) addKeywordList(List.of("namespace"), result, 1);
+                return;
+            }
             addKeywords(position, ref, result);
             return;
         }
