@@ -2,7 +2,8 @@
 # Runs the Tscript runtime of this installation, e.g.: tscript run my-project
 #
 # The installation is the directory above this script (symbolic links to the script are
-# followed). Java: the one bundled with the installation (runtime/java), else JAVA_HOME, else
+# followed). Java: the one bundled with the installation (runtime/java), else the one that
+# installed it (runtime/java-home.txt, written by 'tscript self install'), else JAVA_HOME, else
 # java of the PATH. TSCRIPT_OPTS: further JVM options. The Tscript home (library roots) is the
 # installation, unless TSCRIPT_HOME is set.
 SCRIPT="$0"
@@ -15,8 +16,15 @@ while [ -h "$SCRIPT" ]; do
 done
 INSTALLATION=$(cd "$(dirname "$SCRIPT")/.." && pwd)
 
+JAVA_HOME_FILE="$INSTALLATION/runtime/java-home.txt"
+INSTALLED_JAVA=""
+if [ -f "$JAVA_HOME_FILE" ]; then
+    INSTALLED_JAVA="$(head -n 1 "$JAVA_HOME_FILE")/bin/java"
+fi
 if [ -x "$INSTALLATION/runtime/java/bin/java" ]; then
     JAVA="$INSTALLATION/runtime/java/bin/java"
+elif [ -n "$INSTALLED_JAVA" ] && [ -x "$INSTALLED_JAVA" ]; then
+    JAVA="$INSTALLED_JAVA"
 elif [ -n "${JAVA_HOME:-}" ]; then
     JAVA="$JAVA_HOME/bin/java"
 else

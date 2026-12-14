@@ -49,7 +49,11 @@ tasks.jar {
     }
 }
 
+// the Java of the toolchain (21), not the one that runs Gradle
+val java21 = javaToolchains.launcherFor(java.toolchain)
+
 tasks.named<JavaExec>("run") {
+    javaLauncher.set(java21)
     standardInput = System.`in`
 }
 // ------------------------------------------------------------------ the builtin modules (tdk)
@@ -112,6 +116,8 @@ tasks.register<JavaExec>("installTscript") {
     description = "Installs the runtime and the builtin modules (tdk/) into the Tscript home (default ~/.tscript)" +
         " and puts 'tscript' on the PATH (not with -PnoModifyPath)."
     dependsOn(tscriptJar)
+    // the installation runs with this Java (runtime/java-home.txt), see Installer
+    javaLauncher.set(java21)
     classpath = files(tscriptJar)
     mainClass.set(application.mainClass.get())
     val home = providers.gradleProperty("tscriptHome")
@@ -152,9 +158,10 @@ val tscriptRuntimeImage by tasks.registering(Exec::class) {
     val output = layout.buildDirectory.dir("distribution/java")
     outputs.dir(output)
     inputs.property("modules", runtimeModules)
-    val jlink = File(System.getProperty("java.home"), "bin/jlink" + if (isWindows) ".exe" else "")
+    // the jlink of the toolchain (Java 21): the runtime it builds runs the jar
+    val jlink = java21.map { it.metadata.installationPath.file("bin/jlink" + if (isWindows) ".exe" else "").asFile }
     doFirst { delete(output) }
-    commandLine(jlink.absolutePath, "--add-modules", runtimeModules.joinToString(","),
+    commandLine(jlink.get().absolutePath, "--add-modules", runtimeModules.joinToString(","),
         "--strip-debug", "--no-header-files", "--no-man-pages", "--compress=zip-6",
         "--output", output.get().asFile.absolutePath)
 }
