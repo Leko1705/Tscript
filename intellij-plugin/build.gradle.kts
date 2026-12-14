@@ -87,3 +87,8 @@ tasks {
         useJUnitPlatform()
     }
 }
+
+// the sources are UTF-8, whatever the encoding of the system
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
+}

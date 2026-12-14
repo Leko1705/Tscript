@@ -8,6 +8,14 @@ plugins {
 group = "com.tscript"
 version = "1.0-SNAPSHOT"
 
+// Java 21 (e.g. switch patterns), whichever JDK runs Gradle: Gradle uses an installed JDK 21,
+// or downloads one (see settings.gradle.kts)
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
 repositories {
     mavenCentral()
 }
@@ -41,13 +49,37 @@ tasks.jar {
     }
 }
 
+// the Java of the toolchain (21), not the one that runs Gradle
+val java21 = javaToolchains.launcherFor(java.toolchain)
+
 tasks.named<JavaExec>("run") {
+    javaLauncher.set(java21)
     standardInput = System.`in`
 }
 // ------------------------------------------------------------------ the builtin modules (tdk)
 
-// The release (-PtscriptVersion=v1.2.0, set by the release workflow), else "dev".
-val tscriptVersion = (findProperty("tscriptVersion") as String?) ?: "dev"
+// The release (-PtscriptVersion=v1.2.0, set by the release workflow), else "dev" with the commit
+// of the checkout: "dev (b3d7e21)", "dev (b3d7e21, changed)" with uncommitted changes, plain "dev"
+// without git.
+fun git(vararg args: String): String? = try {
+    val result = providers.exec {
+        commandLine("git", *args)
+        workingDir = rootDir
+        isIgnoreExitValue = true
+    }
+    if (result.result.get().exitValue == 0) result.standardOutput.asText.get().trim() else null
+}
+catch (e: Exception) {
+    null // no git
+}
+val tscriptVersion: String = (findProperty("tscriptVersion") as String?) ?: run {
+    val commit = git("rev-parse", "--short", "HEAD")
+    when {
+        commit.isNullOrEmpty() -> "dev"
+        git("status", "--porcelain", "--untracked-files=no").isNullOrEmpty() -> "dev ($commit)"
+        else -> "dev ($commit, changed)"
+    }
+}
 
 // Packed into the runtime: the builtin modules in 'tdk/' (resources under 'tscript/tdk/', listed in
 // 'tscript/tdk/files.txt'; a runtime that is not installed uses them directly), the launch scripts
@@ -104,6 +136,8 @@ tasks.register<JavaExec>("installTscript") {
     description = "Installs the runtime and the builtin modules (tdk/) into the Tscript home (default ~/.tscript)" +
         " and puts 'tscript' on the PATH (not with -PnoModifyPath)."
     dependsOn(tscriptJar)
+    // the installation runs with this Java (runtime/java-home.txt), see Installer
+    javaLauncher.set(java21)
     classpath = files(tscriptJar)
     mainClass.set(application.mainClass.get())
     val home = providers.gradleProperty("tscriptHome")
@@ -144,9 +178,10 @@ val tscriptRuntimeImage by tasks.registering(Exec::class) {
     val output = layout.buildDirectory.dir("distribution/java")
     outputs.dir(output)
     inputs.property("modules", runtimeModules)
-    val jlink = File(System.getProperty("java.home"), "bin/jlink" + if (isWindows) ".exe" else "")
+    // the jlink of the toolchain (Java 21): the runtime it builds runs the jar
+    val jlink = java21.map { it.metadata.installationPath.file("bin/jlink" + if (isWindows) ".exe" else "").asFile }
     doFirst { delete(output) }
-    commandLine(jlink.absolutePath, "--add-modules", runtimeModules.joinToString(","),
+    commandLine(jlink.get().absolutePath, "--add-modules", runtimeModules.joinToString(","),
         "--strip-debug", "--no-header-files", "--no-man-pages", "--compress=zip-6",
         "--output", output.get().asFile.absolutePath)
 }
@@ -208,4 +243,9 @@ tasks.register("tscriptChecksum") {
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
         File(archive.path + ".sha256").writeText("$hash  $name\n")
     }
+}
+
+// the sources are UTF-8, whatever the encoding of the system
+tasks.withType<JavaCompile>().configureEach {
+    options.encoding = "UTF-8"
 }

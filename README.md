@@ -54,7 +54,8 @@ tscript
 
 This installs Tscript into `~/.tscript` and puts `tscript` on the `PATH` (see
 [installing Tscript](hotwo/installing.md)). From a checkout of this repository,
-`./gradlew installTscript` installs the current sources instead (using the Java of the build) and
+`./gradlew installTscript` installs the current sources instead (with Java 21, which Gradle finds or
+downloads, whichever Java runs Gradle) and
 puts `tscript` on the `PATH` like the install scripts (`-PnoModifyPath` to leave it alone).
 
 #### From Java Code:

@@ -176,12 +176,14 @@ $TSCRIPT_HOME/                 ~/.tscript, or --home <dir>
   bin/tscript, tscript.bat     launch scripts: add bin/ to the PATH, then run 'tscript run' in a project
   runtime/tscript.jar          the runtime with its dependencies
   runtime/java/                the bundled Java runtime (release archives only)
+  runtime/java-home.txt        else: the Java that installed it (Java 21 with ./gradlew installTscript)
   lib/                         = tdk/, replaced on every installation (lib/VERSION: its version)
   packages/                    installed packages, never changed by an installation
 ```
 
-The launch scripts use the bundled Java runtime if there is one, else `JAVA_HOME` if it is set
-(else `java` of the `PATH`), and `TSCRIPT_OPTS`
+The launch scripts use the bundled Java runtime if there is one, else the Java that installed
+the runtime (`runtime/java-home.txt`, if it still exists), else `JAVA_HOME` if it is set (else
+`java` of the `PATH`); the runtime needs Java 21. They pass `TSCRIPT_OPTS`
 for further JVM options. They pass their installation as `tscript.home` unless `TSCRIPT_HOME`
 is set.
 
