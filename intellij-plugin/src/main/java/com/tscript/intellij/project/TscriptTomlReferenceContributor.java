@@ -17,6 +17,7 @@ import com.tscript.intellij.lang.TscriptIcons;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.toml.lang.psi.TomlKey;
+import org.toml.lang.psi.TomlKeySegment;
 import org.toml.lang.psi.TomlKeyValue;
 import org.toml.lang.psi.TomlLiteral;
 import org.toml.lang.psi.TomlTable;
@@ -25,7 +26,8 @@ import org.toml.lang.psi.TomlTable;
  * References in a {@code tscript.toml}: {@code main} of [run] refers to the module it runs
  * (navigation, completion, and renaming the module updates it); the paths ({@code src},
  * {@code natives}, {@code path} of a dependency, {@code out}, {@code inspection}, {@code roots})
- * refer to their files and directories, relative to the project file.
+ * refer to their files and directories, relative to the project file; the name of a dependency
+ * ({@code easel = "0.1"}, {@code [dependencies.easel]}) refers to its module, once it is installed.
  */
 public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
 
@@ -42,6 +44,28 @@ public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
                 return pathReferences(element, range);
             }
         });
+        registrar.registerReferenceProvider(PlatformPatterns.psiElement(TomlKeySegment.class), new PsiReferenceProvider() {
+            @Override
+            public PsiReference @NotNull [] getReferencesByElement(@NotNull PsiElement element, @NotNull ProcessingContext context) {
+                if (!isDependencyName(element)) return PsiReference.EMPTY_ARRAY;
+                return new PsiReference[]{new DependencyReference((TomlKeySegment) element)};
+            }
+        });
+    }
+
+    /** Whether the element is the name of a dependency: {@code easel} of {@code easel = "0.1"} in [dependencies] or of [dependencies.easel]. */
+    static boolean isDependencyName(@NotNull PsiElement element) {
+        if (!(element instanceof TomlKeySegment segment) || !(segment.getParent() instanceof TomlKey key)) return false;
+        PsiFile file = element.getContainingFile();
+        if (file == null || !TscriptProjectFiles.FILE_NAME.equals(file.getName())) return false;
+        java.util.List<TomlKeySegment> segments = key.getSegments();
+        if (key.getParent() instanceof TomlKeyValue keyValue) {
+            // easel = "0.1" in [dependencies]
+            return segments.size() == 1 && keyValue.getParent() instanceof TomlTable table && "dependencies".equals(header(table));
+        }
+        // [dependencies.easel]
+        return key.getParent() instanceof org.toml.lang.psi.TomlTableHeader && segments.size() == 2 && segments.get(1) == segment
+                && "dependencies".equals(segments.get(0).getName());
     }
 
     /** Whether the element is the value of {@code main} of [run] in a {@code tscript.toml}. */
@@ -123,6 +147,37 @@ public class TscriptTomlReferenceContributor extends PsiReferenceContributor {
         char quote = text.charAt(0);
         if ((quote != '"' && quote != '\'') || text.charAt(text.length() - 1) != quote) return null;
         return new TextRange(1, text.length() - 1);
+    }
+
+    /** The name of a dependency: the module of the package ({@code __init__.tscript}), preferably the one installed into the project. */
+    static final class DependencyReference extends PsiReferenceBase<TomlKeySegment> {
+
+        DependencyReference(@NotNull TomlKeySegment element) {
+            super(element, new TextRange(0, element.getTextLength()), true);
+        }
+
+        @Override
+        public @Nullable PsiElement resolve() {
+            String name = myElement.getName();
+            if (name == null || name.isEmpty()) return null;
+            java.util.List<PsiElement> modules = TscriptModuleIndex.findModules(myElement.getProject(), name);
+            if (modules.isEmpty()) return null;
+            com.intellij.openapi.vfs.VirtualFile toml = myElement.getContainingFile().getOriginalFile().getVirtualFile();
+            com.intellij.openapi.vfs.VirtualFile packages = toml == null ? null : com.tscript.intellij.tdk.TscriptLibraryRoots.projectPackages(toml);
+            if (packages != null) {
+                for (PsiElement module : modules) {
+                    var file = module.getContainingFile() == null ? null : module.getContainingFile().getVirtualFile();
+                    if (file != null && com.intellij.openapi.vfs.VfsUtilCore.isAncestor(packages, file, true)) return module;
+                }
+            }
+            return modules.get(0);
+        }
+
+        /** Renaming the package's module does not rename the dependency: its name is the package's. */
+        @Override
+        public PsiElement handleElementRename(@NotNull String newElementName) {
+            return myElement;
+        }
     }
 
     static final class ModuleReference extends PsiReferenceBase<PsiElement> {
