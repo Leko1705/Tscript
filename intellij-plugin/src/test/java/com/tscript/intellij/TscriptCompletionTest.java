@@ -122,4 +122,75 @@ public class TscriptCompletionTest extends BasePlatformTestCase {
         myFixture.completeBasic();
         myFixture.checkResult("function compute(a) {}\ncompute(<caret>)");
     }
+
+    // ---------------------------------------------------------------- keywords of control statements
+
+    private static final List<String> STATEMENT_ONLY = List.of("var", "if", "while", "return", "class");
+
+    private void assertOnlyFollowKeyword(String keyword, String text) {
+        List<String> variants = complete(text);
+        assertContainsElements(variants, keyword);
+        assertDoesntContain(variants, STATEMENT_ONLY);
+        // the same inside a function body
+        variants = complete("function f(x) {\n" + text + "\n}");
+        assertContainsElements(variants, keyword);
+        assertDoesntContain(variants, STATEMENT_ONLY);
+    }
+
+    public void testThenAfterTheSwitchValue() {
+        assertOnlyFollowKeyword("then", "var x = 1;\nswitch x <caret>");
+        assertOnlyFollowKeyword("then", "enum Color { RED }\nswitch Color.RED <caret>");
+        assertOnlyFollowKeyword("then", "var x = 1;\nswitch x <caret> {\n}");
+    }
+
+    public void testDoAfterTheCaseValue() {
+        assertOnlyFollowKeyword("do", "var x = 1;\nswitch x then {\ncase 1 <caret>\n}");
+        assertOnlyFollowKeyword("do", "enum Color { RED }\nswitch Color.RED then {\ncase Color.RED <caret>\n}");
+        assertOnlyFollowKeyword("do", "var x = 1;\nswitch x then {\ncase 1 <caret>\ncase 2 do print(2);\n}");
+    }
+
+    public void testFollowKeywordsOfOtherStatements() {
+        assertOnlyFollowKeyword("then", "var x = 1;\nif x <caret>");
+        assertOnlyFollowKeyword("do", "var x = 1;\nwhile x <caret>");
+        assertOnlyFollowKeyword("in", "for var i <caret>");
+        assertOnlyFollowKeyword("do", "for var i in 0:3 <caret>");
+        assertOnlyFollowKeyword("do", "try { } catch var e <caret>");
+    }
+
+    public void testCaseAndDefaultInTheSwitchBody() {
+        for (String text : List.of(
+                "var x = 1;\nswitch x then {\n<caret>\n}",
+                "var x = 1;\nswitch x then {\ncase 1 do print(1);\n<caret>\n}",
+                "var x = 1;\nswitch x then {\ncase 1 do { print(1); }\n<caret>\n}",
+                "var x = 1;\nswitch x then {\ncase 1 do print(1);\n<caret>\ncase 2 do print(2);\n}")) {
+            for (String code : List.of(text, "function f(x) {\n" + text + "\n}")) {
+                List<String> variants = complete(code);
+                assertContainsElements(variants, "case", "default");
+                assertDoesntContain(variants, STATEMENT_ONLY);
+            }
+        }
+        List<String> variants = complete("var x = 1;\nswitch x then {\ndefault print(0);\n<caret>\n}");
+        assertContainsElements(variants, "case");
+        assertDoesntContain(variants, "default");
+    }
+
+    public void testCaseKeywordIsInsertedWithASpace() {
+        myFixture.configureByText("test.tscript", "var x = 1;\nswitch x then {\nca<caret>\n}");
+        myFixture.completeBasic();
+        myFixture.checkResult("var x = 1;\nswitch x then {\ncase <caret>\n}");
+    }
+
+    public void testStatementsAfterDoAndDefault() {
+        for (String text : List.of(
+                "var x = 1;\nswitch x then {\ncase 1 do <caret>\n}",
+                "var x = 1;\nswitch x then {\ndefault <caret>\n}",
+                "var x = 1;\nswitch x then {\ncase 1 do {\n<caret>\n}\n}",
+                "var x = 1;\nswitch x then {\ndefault {\n<caret>\n}\n}")) {
+            for (String code : List.of(text, "function f(x) {\n" + text + "\n}")) {
+                List<String> variants = complete(code);
+                assertContainsElements(variants, "if", "var", "break", "return", "x");
+                assertDoesntContain(variants, "case", "default");
+            }
+        }
+    }
 }

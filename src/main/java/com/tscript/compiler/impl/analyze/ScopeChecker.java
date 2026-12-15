@@ -72,9 +72,15 @@ public class ScopeChecker {
             }
 
             boolean inFunction = this.inFunction;
+            boolean inLoop = this.inLoop;
+            boolean inBreakableCase = this.inBreakableCase;
             this.inFunction = true;
+            this.inLoop = false;
+            this.inBreakableCase = false;
             super.visitFunction(functionTree, unused);
             this.inFunction = inFunction;
+            this.inLoop = inLoop;
+            this.inBreakableCase = inBreakableCase;
             this.inClass = inClass;
             this.inNamespace = inNamespace;
             this.inStaticScope = inStaticScope;
@@ -84,9 +90,15 @@ public class ScopeChecker {
         @Override
         public Void visitConstructor(ConstructorTree constructorTree, Void unused) {
             boolean inConstructor = this.inConstructor;
+            boolean inLoop = this.inLoop;
+            boolean inBreakableCase = this.inBreakableCase;
             this.inConstructor = true;
+            this.inLoop = false;
+            this.inBreakableCase = false;
             super.visitConstructor(constructorTree, unused);
             this.inConstructor = inConstructor;
+            this.inLoop = inLoop;
+            this.inBreakableCase = inBreakableCase;
             return null;
         }
 
@@ -121,7 +133,8 @@ public class ScopeChecker {
         public Void visitLambda(LambdaTree lambdaTree, Void unused) {
             boolean inFunction = this.inFunction;
             boolean inClass = this.inClass;
-            boolean inLoop = this.inClass;
+            boolean inLoop = this.inLoop;
+            boolean inBreakableCase = this.inBreakableCase;
             boolean inLambda = this.inLambda;
             boolean inConstructor = this.inConstructor;
             boolean inAbstractScope = this.inAbstractScope;
@@ -129,6 +142,7 @@ public class ScopeChecker {
             this.inFunction = true;
             this.inClass = false;
             this.inLoop = false;
+            this.inBreakableCase = false;
             this.inLambda = true;
             this.inConstructor = false;
             this.inAbstractScope = false;
@@ -136,6 +150,7 @@ public class ScopeChecker {
             this.inFunction = inFunction;
             this.inClass = inClass;
             this.inLoop = inLoop;
+            this.inBreakableCase = inBreakableCase;
             this.inLambda = inLambda;
             this.inConstructor = inConstructor;
             this.inAbstractScope = inAbstractScope;
@@ -152,9 +167,22 @@ public class ScopeChecker {
 
         @Override
         public Void visitCase(CaseTree node, Void unused) {
+            scan(node.getExpression(), unused);
             boolean inCase = this.inBreakableCase;
             inBreakableCase = node.allowBreak();
             scan(node.getStatement(), unused);
+            this.inBreakableCase = inCase;
+            return null;
+        }
+
+        @Override
+        public Void visitSwitch(SwitchTree node, Void unused) {
+            scan(node.getExpression(), unused);
+            scan(node.getCases(), unused);
+            // break in the default case leaves the switch, as in any other case
+            boolean inCase = this.inBreakableCase;
+            inBreakableCase = true;
+            scan(node.getDefaultCase(), unused);
             this.inBreakableCase = inCase;
             return null;
         }

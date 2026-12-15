@@ -614,17 +614,19 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
     @Override
     public Void visitSwitch(TCSwitchTree node, Void unused) {
 
-        if (node.cases.isEmpty() && node.defaultCase == null) {
-            // nothing to evaluate at all (no effect)
-            return null;
-        }
-        else if (node.cases.isEmpty()){
-            // avoid unnecessary stack operations
-            scan(node.defaultCase, null);
-            return null;
-        }
-
         scan(node.expression, null);
+
+        if (node.cases.isEmpty()) {
+            // nothing to compare: the value is only evaluated for its side effects
+            func.getInstructions().add(new Pop());
+            stackShrinks();
+            pushCfg(new ArrayList<>(), false);
+            scan(node.defaultCase, null);
+            List<LoopFlowAction> defaultActions = popCfg();
+            forgetLine();
+            bindDefaultActions(defaultActions);
+            return null;
+        }
 
         pushCfg(new ArrayList<>(), false);
 
@@ -683,17 +685,23 @@ public class FunctionGenerator extends TCTreeScanner<Void, Void> {
             skipPads.address = func.getInstructions().size();
         }
 
+        bindDefaultActions(defaultActions);
+        return null;
+    }
+
+    /**
+     * Binds the jumps out of a switch's default case, where the switch value is no longer on
+     * the stack: break goes to the end of the switch, continue to the enclosing loop.
+     */
+    private void bindDefaultActions(List<LoopFlowAction> defaultActions) {
         for (LoopFlowAction action : defaultActions) {
             if (action.isBreak()){
                 action.getInstruction().address = func.getInstructions().size();
             }
             else if (!cfgStack.isEmpty()) {
-                // continue belongs to the enclosing loop
                 cfgStack.element().add(action);
             }
         }
-
-        return null;
     }
 
     @Override

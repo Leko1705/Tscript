@@ -45,6 +45,8 @@ public class TscriptCompletionContributor extends CompletionContributor {
     private static final List<String> MEMBER_KEYWORDS = List.of(
             "public", "private", "protected", "static", "overridden", "var", "const", "function", "constructor",
             "class", "enum", "namespace", "native", "abstract", "operator");
+    /** The keywords that continue an expression. */
+    private static final List<String> OPERATOR_KEYWORDS = List.of("and", "or", "xor", "typeof");
     private static final List<String> FILE_START_KEYWORDS = List.of("import", "from", "include");
 
     private static final TokenSet EXPRESSION_END = TokenSet.create(
@@ -86,6 +88,20 @@ public class TscriptCompletionContributor extends CompletionContributor {
         }
         if (parent instanceof TscriptNamedArgument) {
             completeNamedArguments(position, result);
+            return;
+        }
+        if (inSwitchBody(position)) {
+            // 'switch x then { <caret> }': only a new clause can start here
+            addKeywordList(List.of("case"), result, 2);
+            if (!hasDefaultClause(parent.getParent())) addKeywordList(List.of("default"), result, 1);
+            return;
+        }
+        List<String> follow = followKeywords(position);
+        if (!follow.isEmpty()) {
+            // 'switch x <caret>', 'case 1 <caret>', 'if x <caret>', ...: the keyword that ends the
+            // expression, or an operator that continues it
+            addKeywordList(follow, result, 10);
+            addKeywordList(OPERATOR_KEYWORDS, result, 0);
             return;
         }
         if (parent instanceof TscriptReferenceExpression ref) {
@@ -149,6 +165,68 @@ public class TscriptCompletionContributor extends CompletionContributor {
             addKeywordList(List.of("else", "catch", "while"), result, -1);
         }
         addKeywordList(EXPRESSION_KEYWORDS, result, -1);
+    }
+
+    /**
+     * Whether the position starts a clause of a switch body (not the statement of a clause),
+     * where the parser has turned the unexpected word into an error.
+     */
+    private static boolean inSwitchBody(PsiElement position) {
+        PsiElement parent = position.getParent();
+        return parent instanceof PsiErrorElement && parent.getParent() != null
+                && parent.getParent().getNode().getElementType() == TscriptElementTypes.SWITCH_BODY
+                && PsiTreeUtil.prevVisibleLeaf(position) != null;
+    }
+
+    private static boolean hasDefaultClause(PsiElement switchBody) {
+        for (PsiElement child = switchBody.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child.getNode().getElementType() == TscriptElementTypes.DEFAULT_CLAUSE) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The keywords that must follow the head of a control statement when the position comes right
+     * after it: 'then' after the value of 'switch' or the condition of 'if', 'do' after the value of
+     * 'case', the condition of 'while', the range of 'for' and the variable of 'catch', 'in' after
+     * the variable of 'for'. Empty if the position does not follow such a head.
+     */
+    private static List<String> followKeywords(PsiElement position) {
+        PsiElement prev = PsiTreeUtil.prevVisibleLeaf(position);
+        if (prev == null) return List.of();
+        for (PsiElement child = prev; child.getParent() != null && !(child.getParent() instanceof PsiFile);
+             child = child.getParent()) {
+            PsiElement statement = child.getParent();
+            if (PsiTreeUtil.getDeepestVisibleLast(child) != prev) return List.of();
+            if (PsiTreeUtil.isAncestor(child, position, false)) return List.of();
+            IElementType type = statement.getNode().getElementType();
+            IElementType childType = child.getNode().getElementType();
+            boolean expression = TscriptElementTypes.EXPRESSIONS.contains(childType);
+            boolean head = expression && firstChildOf(statement, TscriptElementTypes.EXPRESSIONS) == child;
+            if (type == TscriptElementTypes.SWITCH_STMT || type == TscriptElementTypes.IF_STMT) {
+                if (head) return List.of("then");
+            }
+            else if (type == TscriptElementTypes.CASE_CLAUSE || type == TscriptElementTypes.WHILE_STMT) {
+                if (head) return List.of("do");
+            }
+            else if (type == TscriptElementTypes.FOR_STMT) {
+                if (statement.getNode().findChildByType(TscriptTokenTypes.DO) != null) continue;
+                boolean afterIn = statement.getNode().findChildByType(TscriptTokenTypes.IN) != null;
+                if (childType == TscriptElementTypes.VAR_DEF) return List.of("in");
+                if (expression) return afterIn ? List.of("do") : List.of("in", "do");
+            }
+            else if (type == TscriptElementTypes.TRY_STMT) {
+                if (childType == TscriptElementTypes.VAR_DEF) return List.of("do");
+            }
+        }
+        return List.of();
+    }
+
+    private static PsiElement firstChildOf(PsiElement parent, TokenSet types) {
+        for (PsiElement child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (types.contains(child.getNode().getElementType())) return child;
+        }
+        return null;
     }
 
     private static boolean isStatementStart(TscriptReferenceExpression ref) {

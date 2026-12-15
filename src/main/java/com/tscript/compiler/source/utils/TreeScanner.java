@@ -89,7 +89,9 @@ public class TreeScanner<P, R> implements TreeVisitor<P, R> {
 
     @Override
     public R visitCase(CaseTree node, P p) {
-        return scan(node.getStatement(), p);
+        R r = scan(node.getExpression(), p);
+        r = scanSelective(node.getStatement(), p, r);
+        return r;
     }
 
     @Override

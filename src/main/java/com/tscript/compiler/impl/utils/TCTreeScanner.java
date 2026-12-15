@@ -88,7 +88,9 @@ public class TCTreeScanner<P, R> implements Visitor<P, R> {
 
     @Override
     public R visitCase(TCCaseTree node, P p) {
-        return scan(node.statement, p);
+        R r = scan(node.expression, p);
+        r = scanSelective(node.statement, p, r);
+        return r;
     }
 
     @Override
